@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -66,13 +67,31 @@ public class DinleyiciServisi extends Service {
         bildirimKanallariniOlustur();
     }
 
+    private void foregroundOlarakSabitle() {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(SERVIS_BILDIRIM_ID, durumBildirimiOlustur(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            } else {
+                startForeground(SERVIS_BILDIRIM_ID, durumBildirimiOlustur());
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String eylem = intent != null ? intent.getAction() : EYLEM_BASLAT;
 
         if (EYLEM_DURDUR.equals(eylem)) {
             zilSustur();
-            stopForeground(true);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_REMOVE);
+                } else {
+                    stopForeground(true);
+                }
+            } catch (Exception ignored) {
+            }
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -81,6 +100,8 @@ public class DinleyiciServisi extends Service {
             zilSustur();
             return START_STICKY;
         }
+
+        foregroundOlarakSabitle();
 
         if (EYLEM_ZIL_CAL.equals(eylem) && intent != null) {
             String baslik = intent.getStringExtra("baslik");
@@ -97,7 +118,6 @@ public class DinleyiciServisi extends Service {
             return START_STICKY;
         }
 
-        startForeground(SERVIS_BILDIRIM_ID, durumBildirimiOlustur());
         dinlemeyiBaslat();
         return START_STICKY;
     }
@@ -358,7 +378,10 @@ public class DinleyiciServisi extends Service {
 
         NotificationManager yonetici = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (yonetici != null) {
-            yonetici.notify(ALARM_BILDIRIM_ID, kurucu.build());
+            try {
+                yonetici.notify(ALARM_BILDIRIM_ID, kurucu.build());
+            } catch (Exception ignored) {
+            }
         }
     }
 

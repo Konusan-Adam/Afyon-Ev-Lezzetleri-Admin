@@ -36,8 +36,7 @@ export const YonetimKomisyonlar: React.FC = () => {
   };
 
   const sil = async (id: string) => {
-    if (confirm('Bu komisyon kuralını silmek istediğinize emin misiniz?')) {
-      await belgeSil('komisyon_ayarlari', id);
+    await belgeSil('komisyon_ayarlari', id);
       void hukukiDelilDamgalaVeKaydet({
         islemTuru: 'ozel_onay',
         sozlesmeTuru: 'finansal_ayar_degisikligi',
@@ -49,7 +48,6 @@ export const YonetimKomisyonlar: React.FC = () => {
           aksiyon: 'silme',
         },
       });
-    }
   };
 
   return (

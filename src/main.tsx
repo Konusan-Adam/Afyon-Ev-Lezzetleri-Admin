@@ -6,6 +6,7 @@ import './index.css';
 
 import { geriTusuKorumasiniBaslat } from './MalzemeCekmeceleri/GeriTusuKorumasi';
 import { arkaPlanCanliTutucuBaslat } from './MalzemeCekmeceleri/ArkaPlanCanliTutucu';
+import { HataSiniri } from './VitrinOdasi/Bilesenler/HataSiniri';
 
 // Service Worker kaydı (Arka plan masaüstü sesli bildirimler ve PWA için)
 if (typeof window !== 'undefined') {
@@ -23,6 +24,8 @@ if (typeof window !== 'undefined') {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <HataSiniri>
+      <App />
+    </HataSiniri>
   </StrictMode>
 );

@@ -2,19 +2,26 @@ import React from 'react';
 import { GelAlSubesi } from '@/src/veritabani/VeriTipleri';
 import { SubeDuzenleModali } from './SubeDuzenleModali';
 import { SubeMudurAtamaModali } from './SubeMudurAtamaModali';
+import { SubeSilmeOnayModali } from './SubeSilmeOnayModali';
 
 interface ModallarProps {
+  subeler: GelAlSubesi[];
   duzenleModalAcik: boolean;
   duzenlenenSube: GelAlSubesi | null;
   onDuzenleKapat: () => void;
   onKaydet: (veri: Partial<GelAlSubesi>) => Promise<void>;
   mudurModalSube: GelAlSubesi | null;
   onMudurKapat: () => void;
-  onMudurAtandi: (ad: string, telefon: string) => void;
-  onMudurKaldirildi?: () => void;
+  onMudurAtandi: (subeId: string, ad: string, telefon: string) => void;
+  onMudurKaldirildi?: (subeId: string) => void;
+  silinecekSube: GelAlSubesi | null;
+  siliniyorMu: boolean;
+  onSilKapat: () => void;
+  onSilOnayla: () => void;
 }
 
 export const SubeYonetimModallari: React.FC<ModallarProps> = ({
+  subeler,
   duzenleModalAcik,
   duzenlenenSube,
   onDuzenleKapat,
@@ -22,7 +29,11 @@ export const SubeYonetimModallari: React.FC<ModallarProps> = ({
   mudurModalSube,
   onMudurKapat,
   onMudurAtandi,
-  onMudurKaldirildi
+  onMudurKaldirildi,
+  silinecekSube,
+  siliniyorMu,
+  onSilKapat,
+  onSilOnayla,
 }) => (
   <>
     {duzenleModalAcik && (
@@ -36,9 +47,18 @@ export const SubeYonetimModallari: React.FC<ModallarProps> = ({
     {mudurModalSube && (
       <SubeMudurAtamaModali
         sube={mudurModalSube}
+        subeler={subeler}
         onKapat={onMudurKapat}
         onBasarili={onMudurAtandi}
         onKaldirildi={onMudurKaldirildi}
+      />
+    )}
+    {silinecekSube && (
+      <SubeSilmeOnayModali
+        sube={silinecekSube}
+        siliniyorMu={siliniyorMu}
+        onKapat={onSilKapat}
+        onOnayla={onSilOnayla}
       />
     )}
   </>

@@ -144,14 +144,12 @@ export const YonetimKuryeler: React.FC = () => {
   };
 
   const kuryeSil = async (id: string) => {
-    if (confirm('Bu kuryeyi kadrodan kalıcı olarak silmek istediğinize emin misiniz?')) {
-      setKuryeler(kuryeler.filter(k => k.id !== id));
-      if (canliFirebaseAktifMi()) {
-        try {
-          await belgeSil('kullanicilar', id);
-        } catch (err) {
-          console.error('Kurye Firebase silme hatası:', err);
-        }
+    setKuryeler(kuryeler.filter(k => k.id !== id));
+    if (canliFirebaseAktifMi()) {
+      try {
+        await belgeSil('kullanicilar', id);
+      } catch (err) {
+        console.error('Kurye Firebase silme hatası:', err);
       }
     }
   };

@@ -20,17 +20,34 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
   const [bulutYukleniyor, setBulutYukleniyor] = useState(false);
   const [mesaj, setMesaj] = useState<{ tip: 'basarili' | 'hata'; metin: string } | null>(null);
   const [istatistik, setIstatistik] = useState<Record<string, number> | null>(null);
+  const [engelliTablolar, setEngelliTablolar] = useState<string[]>([]);
 
   useEffect(() => {
-    bulutYedeklemeAyarlariniGetir().then((guncel) => {
-      setAyarlar(guncel);
-      setUrlInput(guncel.hedefUrl);
-      setOtomatikAktif(guncel.otomatikYedekleme);
-      setPeriyot(guncel.otomatikPeriyot || 'gunluk');
-    });
-    tumVeritabaniPaketiniOlustur().then((paket) => {
-      setIstatistik(paket.kayitIstatistikleri);
-    });
+    let aktif = true;
+    bulutYedeklemeAyarlariniGetir()
+      .then((guncel) => {
+        if (!aktif) return;
+        setAyarlar(guncel);
+        setUrlInput(guncel.hedefUrl);
+        setOtomatikAktif(guncel.otomatikYedekleme);
+        setPeriyot(guncel.otomatikPeriyot || 'gunluk');
+      })
+      .catch(() => {});
+
+    tumVeritabaniPaketiniOlustur()
+      .then((paket) => {
+        if (!aktif) return;
+        setIstatistik(paket.kayitIstatistikleri);
+        setEngelliTablolar(paket.erisimEngelliKoleksiyonlar || []);
+      })
+      .catch(() => {
+        if (!aktif) return;
+        setIstatistik({});
+      });
+
+    return () => {
+      aktif = false;
+    };
   }, []);
 
   const mesajGoster = (tip: 'basarili' | 'hata', metin: string) => {
@@ -280,16 +297,31 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
             <span>Yedeklenecek Tablolar & Kayıtlar</span>
           </h3>
 
+          {engelliTablolar.length > 0 && (
+            <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-[11px] text-amber-200 space-y-1">
+              <div className="font-bold text-amber-300">Canlı Kural Kısıtı Algılandı</div>
+              <p>
+                Canlı Firebase kuralları şu {engelliTablolar.length} tabloya okumayı kapattığı için yedeklemede atlandı:{' '}
+                <span className="font-mono text-amber-100">{engelliTablolar.join(', ')}</span>
+              </p>
+            </div>
+          )}
+
           <div className="space-y-2.5">
             {istatistik ? (
-              Object.entries(istatistik).map(([tabloAdi, adet]) => (
-                <div key={tabloAdi} className="flex items-center justify-between bg-[#120415] px-3.5 py-2.5 rounded-xl border border-purple-900/50">
-                  <span className="text-xs font-bold text-gray-200 font-mono capitalize">{tabloAdi.replace(/_/g, ' ')}</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-purple-900/60 text-amber-300 text-[11px] font-bold font-mono">
-                    {adet} Kayıt
-                  </span>
-                </div>
-              ))
+              Object.entries(istatistik).map(([tabloAdi, adet]) => {
+                const engelliMi = engelliTablolar.includes(tabloAdi);
+                return (
+                  <div key={tabloAdi} className="flex items-center justify-between bg-[#120415] px-3.5 py-2.5 rounded-xl border border-purple-900/50">
+                    <span className="text-xs font-bold text-gray-200 font-mono capitalize">{tabloAdi.replace(/_/g, ' ')}</span>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold font-mono ${
+                      engelliMi ? 'bg-amber-950/80 text-amber-300 border border-amber-500/40' : 'bg-purple-900/60 text-amber-300'
+                    }`}>
+                      {engelliMi ? 'Yetki Kapalı' : `${adet} Kayıt`}
+                    </span>
+                  </div>
+                );
+              })
             ) : (
               <div className="text-center py-6 text-xs text-purple-400">Tablolar taranıyor...</div>
             )}

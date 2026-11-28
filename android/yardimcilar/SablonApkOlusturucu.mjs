@@ -63,54 +63,69 @@ function utf16Pool(dizgiler) {
   return t;
 }
 
-export function minimalResourcesArscOlustur(paketKimligi, uygulamaAdi) {
-  const globalPool = utf16Pool([uygulamaAdi]);
-  const typeStrings = utf16Pool(['string']);
-  const keyStrings = utf16Pool(['app_name']);
-
-  // TypeSpec (string)
+function tekTipBolumuOlustur({ typeId, keyIndeksi, globalPoolIndeksi }) {
+  // TypeSpec (1 giris)
   const typeSpec = Buffer.alloc(20);
   typeSpec.writeUInt16LE(0x0202, 0);
   typeSpec.writeUInt16LE(16, 2);
   typeSpec.writeUInt32LE(20, 4);
-  typeSpec.writeUInt8(1, 8); // id=1
-  typeSpec.writeUInt32LE(1, 12); // entryCount=1
-  typeSpec.writeUInt32LE(0, 16);
+  typeSpec.writeUInt8(typeId, 8);
+  typeSpec.writeUInt32LE(1, 12); // entryCount = 1
+  typeSpec.writeUInt32LE(0, 16); // config flags = 0
 
   // ResTable_type (default config)
-  const typeHeader = 84; // ResTable_config=64 + 20
+  const typeHeader = 84; // 20 + ResTable_config(64)
   const entriesStart = typeHeader + 4;
-  const entryLen = 16; // ResTable_entry (8) + Res_value (8)
+  const entryLen = 16; // ResTable_entry(8) + Res_value(8)
   const typeTotal = entriesStart + entryLen;
   const typeChunk = Buffer.alloc(typeTotal);
   typeChunk.writeUInt16LE(0x0201, 0);
   typeChunk.writeUInt16LE(typeHeader, 2);
   typeChunk.writeUInt32LE(typeTotal, 4);
-  typeChunk.writeUInt8(1, 8); // id=1
-  typeChunk.writeUInt32LE(1, 12); // entryCount=1
+  typeChunk.writeUInt8(typeId, 8);
+  typeChunk.writeUInt32LE(1, 12); // entryCount = 1
   typeChunk.writeUInt32LE(entriesStart, 16);
-  typeChunk.writeUInt32LE(64, 20); // ResTable_config size
+  typeChunk.writeUInt32LE(64, 20); // ResTable_config.size
   typeChunk.writeUInt32LE(0, typeHeader); // offset[0] = 0
 
-  typeChunk.writeUInt16LE(8, entriesStart); // entry size
-  typeChunk.writeUInt16LE(0, entriesStart + 2);
-  typeChunk.writeUInt32LE(0, entriesStart + 4); // key=app_name (0)
-  typeChunk.writeUInt16LE(8, entriesStart + 8); // Res_value size
-  typeChunk.writeUInt8(0, entriesStart + 10);
+  typeChunk.writeUInt16LE(8, entriesStart); // ResTable_entry.size
+  typeChunk.writeUInt16LE(0, entriesStart + 2); // flags
+  typeChunk.writeUInt32LE(keyIndeksi, entriesStart + 4); // key index
+  typeChunk.writeUInt16LE(8, entriesStart + 8); // Res_value.size
+  typeChunk.writeUInt8(0, entriesStart + 10); // res0
   typeChunk.writeUInt8(0x03, entriesStart + 11); // TYPE_STRING
-  typeChunk.writeUInt32LE(0, entriesStart + 12); // globalPool[0] = uygulamaAdi
+  typeChunk.writeUInt32LE(globalPoolIndeksi, entriesStart + 12);
 
-  const pkgGovde = Buffer.concat([typeStrings, keyStrings, typeSpec, typeChunk]);
+  return Buffer.concat([typeSpec, typeChunk]);
+}
+
+export function minimalResourcesArscOlustur(paketKimligi, uygulamaAdi) {
+  const globalPool = utf16Pool([uygulamaAdi, 'res/mipmap-xxxhdpi/ic_launcher.png']);
+  const typeStrings = utf16Pool(['string', 'mipmap']);
+  const keyStrings = utf16Pool(['app_name', 'ic_launcher']);
+
+  const stringBolumu = tekTipBolumuOlustur({
+    typeId: 1, // 0x7f010000 -> app_name
+    keyIndeksi: 0,
+    globalPoolIndeksi: 0,
+  });
+  const mipmapBolumu = tekTipBolumuOlustur({
+    typeId: 2, // 0x7f020000 -> ic_launcher
+    keyIndeksi: 1,
+    globalPoolIndeksi: 1,
+  });
+
+  const pkgGovde = Buffer.concat([typeStrings, keyStrings, stringBolumu, mipmapBolumu]);
   const pkgBaslik = Buffer.alloc(288);
   pkgBaslik.writeUInt16LE(0x0200, 0);
   pkgBaslik.writeUInt16LE(288, 2);
   pkgBaslik.writeUInt32LE(288 + pkgGovde.length, 4);
-  pkgBaslik.writeUInt32LE(0x7f, 8); // id=0x7f
+  pkgBaslik.writeUInt32LE(0x7f, 8); // id = 0x7f
   Buffer.from(paketKimligi.slice(0, 127), 'utf16le').copy(pkgBaslik, 12);
   pkgBaslik.writeUInt32LE(288, 268); // typeStrings offset
-  pkgBaslik.writeUInt32LE(1, 272); // lastPublicType
+  pkgBaslik.writeUInt32LE(2, 272); // lastPublicType
   pkgBaslik.writeUInt32LE(288 + typeStrings.length, 276); // keyStrings offset
-  pkgBaslik.writeUInt32LE(1, 280); // lastPublicKey
+  pkgBaslik.writeUInt32LE(2, 280); // lastPublicKey
 
   const pkgChunk = Buffer.concat([pkgBaslik, pkgGovde]);
   const tableBaslik = Buffer.alloc(12);
@@ -161,6 +176,9 @@ export async function distVeKaynaklariApkyaylaBirlestir({
     for (const yol of Object.keys(zip.files)) {
       if (yol.startsWith('META-INF/') || yol.startsWith('assets/www/')) {
         zip.remove(yol);
+      } else if (yol === 'resources.arsc') {
+        const hamArsc = await zip.files[yol].async('nodebuffer');
+        zip.file('resources.arsc', hamArsc, { compression: 'STORE' });
       }
     }
   } else {

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { Search, CheckCircle2, ListChecks, Gauge, BookOpen } from 'lucide-react';
+import { Search, CheckCircle2, ListChecks, Gauge, BookOpen, Store } from 'lucide-react';
 import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHakedisTalepleri';
+import { useCanliTedarikciHakedisleri } from '@/src/MalzemeCekmeceleri/Finans/tedarikciHakedisServisi';
 import { useHakedisLimitleri } from '@/src/MalzemeCekmeceleri/Finans/hakedisLimitServisi';
 import { useTumCuzdanDurumlari } from '@/src/MalzemeCekmeceleri/Finans/useTumCuzdanDurumlari';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
@@ -15,14 +16,16 @@ import { TekilOdemeOnayModali } from './TekilOdemeOnayModali';
 import { HakedisLimitAyarKutusu } from './HakedisLimitAyarKutusu';
 import { HakedisBakiyeLimitListesi } from './HakedisBakiyeLimitListesi';
 import { HakedisHareketDefteriTablosu } from './HakedisHareketDefteriTablosu';
+import { TedarikciHakedisListesi } from './TedarikciHakedisListesi';
 
 export const HakedisYonetimMerkezi: React.FC = () => {
   const { talepler, talepDurumGuncelle, topluTalepOde } = useCanliHakedisTalepleri();
+  const tedarikciHakedis = useCanliTedarikciHakedisleri();
   const { limitler, limitleriKaydet } = useHakedisLimitleri();
   const cuzdanDurumlari = useTumCuzdanDurumlari(talepler, limitler);
   const { tumHareketler } = useCanliHakedisHareketleri();
 
-  const [gorunum, setGorunum] = useState<'talepler' | 'limit_listesi' | 'hareket_defteri'>('talepler');
+  const [gorunum, setGorunum] = useState<'talepler' | 'tedarikci_hakedisleri' | 'limit_listesi' | 'hareket_defteri'>('talepler');
   const [arama, setArama] = useState('');
   const [durumFiltre, setDurumFiltre] = useState<'hepsi' | 'beklemede' | 'odendi' | 'reddedildi'>('hepsi');
   const [seciliIdler, setSeciliIdler] = useState<string[]>([]);
@@ -56,6 +59,10 @@ export const HakedisYonetimMerkezi: React.FC = () => {
           className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer ${gorunum === 'talepler' ? 'bg-amber-500 text-purple-950' : 'bg-[#180A1F] text-gray-300 border border-[#3E1646]'}`}>
           <ListChecks className="w-4 h-4" /><span>Çekim Talepleri & Toplu Ödeme ({bekleyenler.length})</span>
         </button>
+        <button type="button" onClick={() => setGorunum('tedarikci_hakedisleri')}
+          className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer ${gorunum === 'tedarikci_hakedisleri' ? 'bg-amber-500 text-purple-950' : 'bg-[#180A1F] text-gray-300 border border-[#3E1646]'}`}>
+          <Store className="w-4 h-4" /><span>Şube Tedarikçi Hakedişleri ({tedarikciHakedis.kayitlar.length})</span>
+        </button>
         <button type="button" onClick={() => setGorunum('limit_listesi')}
           className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer ${gorunum === 'limit_listesi' ? 'bg-amber-500 text-purple-950' : 'bg-[#180A1F] text-gray-300 border border-[#3E1646]'}`}>
           <Gauge className="w-4 h-4" />
@@ -80,7 +87,19 @@ export const HakedisYonetimMerkezi: React.FC = () => {
         </div>
       )}
 
-      {gorunum === 'limit_listesi' ? (
+      {gorunum === 'tedarikci_hakedisleri' ? (
+        <TedarikciHakedisListesi
+          kayitlar={tedarikciHakedis.kayitlar}
+          yukleniyor={tedarikciHakedis.yukleniyor}
+          yetkiHatasi={tedarikciHakedis.yetkiHatasi}
+          arama={arama}
+          onAramaDegistir={setArama}
+          onOnayla={tedarikciHakedis.onayla}
+          onOde={tedarikciHakedis.ode}
+          onReddet={tedarikciHakedis.reddet}
+          onBilgiMesaji={bildirimVer}
+        />
+      ) : gorunum === 'limit_listesi' ? (
         <div className="space-y-4">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
@@ -128,13 +147,26 @@ export const HakedisYonetimMerkezi: React.FC = () => {
             ) : filtrelenmis.map(t => (
               <HakedisTalepKarti key={t.id} talep={t} seciliMi={seciliIdler.includes(t.id)}
                 secimDegistir={id => setSeciliIdler(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])}
-                tekilOnaylaAc={setSeciliTekil} reddet={id => talepDurumGuncelle(id, 'reddedildi', 'IBAN veya TCKN doğrulaması yapılamadı.', false)} />
+                tekilOnaylaAc={setSeciliTekil}
+                reddet={async (id) => {
+                  const ok = await talepDurumGuncelle(id, 'reddedildi', 'IBAN veya TCKN doğrulaması yapılamadı.', false);
+                  if (!ok) bildirimVer('Talep reddedilemedi (Firestore hatası).');
+                }} />
             ))}
           </div>
         </>
       )}
 
-      {seciliTekil && <TekilOdemeOnayModali talep={seciliTekil} onKapat={() => setSeciliTekil(null)} onOnayla={async (id, not) => { await talepDurumGuncelle(id, 'odendi', not, true); bildirimVer('Ödeme onaylandı ve Gider Pusulası Fatura Merkezi’ne işlendi.'); }} />}
+      {seciliTekil && (
+        <TekilOdemeOnayModali
+          talep={seciliTekil}
+          onKapat={() => setSeciliTekil(null)}
+          onOnayla={async (id, not) => {
+            const ok = await talepDurumGuncelle(id, 'odendi', not, true);
+            bildirimVer(ok ? 'Ödeme onaylandı ve Gider Pusulası Fatura Merkezi’ne işlendi.' : 'Ödeme Firestore’a kaydedilemedi.');
+          }}
+        />
+      )}
       <TopluOdemeOnayModali acikMi={topluModalAcik} partiNo={aktifPartiNo} seciliSayisi={seciliTalepler.length} seciliTutar={seciliTutar} onKapat={() => setTopluModalAcik(false)}
         onOnayla={async (not, pusulaKes) => { const n = await topluTalepOde(seciliIdler, aktifPartiNo, not, pusulaKes); setSeciliIdler([]); bildirimVer(`${n} hakediş ödendi olarak işaretlendi (${aktifPartiNo}).`); }} />
     </div>

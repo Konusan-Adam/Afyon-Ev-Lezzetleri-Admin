@@ -7,6 +7,7 @@ import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
 import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import { PatronYemekEklePenceresi } from './YemekBilesenleri/PatronYemekEklePenceresi';
 import { PatronYemekDuzenlePenceresi } from './YemekBilesenleri/PatronYemekDuzenlePenceresi';
+import { YemekSilmeOnayModali } from './YemekBilesenleri/YemekSilmeOnayModali';
 
 export const YonetimYemekler: React.FC = () => {
   const [yemekler, setYemekler] = useState<(Yemek & { tukendi_mi?: boolean })[]>([]);
@@ -16,6 +17,8 @@ export const YonetimYemekler: React.FC = () => {
   const [onayFiltresi, setOnayFiltresi] = useState<'hepsi' | 'bekleyenler' | 'onaylilar' | 'reddedilenler'>('hepsi');
   const [yeniModalAcik, setYeniModalAcik] = useState(false);
   const [duzenlenenYemek, setDuzenlenenYemek] = useState<(Yemek & { tukendi_mi?: boolean }) | null>(null);
+  const [silinecekYemek, setSilinecekYemek] = useState<(Yemek & { tukendi_mi?: boolean }) | null>(null);
+  const [siliniyorMu, setSiliniyorMu] = useState(false);
 
   const { kategoriler } = kategorileriGetir();
 
@@ -41,17 +44,23 @@ export const YonetimYemekler: React.FC = () => {
     yukle();
   }, []);
 
-  const yemekSil = async (id: string) => {
-    if (confirm('Bu yemeği menüden kalıcı olarak silmek istediğinize emin misiniz?')) {
-      setYemekler((onceki) => onceki.filter((y) => y.id !== id));
+  const yemekSilOnayla = async () => {
+    if (!silinecekYemek) return;
+    const hedefId = silinecekYemek.id;
+    setSiliniyorMu(true);
+    try {
+      setYemekler((onceki) => onceki.filter((y) => y.id !== hedefId));
       if (canliFirebaseAktifMi()) {
-        try {
-          await belgeSil('yemekler', id);
-        } catch {}
+        await belgeSil('yemekler', hedefId);
       }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('afyon_yemekler_guncellendi'));
       }
+      setSilinecekYemek(null);
+    } catch (hata) {
+      console.warn('Yemek silinirken hata oluştu:', hata);
+    } finally {
+      setSiliniyorMu(false);
     }
   };
 
@@ -391,9 +400,10 @@ export const YonetimYemekler: React.FC = () => {
                     <Edit3 className="w-3.5 h-3.5 text-amber-400" />
                   </button>
                   <button
-                    onClick={() => yemekSil(yemek.id)}
+                    onClick={() => setSilinecekYemek(yemek)}
                     className="p-2 rounded-lg bg-rose-950/60 hover:bg-rose-900 border border-rose-900 text-rose-300 cursor-pointer"
                     title="Sil"
+                    aria-label="Yemeği Sil"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -424,6 +434,18 @@ export const YonetimYemekler: React.FC = () => {
           onGuncellendi={(guncel) => {
             setYemekler((onceki) => onceki.map((y) => (y.id === guncel.id ? guncel : y)));
           }}
+        />
+      )}
+
+      {/* 🗑️ YEMEK SİLME ONAY MODALI */}
+      {silinecekYemek && (
+        <YemekSilmeOnayModali
+          yemek={silinecekYemek}
+          siliniyorMu={siliniyorMu}
+          onKapat={() => {
+            if (!siliniyorMu) setSilinecekYemek(null);
+          }}
+          onOnayla={yemekSilOnayla}
         />
       )}
     </div>

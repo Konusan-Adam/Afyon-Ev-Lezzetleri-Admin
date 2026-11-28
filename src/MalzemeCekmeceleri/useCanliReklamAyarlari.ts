@@ -7,7 +7,7 @@ import {
 } from '@/src/veritabani/GercekVeriYardimcisi';
 import { 
   koleksiyonuCanliDinle, 
-  koleksiyonGetir, 
+  koleksiyonGetirDetayli, 
   belgeKaydet 
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
@@ -104,37 +104,51 @@ export const VARSAYILAN_REKLAM_VERILERI: ReklamAyarlari = {
   ]
 };
 
+const YEREL_REKLAM_ANAHTARI = 'afyon_reklam_ayarlari';
+
+function yerelReklamOku(): ReklamAyarlari {
+  try {
+    const kayitli = localStorage.getItem(YEREL_REKLAM_ANAHTARI);
+    if (kayitli) {
+      return { ...VARSAYILAN_REKLAM_VERILERI, ...JSON.parse(kayitli) };
+    }
+  } catch {}
+  return VARSAYILAN_REKLAM_VERILERI;
+}
+
 export function useCanliReklamAyarlari() {
-  const [ayarlar, setAyarlar] = useState<ReklamAyarlari>(VARSAYILAN_REKLAM_VERILERI);
+  const [ayarlar, setAyarlar] = useState<ReklamAyarlari>(() => yerelReklamOku());
   const [yukleniyor, setYukleniyor] = useState(true);
 
   useEffect(() => {
     let aktif = true;
 
-    // 1. Canlı Firestore dinleyicisi
     const abonelikDurdur = koleksiyonuCanliDinle<any>('reklam_ayarlari', (list) => {
       if (!aktif) return;
       const ana = list.find((item) => item.id === 'ana_ayarlar');
       if (ana) {
-        setAyarlar({
-          ...VARSAYILAN_REKLAM_VERILERI,
-          ...ana
-        });
+        const birlesik = { ...VARSAYILAN_REKLAM_VERILERI, ...ana };
+        setAyarlar(birlesik);
+        try {
+          localStorage.setItem(YEREL_REKLAM_ANAHTARI, JSON.stringify(birlesik));
+        } catch {}
       }
       setYukleniyor(false);
+    }, () => {
+      if (aktif) setYukleniyor(false);
     });
 
-    // 2. İlk açılışta veritabanında henüz kayıt yoksa varsayılanı Firebase'e tohumla
-    koleksiyonGetir<any>('reklam_ayarlari').then((list) => {
+    koleksiyonGetirDetayli<any>('reklam_ayarlari').then(({ veriler, yetkiHatasi }) => {
       if (!aktif) return;
-      const ana = list.find((item) => item.id === 'ana_ayarlar');
-      if (!ana) {
+      const ana = veriler.find((item) => item.id === 'ana_ayarlar');
+      if (ana) {
+        const birlesik = { ...VARSAYILAN_REKLAM_VERILERI, ...ana };
+        setAyarlar(birlesik);
+        try {
+          localStorage.setItem(YEREL_REKLAM_ANAHTARI, JSON.stringify(birlesik));
+        } catch {}
+      } else if (!yetkiHatasi) {
         belgeKaydet('reklam_ayarlari', 'ana_ayarlar', VARSAYILAN_REKLAM_VERILERI).catch(() => {});
-      } else {
-        setAyarlar({
-          ...VARSAYILAN_REKLAM_VERILERI,
-          ...ana
-        });
       }
       setYukleniyor(false);
     }).catch(() => {
@@ -149,6 +163,9 @@ export function useCanliReklamAyarlari() {
 
   const reklamAyarlariniGuncelle = async (yeniAyarlar: ReklamAyarlari): Promise<boolean> => {
     setAyarlar(yeniAyarlar);
+    try {
+      localStorage.setItem(YEREL_REKLAM_ANAHTARI, JSON.stringify(yeniAyarlar));
+    } catch {}
     try {
       const basarili = await belgeKaydet('reklam_ayarlari', 'ana_ayarlar', {
         ...yeniAyarlar,

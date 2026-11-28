@@ -5,7 +5,7 @@ import {
   canliFirebaseAktifMi,
   koleksiyonGetir,
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
-import { Kullanici } from '@/src/veritabani/VeriTipleri';
+import { GelAlSubesi, Kullanici } from '@/src/veritabani/VeriTipleri';
 import {
   kullaniciBelgeIdOlustur,
   subeMuduruMu,
@@ -50,17 +50,30 @@ export async function subeMudurKullanicisiGetir(telefon: string): Promise<Kullan
 export async function subeyeMudurAta(girdi: SubeYetkiliAtamaGirdisi): Promise<boolean> {
   const { sube_id, sube_adi, ad_soyad, telefon, sifre, isletme_adi, eski_telefon } = girdi;
   try {
-    const isletme =
-      isletme_adi || (sube_adi ? `Afyon Ev Lezzetleri ${sube_adi}` : 'Afyon Ev Lezzetleri Şubesi');
+    const temizSubeId = String(sube_id || '').trim();
     const kullaniciSifresi = sifre?.trim() || '';
     const duzgunTel = telefonuOnBirHaneliyeCevir(telefon);
-    if (!duzgunTel || kullaniciSifresi.length < 4) return false;
+    if (!temizSubeId || !duzgunTel || kullaniciSifresi.length < 4) return false;
+
+    let gercekSubeId = temizSubeId;
+    let gercekSubeAdi = sube_adi || 'Gel-Al Şubesi';
 
     if (canliFirebaseAktifMi()) {
-      await belgeKaydet('gel_al_subeleri', sube_id, {
+      const gercekSube = await belgeGetir<GelAlSubesi>('gel_al_subeleri', temizSubeId);
+      if (!gercekSube) {
+        console.warn('Geçersiz veya bulunamayan şube ID ile yönetici ataması engellendi:', temizSubeId);
+        return false;
+      }
+
+      gercekSubeId = gercekSube.id || temizSubeId;
+      gercekSubeAdi = gercekSube.ad || gercekSubeAdi;
+      const isletme = isletme_adi || `Afyon Ev Lezzetleri ${gercekSubeAdi}`;
+
+      const subeGuncellendi = await belgeKaydet('gel_al_subeleri', gercekSubeId, {
         yetkili_telefon: duzgunTel,
         yetkili_adi: ad_soyad.trim(),
       });
+      if (!subeGuncellendi) return false;
 
       if (eski_telefon && telefonuOnBirHaneliyeCevir(eski_telefon) !== duzgunTel) {
         const eskiOnBir = telefonuOnBirHaneliyeCevir(eski_telefon);
@@ -70,17 +83,20 @@ export async function subeyeMudurAta(girdi: SubeYetkiliAtamaGirdisi): Promise<bo
 
       const hedefId = kullaniciBelgeIdOlustur(duzgunTel, 'sube_muduru');
       await belgeSil('kullanicilar', `sube_admin_${duzgunTel.replace(/\D/g, '')}`);
-      await belgeKaydet('kullanicilar', hedefId, {
+      const kullaniciKaydedildi = await belgeKaydet('kullanicilar', hedefId, {
         id: hedefId,
         kimlik: hedefId,
         ad_soyad: ad_soyad.trim(),
         telefon: duzgunTel,
         rol: 'sube_muduru',
-        sube_id,
+        sube_id: gercekSubeId,
         isletme_adi: isletme,
         onayli_mi: true,
+        onay_durumu: 'onaylandi',
+        askida_mi: false,
         sifre: kullaniciSifresi,
       });
+      return kullaniciKaydedildi;
     }
     return true;
   } catch (hata) {
@@ -91,14 +107,24 @@ export async function subeyeMudurAta(girdi: SubeYetkiliAtamaGirdisi): Promise<bo
 
 export async function subedenMudurKaldir(sube_id: string, telefon?: string): Promise<boolean> {
   try {
+    const temizSubeId = String(sube_id || '').trim();
+    if (!temizSubeId) return false;
+
     if (canliFirebaseAktifMi()) {
-      await belgeKaydet('gel_al_subeleri', sube_id, { yetkili_telefon: '', yetkili_adi: '' });
+      const gercekSube = await belgeGetir<GelAlSubesi>('gel_al_subeleri', temizSubeId);
+      if (gercekSube) {
+        await belgeKaydet('gel_al_subeleri', gercekSube.id || temizSubeId, {
+          yetkili_telefon: '',
+          yetkili_adi: '',
+        });
+      }
+
       const kullanicilar = await koleksiyonGetir<Kullanici>('kullanicilar');
       const onHane = telefon ? telefonuOnHaneliyeCevir(telefon) : '';
       const silinecekler = kullanicilar.filter(
         (k) =>
           subeMuduruMu(k.rol) &&
-          (k.sube_id === sube_id ||
+          (k.sube_id === temizSubeId ||
             (onHane && telefonuOnHaneliyeCevir(k.telefon || '') === onHane))
       );
       for (const k of silinecekler) {

@@ -24,11 +24,9 @@ export const YonetimDegerlendirmeler: React.FC = () => {
   };
 
   const sil = async (kimlik: string) => {
-    if (window.confirm('Bu değerlendirmeyi silmek istediğinize emin misiniz?')) {
-      setTumDegerlendirmeler(onceki => onceki.filter(d => (d.kimlik || (d as any).id) !== kimlik));
-      await degerlendirmeSil(kimlik);
-      yukle();
-    }
+    setTumDegerlendirmeler(onceki => onceki.filter(d => (d.kimlik || (d as any).id) !== kimlik));
+    await degerlendirmeSil(kimlik);
+    yukle();
   };
 
   const kaydet = async (kimlik: string) => {

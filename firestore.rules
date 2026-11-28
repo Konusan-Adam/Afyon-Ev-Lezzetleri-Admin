@@ -47,7 +47,8 @@ service cloud.firestore {
 
     match /yemekler/{yemekId} {
       allow read: if true;
-      allow write: if isValidId(yemekId) && incoming().fiyat is number && incoming().fiyat > 0;
+      allow create, update: if isValidId(yemekId) && incoming().fiyat is number && incoming().fiyat > 0;
+      allow delete: if isValidId(yemekId);
     }
 
     // 4. Canlı Siparişler (Fiyat Korumalı ve Durum Kilitli)

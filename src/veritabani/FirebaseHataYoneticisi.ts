@@ -26,13 +26,13 @@ export interface FirestoreHataBilgisi {
   };
 }
 
-export function firestoreHatasiniYonet(
+export function firestoreHataBilgisiOlustur(
   hata: unknown,
   islemTipi: IslemTipi,
   yol: string | null
-): never {
+): FirestoreHataBilgisi {
   const aktifKullanici = auth?.currentUser;
-  const hataDetayi: FirestoreHataBilgisi = {
+  return {
     error: hata instanceof Error ? hata.message : String(hata),
     authInfo: {
       userId: aktifKullanici?.uid ?? null,
@@ -48,7 +48,24 @@ export function firestoreHatasiniYonet(
     operationType: islemTipi,
     path: yol,
   };
+}
 
+export function firestoreYetkiHatasiBildir(
+  hata: unknown,
+  islemTipi: IslemTipi,
+  yol: string | null
+): FirestoreHataBilgisi {
+  const hataDetayi = firestoreHataBilgisiOlustur(hata, islemTipi, yol);
+  console.warn('Firestore Yetki Uyarısı: ', JSON.stringify(hataDetayi));
+  return hataDetayi;
+}
+
+export function firestoreHatasiniYonet(
+  hata: unknown,
+  islemTipi: IslemTipi,
+  yol: string | null
+): never {
+  const hataDetayi = firestoreHataBilgisiOlustur(hata, islemTipi, yol);
   const hataMetni = JSON.stringify(hataDetayi);
   console.error('Firestore Error: ', hataMetni);
   throw new Error(hataMetni);

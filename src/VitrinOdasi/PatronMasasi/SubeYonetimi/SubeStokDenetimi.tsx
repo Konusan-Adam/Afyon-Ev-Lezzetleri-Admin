@@ -3,13 +3,15 @@ import { Layers, Plus } from 'lucide-react';
 import { SubeStokKarti } from './SubeStokKarti';
 import { SubeStokEkleModali } from './SubeStokEkleModali';
 import { subeStokServisi } from '@/src/MalzemeCekmeceleri/Sube/subeStokServisi';
+import { GelAlSubesi } from '@/src/veritabani/VeriTipleri';
 
 interface StokDenetimProps {
   seciliSubeId: string;
   subeAdi: string;
+  subeler?: GelAlSubesi[];
 }
 
-export const SubeStokDenetimi: React.FC<StokDenetimProps> = ({ seciliSubeId, subeAdi }) => {
+export const SubeStokDenetimi: React.FC<StokDenetimProps> = ({ seciliSubeId, subeAdi, subeler }) => {
   const { stoklar, yukleniyor, stokGuncelle, stokEkle, stokSil } = subeStokServisi(seciliSubeId);
   const [modalAcik, setModalAcik] = useState(false);
 
@@ -27,15 +29,20 @@ export const SubeStokDenetimi: React.FC<StokDenetimProps> = ({ seciliSubeId, sub
         </div>
         <button
           type="button"
+          disabled={!seciliSubeId}
           onClick={() => setModalAcik(true)}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 text-purple-950 font-black text-xs hover:brightness-110 cursor-pointer self-start sm:self-auto"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 text-purple-950 font-black text-xs hover:brightness-110 cursor-pointer self-start sm:self-auto disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Plus className="w-4 h-4" />
           <span>Yeni Tezgâh Ürünü</span>
         </button>
       </div>
 
-      {yukleniyor ? (
+      {!seciliSubeId ? (
+        <div className="p-8 rounded-2xl bg-[#1C0922] border border-purple-900/60 text-center text-xs text-gray-400">
+          Ürün tanımlamak için önce bir Gel-Al şubesi seçin veya yeni şube oluşturun.
+        </div>
+      ) : yukleniyor ? (
         <div className="p-8 text-center text-xs text-purple-300">Stoklar yükleniyor...</div>
       ) : stoklar.length === 0 ? (
         <div className="p-8 rounded-2xl bg-[#1C0922] border border-purple-900/60 text-center text-xs text-gray-400">
@@ -55,10 +62,11 @@ export const SubeStokDenetimi: React.FC<StokDenetimProps> = ({ seciliSubeId, sub
         </div>
       )}
 
-      {modalAcik && (
+      {modalAcik && seciliSubeId && (
         <SubeStokEkleModali
           acikMi={modalAcik}
           subeId={seciliSubeId}
+          subeler={subeler}
           onKapat={() => setModalAcik(false)}
           onEkle={stokEkle}
         />

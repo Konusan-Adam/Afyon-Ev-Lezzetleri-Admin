@@ -23,8 +23,9 @@ export const SubeStokKarti: React.FC<StokKartiProps> = ({ stok, onAdetDegistir, 
         <div className="flex items-start justify-between gap-2">
           <div>
             <h4 className="font-extrabold text-sm text-white">{stok.ad || stok.urun_adi}</h4>
-            <div className="flex items-center gap-1.5 text-[10px] text-purple-300">
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-purple-300">
               <span>{stok.kategori}</span>
+              {stok.tedarikci_adi && <span className="text-sky-300 font-semibold">• 🍳 {stok.tedarikci_adi}</span>}
               {stok.hazir_mi !== false && <span className="text-amber-300 font-bold">• 🔥 Sıcak Tezgâh</span>}
               {stok.gunluk_taze_mi && <span className="text-emerald-300 flex items-center gap-0.5"><Sparkles className="w-2.5 h-2.5" />Taze</span>}
             </div>
@@ -51,9 +52,14 @@ export const SubeStokKarti: React.FC<StokKartiProps> = ({ stok, onAdetDegistir, 
               className="p-1 rounded bg-amber-400 text-purple-950"><Check className="w-3 h-3" /></button>
           </div>
         ) : (
-          <button type="button" onClick={() => setFiyatDuzenle(true)} className="font-black text-amber-400 text-sm hover:underline">
-            {stok.fiyat} ₺ <span className="text-[10px] text-gray-400 font-normal">✎</span>
-          </button>
+          <div className="flex flex-col">
+            <button type="button" onClick={() => setFiyatDuzenle(true)} className="font-black text-amber-400 text-sm hover:underline text-left">
+              {stok.fiyat} ₺ <span className="text-[10px] text-gray-400 font-normal">✎</span>
+            </button>
+            {typeof stok.alis_fiyati === 'number' && (
+              <span className="text-[10px] text-purple-300/80">Alış: {stok.alis_fiyati} ₺</span>
+            )}
+          </div>
         )}
 
         <div className="flex items-center gap-2">

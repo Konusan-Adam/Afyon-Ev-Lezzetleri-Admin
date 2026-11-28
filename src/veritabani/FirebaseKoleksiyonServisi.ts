@@ -9,8 +9,13 @@ import {
   onSnapshot
 } from 'firebase/firestore';
 import { firebaseVeritabani, canliFirebaseAktifMi } from './FirebaseIstemcisi';
-import { firestoreHatasiniYonet, IslemTipi } from './FirebaseHataYoneticisi';
+import { firestoreYetkiHatasiBildir, IslemTipi } from './FirebaseHataYoneticisi';
 export { canliFirebaseAktifMi };
+
+export interface KoleksiyonGetirSonucu<T> {
+  veriler: T[];
+  yetkiHatasi: boolean;
+}
 
 function yetkiHatasiMi(hata: unknown): boolean {
   if (!hata) return false;
@@ -31,41 +36,55 @@ function tanimsizAlanlariTemizle(obj: any): any {
   return sonuc;
 }
 
-export async function koleksiyonGetir<T>(koleksiyonAdi: string): Promise<T[]> {
+export async function koleksiyonGetirDetayli<T>(koleksiyonAdi: string): Promise<KoleksiyonGetirSonucu<T>> {
   try {
     const kolRef = collection(firebaseVeritabani, koleksiyonAdi);
     const snap = await getDocs(kolRef);
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as T));
+    return {
+      veriler: snap.docs.map((d) => ({ id: d.id, ...d.data() } as T)),
+      yetkiHatasi: false,
+    };
   } catch (hata) {
     if (yetkiHatasiMi(hata)) {
-      firestoreHatasiniYonet(hata, IslemTipi.LIST, koleksiyonAdi);
+      firestoreYetkiHatasiBildir(hata, IslemTipi.LIST, koleksiyonAdi);
+      return { veriler: [], yetkiHatasi: true };
     }
     console.warn(`Firebase ${koleksiyonAdi} okuma hatası:`, hata);
-    return [];
+    return { veriler: [], yetkiHatasi: false };
   }
+}
+
+export async function koleksiyonGetir<T>(koleksiyonAdi: string): Promise<T[]> {
+  const sonuc = await koleksiyonGetirDetayli<T>(koleksiyonAdi);
+  return sonuc.veriler;
 }
 
 export function koleksiyonuCanliDinle<T>(
   koleksiyonAdi: string,
-  geriCagirim: (veriler: T[]) => void
+  geriCagirim: (veriler: T[]) => void,
+  hataCagirim?: (yetkiHatasi: boolean) => void
 ): () => void {
   try {
     const kolRef = collection(firebaseVeritabani, koleksiyonAdi);
     return onSnapshot(
-      kolRef, 
+      kolRef,
       (snap) => {
         const veriler = snap.docs.map((d) => ({ id: d.id, ...d.data() } as T));
         geriCagirim(veriler);
       },
       (hata) => {
-        if (yetkiHatasiMi(hata)) {
-          firestoreHatasiniYonet(hata, IslemTipi.GET, koleksiyonAdi);
+        const yetkiYok = yetkiHatasiMi(hata);
+        if (yetkiYok) {
+          firestoreYetkiHatasiBildir(hata, IslemTipi.GET, koleksiyonAdi);
+        } else {
+          console.warn(`Firebase ${koleksiyonAdi} canlı dinleme hatası:`, hata);
         }
-        console.warn(`Firebase ${koleksiyonAdi} canlı dinleme hatası:`, hata);
+        hataCagirim?.(yetkiYok);
       }
     );
   } catch (hata) {
     console.warn(`Firebase ${koleksiyonAdi} başlatma hatası:`, hata);
+    hataCagirim?.(yetkiHatasiMi(hata));
     return () => {};
   }
 }
@@ -78,9 +97,10 @@ export async function belgeKaydet(koleksiyonAdi: string, belgeId: string, veri: 
     return true;
   } catch (hata) {
     if (yetkiHatasiMi(hata)) {
-      firestoreHatasiniYonet(hata, IslemTipi.WRITE, `${koleksiyonAdi}/${belgeId}`);
+      firestoreYetkiHatasiBildir(hata, IslemTipi.WRITE, `${koleksiyonAdi}/${belgeId}`);
+    } else {
+      console.error(`Firebase ${koleksiyonAdi} yazma hatası:`, hata);
     }
-    console.error(`Firebase ${koleksiyonAdi} yazma hatası:`, hata);
     return false;
   }
 }
@@ -95,9 +115,10 @@ export async function belgeGetir<T>(koleksiyonAdi: string, belgeId: string): Pro
     return null;
   } catch (hata) {
     if (yetkiHatasiMi(hata)) {
-      firestoreHatasiniYonet(hata, IslemTipi.GET, `${koleksiyonAdi}/${belgeId}`);
+      firestoreYetkiHatasiBildir(hata, IslemTipi.GET, `${koleksiyonAdi}/${belgeId}`);
+    } else {
+      console.warn(`Firebase ${koleksiyonAdi}/${belgeId} okuma hatası:`, hata);
     }
-    console.warn(`Firebase ${koleksiyonAdi}/${belgeId} okuma hatası:`, hata);
     return null;
   }
 }
@@ -109,9 +130,10 @@ export async function belgeSil(koleksiyonAdi: string, belgeId: string): Promise<
     return true;
   } catch (hata) {
     if (yetkiHatasiMi(hata)) {
-      firestoreHatasiniYonet(hata, IslemTipi.DELETE, `${koleksiyonAdi}/${belgeId}`);
+      firestoreYetkiHatasiBildir(hata, IslemTipi.DELETE, `${koleksiyonAdi}/${belgeId}`);
+    } else {
+      console.error(`Firebase ${koleksiyonAdi} silme hatası:`, hata);
     }
-    console.error(`Firebase ${koleksiyonAdi} silme hatası:`, hata);
     return false;
   }
 }
@@ -124,9 +146,10 @@ export async function belgeEkle(koleksiyonAdi: string, veri: any): Promise<strin
     return docRef.id;
   } catch (hata) {
     if (yetkiHatasiMi(hata)) {
-      firestoreHatasiniYonet(hata, IslemTipi.CREATE, koleksiyonAdi);
+      firestoreYetkiHatasiBildir(hata, IslemTipi.CREATE, koleksiyonAdi);
+    } else {
+      console.error(`Firebase ${koleksiyonAdi} ekleme hatası:`, hata);
     }
-    console.error(`Firebase ${koleksiyonAdi} ekleme hatası:`, hata);
     return null;
   }
 }

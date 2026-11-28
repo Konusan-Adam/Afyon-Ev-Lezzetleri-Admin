@@ -1,11 +1,13 @@
 package com.afyonevlezzetleri.admin;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,6 +16,8 @@ import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -28,11 +32,14 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
     public static final String TERCIH_DOSYASI = "afyon_patron_tercihler";
     private static final String SANAL_ALAN_ADI = "appassets.androidplatform.net";
+    private static final int IZIN_ISTEK_KODU = 3401;
 
     private WebView webGorunumu;
 
@@ -51,13 +58,30 @@ public class MainActivity extends Activity {
                         | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         );
 
+        bildirimIzniniKontrolEt();
+
         webGorunumu = new WebView(this);
         WebSettings ayarlar = webGorunumu.getSettings();
         ayarlar.setJavaScriptEnabled(true);
         ayarlar.setDomStorageEnabled(true);
         ayarlar.setDatabaseEnabled(true);
         ayarlar.setAllowFileAccess(false);
+        ayarlar.setAllowContentAccess(true);
         ayarlar.setMediaPlaybackRequiresUserGesture(false);
+
+        webGorunumu.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                result.confirm();
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                result.confirm();
+                return true;
+            }
+        });
 
         webGorunumu.setWebViewClient(new WebViewClient() {
             @Override
@@ -73,6 +97,17 @@ public class MainActivity extends Activity {
         webGorunumu.addJavascriptInterface(new AndroidKopru(), "AfyonAndroidKopru");
         setContentView(webGorunumu);
         webGorunumu.loadUrl("https://" + SANAL_ALAN_ADI + "/index.html");
+    }
+
+    private void bildirimIzniniKontrolEt() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                try {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, IZIN_ISTEK_KODU);
+                } catch (Exception ignored) {
+                }
+            }
+        }
     }
 
     private WebResourceResponse yerelVarlikSun(String hamYol) {
@@ -92,7 +127,9 @@ public class MainActivity extends Activity {
                 yol = "index.html";
                 akis = getAssets().open("www/index.html");
             }
-            return new WebResourceResponse(mimeTuruBelirle(yol), "utf-8", akis);
+            Map<String, String> basliklar = new HashMap<>();
+            basliklar.put("Access-Control-Allow-Origin", "*");
+            return new WebResourceResponse(mimeTuruBelirle(yol), "utf-8", 200, "OK", basliklar, akis);
         } catch (Exception hata) {
             return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
         }
@@ -109,6 +146,7 @@ public class MainActivity extends Activity {
         if (kucuk.endsWith(".svg")) return "image/svg+xml";
         if (kucuk.endsWith(".wav")) return "audio/wav";
         if (kucuk.endsWith(".mp3")) return "audio/mpeg";
+        if (kucuk.endsWith(".ogg")) return "audio/ogg";
         if (kucuk.endsWith(".woff2")) return "font/woff2";
         return "application/octet-stream";
     }
@@ -155,12 +193,15 @@ public class MainActivity extends Activity {
                     .putString("sube_id", subeId != null ? subeId : "")
                     .apply();
 
-            Intent servis = new Intent(MainActivity.this, DinleyiciServisi.class);
-            servis.setAction(DinleyiciServisi.EYLEM_BASLAT);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(servis);
-            } else {
-                startService(servis);
+            try {
+                Intent servis = new Intent(MainActivity.this, DinleyiciServisi.class);
+                servis.setAction(DinleyiciServisi.EYLEM_BASLAT);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(servis);
+                } else {
+                    startService(servis);
+                }
+            } catch (Exception ignored) {
             }
         }
 
@@ -171,9 +212,12 @@ public class MainActivity extends Activity {
                     .putBoolean("oturum_aktif", false)
                     .apply();
 
-            Intent servis = new Intent(MainActivity.this, DinleyiciServisi.class);
-            servis.setAction(DinleyiciServisi.EYLEM_DURDUR);
-            startService(servis);
+            try {
+                Intent servis = new Intent(MainActivity.this, DinleyiciServisi.class);
+                servis.setAction(DinleyiciServisi.EYLEM_DURDUR);
+                startService(servis);
+            } catch (Exception ignored) {
+            }
         }
 
         @JavascriptInterface
@@ -203,35 +247,44 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void zilCal(String baslik, String detay, boolean kesintisiz, int sureSn) {
-            Intent servis = new Intent(MainActivity.this, DinleyiciServisi.class);
-            servis.setAction(DinleyiciServisi.EYLEM_ZIL_CAL);
-            servis.putExtra("baslik", baslik);
-            servis.putExtra("detay", detay);
-            servis.putExtra("kesintisiz", kesintisiz);
-            servis.putExtra("sureSn", sureSn);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(servis);
-            } else {
-                startService(servis);
+            try {
+                Intent servis = new Intent(MainActivity.this, DinleyiciServisi.class);
+                servis.setAction(DinleyiciServisi.EYLEM_ZIL_CAL);
+                servis.putExtra("baslik", baslik);
+                servis.putExtra("detay", detay);
+                servis.putExtra("kesintisiz", kesintisiz);
+                servis.putExtra("sureSn", sureSn);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(servis);
+                } else {
+                    startService(servis);
+                }
+            } catch (Exception ignored) {
             }
         }
 
         @JavascriptInterface
         public void zilSustur() {
-            Intent servis = new Intent(MainActivity.this, DinleyiciServisi.class);
-            servis.setAction(DinleyiciServisi.EYLEM_ZIL_SUSTUR);
-            startService(servis);
+            try {
+                Intent servis = new Intent(MainActivity.this, DinleyiciServisi.class);
+                servis.setAction(DinleyiciServisi.EYLEM_ZIL_SUSTUR);
+                startService(servis);
+            } catch (Exception ignored) {
+            }
         }
 
         @JavascriptInterface
         public void pilOptimizasyonuIste() {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
-            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                Intent izinIntent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                izinIntent.setData(Uri.parse("package:" + getPackageName()));
-                izinIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(izinIntent);
+            try {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                    Intent izinIntent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    izinIntent.setData(Uri.parse("package:" + getPackageName()));
+                    izinIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(izinIntent);
+                }
+            } catch (Exception ignored) {
             }
         }
 

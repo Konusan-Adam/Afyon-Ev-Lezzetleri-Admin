@@ -70,9 +70,7 @@ export const YonetimMusteriler: React.FC = () => {
   };
 
   const musteriSil = (id: string) => {
-    if (confirm('Bu müşteriyi kalıcı olarak silmek istediğinize emin misiniz?')) {
-      setMusteriler(musteriler.filter(m => m.id !== id));
-    }
+    setMusteriler(musteriler.filter(m => m.id !== id));
   };
 
   const askiyaAlDegistir = (id: string) => {

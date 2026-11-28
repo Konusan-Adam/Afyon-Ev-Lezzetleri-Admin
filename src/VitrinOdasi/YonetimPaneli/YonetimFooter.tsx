@@ -40,12 +40,10 @@ export const YonetimFooter: React.FC = () => {
   };
 
   const varsayilanaDon = () => {
-    if (confirm('Tüm footer ayarlarını fabrika varsayılanlarına döndürmek istediğinize emin misiniz?')) {
-      setAyar(VARSAYILAN_FOOTER_AYARI);
-      footerAyariniKaydet(VARSAYILAN_FOOTER_AYARI);
-      setBasariliMesaji('Fabrika ayarlarına dönüldü.');
-      setTimeout(() => setBasariliMesaji(null), 3000);
-    }
+    setAyar(VARSAYILAN_FOOTER_AYARI);
+    footerAyariniKaydet(VARSAYILAN_FOOTER_AYARI);
+    setBasariliMesaji('Fabrika ayarlarına dönüldü.');
+    setTimeout(() => setBasariliMesaji(null), 3000);
   };
 
   return (

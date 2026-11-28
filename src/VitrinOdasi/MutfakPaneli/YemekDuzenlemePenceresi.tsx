@@ -95,17 +95,25 @@ export const YemekDuzenlemePenceresi: React.FC<YemekDuzenlemePenceresiProps> = (
     onKapat();
   };
 
-  const yemeSil = () => {
-    if (window.confirm(`"${yemek.baslik}" lezzetini menünüzden kaldırmak istediğinize emin misiniz?`)) {
+  const [silmeOnayAcik, setSilmeOnayAcik] = useState(false);
+  const [siliniyorMu, setSiliniyorMu] = useState(false);
+
+  const yemeSil = async () => {
+    setSiliniyorMu(true);
+    try {
       testYemekSil(yemek.id);
       if (canliFirebaseAktifMi()) {
-        belgeSil('yemekler', yemek.id);
+        await belgeSil('yemekler', yemek.id);
       }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('afyon_yemekler_guncellendi'));
       }
       onSilindi();
       onKapat();
+    } catch (hata) {
+      console.warn('Yemek silme hatası:', hata);
+    } finally {
+      setSiliniyorMu(false);
     }
   };
 
@@ -312,14 +320,36 @@ export const YemekDuzenlemePenceresi: React.FC<YemekDuzenlemePenceresiProps> = (
 
           {/* Alt Butonlar: Sil, Vazgeç, Güncelle */}
           <div className="pt-2 flex items-center justify-between gap-2 border-t border-purple-900/40">
-            <button
-              type="button"
-              onClick={yemeSil}
-              className="px-3 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/60 font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Menüden Sil</span>
-            </button>
+            {silmeOnayAcik ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={yemeSil}
+                  disabled={siliniyorMu}
+                  className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{siliniyorMu ? 'Siliniyor...' : 'Evet, Sil'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSilmeOnayAcik(false)}
+                  disabled={siliniyorMu}
+                  className="px-2.5 py-1.5 rounded-xl bg-purple-950/80 text-gray-300 hover:text-white text-xs cursor-pointer"
+                >
+                  İptal
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSilmeOnayAcik(true)}
+                className="px-3 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/60 font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Menüden Sil</span>
+              </button>
+            )}
 
             <div className="flex items-center gap-2">
               <button

@@ -1,5 +1,5 @@
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { belgeGetir, belgeKaydet, koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeGetir, belgeKaydet, koleksiyonGetirDetayli } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 export interface YedeklemeAyarlari {
   hedefUrl: string;
@@ -98,20 +98,37 @@ export const otomatikYedeklemeGerekiyorMu = (ayarlar: YedeklemeAyarlari): boolea
 export const tumVeritabaniPaketiniOlustur = async () => {
   const paket: Record<string, any[]> = {};
   const ozet: Record<string, number> = {};
+  const erisimEngelliKoleksiyonlar: string[] = [];
+
   if (canliFirebaseAktifMi()) {
-    const sonuclar = await Promise.all(
-      YEDEKLENECEK_KOLEKSIYONLAR.map(async (kol) => [kol, await koleksiyonGetir<any>(kol)] as const)
+    const sonuclar = await Promise.allSettled(
+      YEDEKLENECEK_KOLEKSIYONLAR.map(async (kol) => {
+        const sonuc = await koleksiyonGetirDetayli<any>(kol);
+        return { kol, sonuc };
+      })
     );
-    for (const [kol, veriler] of sonuclar) {
-      paket[kol] = veriler || [];
-      ozet[kol] = (veriler || []).length;
+    for (let i = 0; i < sonuclar.length; i++) {
+      const kol = YEDEKLENECEK_KOLEKSIYONLAR[i];
+      const item = sonuclar[i];
+      if (item.status === 'fulfilled') {
+        paket[kol] = item.value.sonuc.veriler || [];
+        ozet[kol] = (item.value.sonuc.veriler || []).length;
+        if (item.value.sonuc.yetkiHatasi) {
+          erisimEngelliKoleksiyonlar.push(kol);
+        }
+      } else {
+        paket[kol] = [];
+        ozet[kol] = 0;
+        erisimEngelliKoleksiyonlar.push(kol);
+      }
     }
   }
   return {
     platform: 'Afyon Ev Lezzetleri',
     yedek_tarihi: new Date().toISOString(),
     veriPaketi: paket,
-    kayitIstatistikleri: ozet
+    kayitIstatistikleri: ozet,
+    erisimEngelliKoleksiyonlar,
   };
 };
 

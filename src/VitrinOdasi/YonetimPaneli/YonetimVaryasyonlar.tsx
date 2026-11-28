@@ -75,13 +75,11 @@ export const YonetimVaryasyonlar: React.FC = () => {
   };
 
   const sil = (kimlik: string) => {
-    if (window.confirm('Bu şablonu silmek istediğinize emin misiniz?')) {
-      sablonSil(kimlik);
-      listeyiYenile();
-      if (secilenSablon?.kimlik === kimlik) {
-        setSecilenSablon(null);
-        setYeniMod(false);
-      }
+    sablonSil(kimlik);
+    listeyiYenile();
+    if (secilenSablon?.kimlik === kimlik) {
+      setSecilenSablon(null);
+      setYeniMod(false);
     }
   };
 

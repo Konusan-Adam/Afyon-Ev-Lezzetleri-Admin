@@ -47,6 +47,7 @@ export function useCanliHakedisTalepleri() {
     const guncel = talepler.find(t => t.id === talepId);
     if (!guncel) return false;
 
+    const oncekiListe = talepler;
     const paket: HakedisCekimTalebi = {
       ...guncel,
       durum: yeniDurum,
@@ -55,14 +56,21 @@ export function useCanliHakedisTalepleri() {
       red_gerekcesi: yeniDurum === 'reddedildi' ? not : undefined
     };
 
-    if (yeniDurum === 'odendi' && otomatikPusulaKes) {
-      const fatura = await hakedistenFaturaKes(paket);
-      paket.otomatik_fatura_id = fatura.id;
-    }
-
-    setTalepler(onceki => onceki.map(t => t.id === talepId ? paket : t));
     try {
-      await belgeKaydet('hakedis_talepleri', talepId, paket);
+      const kaydedildi = await belgeKaydet('hakedis_talepleri', talepId, paket);
+      if (!kaydedildi) {
+        setTalepler(oncekiListe);
+        return false;
+      }
+
+      if (yeniDurum === 'odendi' && otomatikPusulaKes) {
+        const fatura = await hakedistenFaturaKes(paket);
+        paket.otomatik_fatura_id = fatura.id;
+        await belgeKaydet('hakedis_talepleri', talepId, { otomatik_fatura_id: fatura.id });
+      }
+
+      setTalepler(onceki => onceki.map(t => t.id === talepId ? paket : t));
+
       if (yeniDurum === 'odendi') {
         talepOdemeHareketiKaydet(paket).catch(() => {});
       }
@@ -84,6 +92,7 @@ export function useCanliHakedisTalepleri() {
       }
       return true;
     } catch (err) {
+      setTalepler(oncekiListe);
       console.warn('Hakediş durum güncelleme hatası:', err);
       return false;
     }

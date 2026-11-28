@@ -154,11 +154,15 @@ export interface GelAlSubesi {
 
 export interface SubeUrunu {
   id: string;                          // Örn: "sube-urun-1"
-  sube_id: string;                     // Bağlı olduğu şube: "sube-1"
+  sube_id: string;                     // Bağlı olduğu şube
+  yemek_id?: string;                   // Onaylı yemekler koleksiyonundan gelen ürün ID
+  tedarikci_id?: string;               // Onaylı mutfaklar koleksiyonundan tedarikçi ID
+  tedarikci_adi?: string;              // Tedarikçi mutfak adı
   ad: string;                          // Örn: "Taze Çıtır Afyon Mercimekli Bükmesi"
   aciklama?: string;                   // Örn: "Közde haşhaşlı, çıtır el açması sıcak günlük bükme."
-  fiyat: number;                       // Satış fiyatı (TL): 45
-  stok_adedi: number;                  // Anlık tezgah stoğu: 24
+  fiyat: number;                       // Şube satış fiyatı (TL)
+  alis_fiyati?: number;                // Tedarikçiden alış fiyatı (TL)
+  stok_adedi: number;                  // Anlık tezgah stoğu
   kategori: string;                    // "Bükmeler & Hamur İşi" | "Ev Yemekleri" | "Tatlılar"
   gorsel_url?: string;                 // Ürün fotoğrafı URL
   marka: 'Afyon Ev Lezzetleri';        // Marka adı sabit

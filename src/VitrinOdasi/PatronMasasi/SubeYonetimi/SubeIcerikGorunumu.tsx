@@ -26,7 +26,7 @@ export const SubeIcerikGorunumu: React.FC<IcerikProps> = ({
   onSubeSec, onDurumDegistir, onSaatVeDurumKaydet, onYayinDegistir, onDuzenle, onMudurAta, onSil
 }) => {
   if (altSekme === 'stoklar') {
-    return <SubeStokDenetimi seciliSubeId={seciliSubeId} subeAdi={seciliSubeAdi} />;
+    return <SubeStokDenetimi seciliSubeId={seciliSubeId} subeAdi={seciliSubeAdi} subeler={subeler} />;
   }
   if (altSekme === 'siparisler') {
     return <SubeSiparisListesi seciliSubeId={seciliSubeId} subeAdi={seciliSubeAdi} />;

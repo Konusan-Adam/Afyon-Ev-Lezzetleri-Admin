@@ -2,35 +2,53 @@ import { useState, useEffect } from 'react';
 import { SubeSiparisi } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi, belgeKaydet, koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { patronZilSesiCal, patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
-import { BASLANGIC_SUBE_SIPARISLERI } from './subeSiparisVerileri';
 import { siparistenOtomatikBelgeKes } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
 
 export function subeSiparisServisi(seciliSubeId?: string) {
-  const [siparisler, setSiparisler] = useState<SubeSiparisi[]>(BASLANGIC_SUBE_SIPARISLERI);
+  const [siparisler, setSiparisler] = useState<SubeSiparisi[]>([]);
   const [yukleniyor, setYukleniyor] = useState(true);
 
   useEffect(() => {
+    let iptal = false;
     let durdur = () => {};
+
     if (canliFirebaseAktifMi()) {
-      koleksiyonGetir<SubeSiparisi>('sube_siparisleri').then((liste) => {
-        if (liste?.length) setSiparisler(liste);
-        else BASLANGIC_SUBE_SIPARISLERI.forEach(s => belgeKaydet('sube_siparisleri', s.id, s));
-        setYukleniyor(false);
-      });
+      koleksiyonGetir<SubeSiparisi>('sube_siparisleri')
+        .then((liste) => {
+          if (!iptal) {
+            setSiparisler(liste || []);
+            setYukleniyor(false);
+          }
+        })
+        .catch(() => {
+          if (!iptal) {
+            setSiparisler([]);
+            setYukleniyor(false);
+          }
+        });
+
       durdur = koleksiyonuCanliDinle<SubeSiparisi>('sube_siparisleri', (guncel) => {
-        if (guncel?.length) setSiparisler(guncel);
+        if (!iptal && Array.isArray(guncel)) {
+          setSiparisler(guncel);
+          setYukleniyor(false);
+        }
       });
     } else {
+      setSiparisler([]);
       setYukleniyor(false);
     }
-    return () => durdur();
+
+    return () => {
+      iptal = true;
+      durdur();
+    };
   }, []);
 
   const durumGuncelle = async (siparisId: string, durum: SubeSiparisi['durum']) => {
-    setSiparisler(prev => prev.map(s => s.id === siparisId ? { ...s, durum } : s));
+    setSiparisler((prev) => prev.map((s) => (s.id === siparisId ? { ...s, durum } : s)));
     if (canliFirebaseAktifMi()) await belgeKaydet('sube_siparisleri', siparisId, { durum });
     if (durum === 'teslim_edildi') {
-      const hedef = siparisler.find(s => s.id === siparisId);
+      const hedef = siparisler.find((s) => s.id === siparisId);
       if (hedef) siparistenOtomatikBelgeKes({ ...hedef, durum: 'teslim_edildi' }).catch(() => {});
     }
   };
@@ -55,7 +73,7 @@ export function subeSiparisServisi(seciliSubeId?: string) {
       olusturma_tarihi: new Date().toISOString(),
       urunler: yeni.urunler || []
     };
-    setSiparisler(prev => [veri, ...prev]);
+    setSiparisler((prev) => [veri, ...prev]);
     if (canliFirebaseAktifMi()) await belgeKaydet('sube_siparisleri', id, veri);
 
     patronZilSesiCal();
@@ -68,8 +86,8 @@ export function subeSiparisServisi(seciliSubeId?: string) {
     );
   };
 
-  const filtrelenmis = seciliSubeId 
-    ? siparisler.filter(s => s.sube_id === seciliSubeId) 
+  const filtrelenmis = seciliSubeId
+    ? siparisler.filter((s) => s.sube_id === seciliSubeId)
     : siparisler;
 
   return { siparisler: filtrelenmis, yukleniyor, durumGuncelle, siparisEkle };
