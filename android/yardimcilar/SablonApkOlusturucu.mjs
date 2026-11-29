@@ -156,6 +156,106 @@ function dizinDosyalariniTopla(kokDizin, taban = kokDizin) {
   return sonuclar;
 }
 
+function zipDortBaytHizala(zipTampon) {
+  const buf = Buffer.from(zipTampon);
+  let eocdOff = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65558); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      const commentLen = buf.readUInt16LE(i + 20);
+      if (i + 22 + commentLen === buf.length) {
+        eocdOff = i;
+        break;
+      }
+    }
+  }
+  if (eocdOff === -1) {
+    throw new Error('Gecersiz ZIP: EOCD bulunamadi.');
+  }
+
+  const cdOff = buf.readUInt32LE(eocdOff + 16);
+  const entryCount = buf.readUInt16LE(eocdOff + 8);
+  const girisler = [];
+  let p = cdOff;
+  for (let i = 0; i < entryCount; i++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) {
+      throw new Error('Gecersiz ZIP: Central Directory basligi bozuk.');
+    }
+    const method = buf.readUInt16LE(p + 10);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const lfhOff = buf.readUInt32LE(p + 42);
+    const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
+    const cdSize = 46 + nameLen + extraLen + commentLen;
+    girisler.push({ name, method, cdOff: p, cdSize, lfhOff });
+    p += cdSize;
+  }
+
+  // resources.arsc en basa konur (offset=0 => 30+14=44, 44%4===0 => extraLen=0)
+  const sirali = [...girisler].sort((a, b) => {
+    if (a.name === 'resources.arsc') return -1;
+    if (b.name === 'resources.arsc') return 1;
+    return a.lfhOff - b.lfhOff;
+  });
+
+  const localParcalar = [];
+  const cdParcalar = [];
+  let yeniLfhOff = 0;
+
+  for (const g of sirali) {
+    const lfh = g.lfhOff;
+    if (buf.readUInt32LE(lfh) !== 0x04034b50) {
+      throw new Error(`Gecersiz Local File Header: ${g.name}`);
+    }
+    const lfhNameLen = buf.readUInt16LE(lfh + 26);
+    const lfhExtraLen = buf.readUInt16LE(lfh + 28);
+    const compressedSize = buf.readUInt32LE(lfh + 18);
+    const veriBas = lfh + 30 + lfhNameLen + lfhExtraLen;
+    const veri = buf.subarray(veriBas, veriBas + compressedSize);
+    const nameBytes = buf.subarray(lfh + 30, lfh + 30 + lfhNameLen);
+
+    const hizala = g.method === 0 && !g.name.endsWith('/');
+    const pad = hizala ? (4 - ((yeniLfhOff + 30 + lfhNameLen) % 4)) % 4 : 0;
+    const yeniExtra = Buffer.alloc(pad);
+
+    const yeniLfh = Buffer.alloc(30 + lfhNameLen + pad);
+    buf.subarray(lfh, lfh + 30).copy(yeniLfh, 0);
+    yeniLfh.writeUInt16LE(pad, 28);
+    nameBytes.copy(yeniLfh, 30);
+    if (pad > 0) yeniExtra.copy(yeniLfh, 30 + lfhNameLen);
+
+    localParcalar.push(yeniLfh, veri);
+
+    const cdNameLen = buf.readUInt16LE(g.cdOff + 28);
+    const cdCommentLen = buf.readUInt16LE(g.cdOff + 32);
+    const cdOldExtraLen = buf.readUInt16LE(g.cdOff + 30);
+    const yeniCd = Buffer.alloc(46 + cdNameLen + pad + cdCommentLen);
+    buf.subarray(g.cdOff, g.cdOff + 46 + cdNameLen).copy(yeniCd, 0);
+    yeniCd.writeUInt16LE(pad, 30);
+    yeniCd.writeUInt32LE(yeniLfhOff, 42);
+    if (pad > 0) yeniExtra.copy(yeniCd, 46 + cdNameLen);
+    if (cdCommentLen > 0) {
+      buf
+        .subarray(
+          g.cdOff + 46 + cdNameLen + cdOldExtraLen,
+          g.cdOff + 46 + cdNameLen + cdOldExtraLen + cdCommentLen
+        )
+        .copy(yeniCd, 46 + cdNameLen + pad);
+    }
+    cdParcalar.push(yeniCd);
+
+    yeniLfhOff += yeniLfh.length + veri.length;
+  }
+
+  const yeniLocalTampon = Buffer.concat(localParcalar);
+  const yeniCdTampon = Buffer.concat(cdParcalar);
+  const eocdTampon = Buffer.from(buf.subarray(eocdOff));
+  eocdTampon.writeUInt32LE(yeniCdTampon.length, 12);
+  eocdTampon.writeUInt32LE(yeniLocalTampon.length, 16);
+
+  return new Uint8Array(Buffer.concat([yeniLocalTampon, yeniCdTampon, eocdTampon]));
+}
+
 export async function distVeKaynaklariApkyaylaBirlestir({
   sablonApkYolu,
   distDizini,
@@ -164,41 +264,35 @@ export async function distVeKaynaklariApkyaylaBirlestir({
   manifestXmlYolu,
   dosyaYollariXmlYolu,
   kimlikBilgisi,
-  izinler,
 }) {
-  let zip;
-  let mod = 'sablon-uretim';
-
-  if (sablonApkYolu && fs.existsSync(sablonApkYolu)) {
-    zip = await JSZip.loadAsync(fs.readFileSync(sablonApkYolu));
-    mod = 'mevcut-sablon-guncelleme';
-    // Eski imza ve eski web varliklarini temizle
-    for (const yol of Object.keys(zip.files)) {
-      if (yol.startsWith('META-INF/') || yol.startsWith('assets/www/')) {
-        zip.remove(yol);
-      } else if (yol === 'resources.arsc') {
-        const hamArsc = await zip.files[yol].async('nodebuffer');
-        zip.file('resources.arsc', hamArsc, { compression: 'STORE' });
-      }
-    }
-  } else {
-    zip = new JSZip();
-    const axml = axmlManifestOlustur({
-      paketKimligi: kimlikBilgisi.paketKimligi,
-      uygulamaAdi: kimlikBilgisi.uygulamaAdi,
-      surumKodu: kimlikBilgisi.surumKodu,
-      surumAdi: kimlikBilgisi.surumAdi,
-      minSdk: kimlikBilgisi.minSdk,
-      targetSdk: kimlikBilgisi.targetSdk,
-      izinler,
-    });
-    zip.file('AndroidManifest.xml', axml, { compression: 'DEFLATE' });
-    zip.file('classes.dex', gecerliDexOlustur(), { compression: 'DEFLATE' });
-    zip.file(
-      'resources.arsc',
-      minimalResourcesArscOlustur(kimlikBilgisi.paketKimligi, kimlikBilgisi.uygulamaAdi),
-      { compression: 'STORE' }
+  if (!sablonApkYolu || !fs.existsSync(sablonApkYolu)) {
+    throw new Error(
+      'Derlenmis sablon APK (android/sablon/*.apk) ve Android SDK bulunamadi. Calisan bir APK icin Android SDK veya hazir sablon APK gereklidir.'
     );
+  }
+
+  const zip = await JSZip.loadAsync(fs.readFileSync(sablonApkYolu));
+  const mod = 'mevcut-sablon-guncelleme';
+
+  // Eski imza ve eski web varliklarini temizle, tum kaynak medya/arsc dosyalarini STORE olarak koru
+  for (const yol of Object.keys(zip.files)) {
+    const giris = zip.files[yol];
+    if (giris.dir) continue;
+    if (yol.startsWith('META-INF/') || yol.startsWith('assets/www/')) {
+      zip.remove(yol);
+      continue;
+    }
+    const alt = yol.toLowerCase();
+    if (
+      yol === 'resources.arsc' ||
+      alt.endsWith('.wav') ||
+      alt.endsWith('.png') ||
+      alt.endsWith('.jpg') ||
+      alt.endsWith('.jpeg')
+    ) {
+      const veri = await giris.async('nodebuffer');
+      zip.file(yol, veri, { compression: 'STORE' });
+    }
   }
 
   // Raw zil seslerini gom (sikistirmasiz STORE — Android MediaPlayer icin gereklidir)
@@ -211,19 +305,22 @@ export async function distVeKaynaklariApkyaylaBirlestir({
     }
   }
 
-  // Uygulama ikonu ve FileProvider XML kaynagi
-  if (ikonYolu && fs.existsSync(ikonYolu)) {
-    zip.file('res/mipmap-xxxhdpi/ic_launcher.png', fs.readFileSync(ikonYolu), {
-      compression: 'STORE',
-    });
-  }
-  if (dosyaYollariXmlYolu && fs.existsSync(dosyaYollariXmlYolu)) {
+  // Derlenmis sablonda ikili (binary) res/xml/dosya_yollari.xml ve mipmap ikonlari zaten vardir;
+  // duz metin XML ile ezmek Android kaynak ayristirmasini bozar.
+  if (!zip.file('res/xml/dosya_yollari.xml') && dosyaYollariXmlYolu && fs.existsSync(dosyaYollariXmlYolu)) {
     zip.file('res/xml/dosya_yollari.xml', fs.readFileSync(dosyaYollariXmlYolu), {
       compression: 'DEFLATE',
     });
   }
+  const derlenmisIkonVar = Object.keys(zip.files).some(
+    (y) => y.startsWith('res/mipmap-') && y.endsWith('/ic_launcher.png')
+  );
+  if (!derlenmisIkonVar && ikonYolu && fs.existsSync(ikonYolu)) {
+    zip.file('res/mipmap-xxxhdpi-v4/ic_launcher.png', fs.readFileSync(ikonYolu), {
+      compression: 'STORE',
+    });
+  }
   if (manifestXmlYolu && fs.existsSync(manifestXmlYolu)) {
-    // Kaynak manifest referans kopyasi (Android studio uyumu)
     zip.file('assets/uygulama-kimligi.json', JSON.stringify(kimlikBilgisi, null, 2), {
       compression: 'DEFLATE',
     });
@@ -239,11 +336,12 @@ export async function distVeKaynaklariApkyaylaBirlestir({
     });
   }
 
-  const hamTampon = await zip.generateAsync({
-    type: 'uint8array',
+  const hizasizTampon = await zip.generateAsync({
+    type: 'nodebuffer',
     compression: 'DEFLATE',
     compressionOptions: { level: 6 },
   });
 
+  const hamTampon = zipDortBaytHizala(hizasizTampon);
   return { hamTampon, mod, webDosyaSayisi: webDosyalari.length };
 }

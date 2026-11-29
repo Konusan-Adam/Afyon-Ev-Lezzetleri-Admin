@@ -64,17 +64,27 @@ public class DinleyiciServisi extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        bildirimKanallariniOlustur();
+        try {
+            bildirimKanallariniOlustur();
+        } catch (Exception ignored) {
+        }
     }
 
-    private void foregroundOlarakSabitle() {
+    private boolean foregroundOlarakSabitle() {
         try {
+            Notification bildirim = durumBildirimiOlustur();
             if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(SERVIS_BILDIRIM_ID, durumBildirimiOlustur(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+                startForeground(SERVIS_BILDIRIM_ID, bildirim, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
             } else {
-                startForeground(SERVIS_BILDIRIM_ID, durumBildirimiOlustur());
+                startForeground(SERVIS_BILDIRIM_ID, bildirim);
             }
-        } catch (Exception ignored) {
+            return true;
+        } catch (Exception hata) {
+            try {
+                stopSelf();
+            } catch (Exception ignored) {
+            }
+            return false;
         }
     }
 
@@ -101,7 +111,9 @@ public class DinleyiciServisi extends Service {
             return START_STICKY;
         }
 
-        foregroundOlarakSabitle();
+        if (!foregroundOlarakSabitle()) {
+            return START_NOT_STICKY;
+        }
 
         if (EYLEM_ZIL_CAL.equals(eylem) && intent != null) {
             String baslik = intent.getStringExtra("baslik");
@@ -116,6 +128,20 @@ public class DinleyiciServisi extends Service {
                     true
             );
             return START_STICKY;
+        }
+
+        SharedPreferences tercihler = getSharedPreferences(MainActivity.TERCIH_DOSYASI, MODE_PRIVATE);
+        if (!tercihler.getBoolean("oturum_aktif", false)) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_REMOVE);
+                } else {
+                    stopForeground(true);
+                }
+            } catch (Exception ignored) {
+            }
+            stopSelf();
+            return START_NOT_STICKY;
         }
 
         dinlemeyiBaslat();

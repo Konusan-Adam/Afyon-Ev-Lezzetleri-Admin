@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  ShieldCheck,
   BarChart3,
   Store,
   UtensilsCrossed,
@@ -192,8 +191,12 @@ export const YonetimPaneli: React.FC = () => {
       {/* Mobil Üst Bar */}
       <div className="lg:hidden flex items-center justify-between px-4 py-2.5 bg-[#180A1F]/95 backdrop-blur-md border-b border-[#3E1646] sticky top-0 z-50">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#FFB703] to-[#8C1D9C] flex items-center justify-center text-white shadow-md shrink-0">
-            <ShieldCheck className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl overflow-hidden border border-amber-500/50 bg-[#1C0922] flex items-center justify-center shadow-md shrink-0">
+            <img
+              src="/marka_logosu.jpg"
+              alt="Afyon Ev Lezzetleri"
+              className="w-full h-full object-cover"
+            />
           </div>
           <div className="min-w-0">
             <div className="text-white font-bold text-xs truncate">PATRON MASASI</div>
@@ -254,8 +257,12 @@ export const YonetimPaneli: React.FC = () => {
         <div className="space-y-6">
           {/* Logo / Başlık */}
           <div className="hidden lg:flex items-center gap-3 p-3 rounded-2xl bg-[#1C0922] border border-[#3E1646]">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#FFB703] to-[#8C1D9C] flex items-center justify-center text-white shadow-lg">
-              <ShieldCheck className="w-6 h-6" />
+            <div className="w-10 h-10 rounded-xl overflow-hidden border border-amber-500/50 bg-[#1C0922] flex items-center justify-center shadow-lg shrink-0">
+              <img
+                src="/marka_logosu.jpg"
+                alt="Afyon Ev Lezzetleri"
+                className="w-full h-full object-cover"
+              />
             </div>
             <div>
               <h2 className="text-white font-black text-sm">PATRON MASASI</h2>

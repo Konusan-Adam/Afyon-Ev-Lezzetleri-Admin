@@ -48,15 +48,18 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true);
-            setTurnScreenOn(true);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(true);
+                setTurnScreenOn(true);
+            }
+            getWindow().addFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                            | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                            | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            );
+        } catch (Exception ignored) {
         }
-        getWindow().addFlags(
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-                        | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-                        | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        );
 
         bildirimIzniniKontrolEt();
 
@@ -91,6 +94,14 @@ public class MainActivity extends Activity {
                     return yerelVarlikSun(uri.getPath());
                 }
                 return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                if (view != null) {
+                    view.loadUrl("https://" + SANAL_ALAN_ADI + "/index.html");
+                }
+                return true;
             }
         });
 
@@ -213,9 +224,7 @@ public class MainActivity extends Activity {
                     .apply();
 
             try {
-                Intent servis = new Intent(MainActivity.this, DinleyiciServisi.class);
-                servis.setAction(DinleyiciServisi.EYLEM_DURDUR);
-                startService(servis);
+                stopService(new Intent(MainActivity.this, DinleyiciServisi.class));
             } catch (Exception ignored) {
             }
         }

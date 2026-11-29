@@ -17,12 +17,20 @@ public class BootReceiver extends BroadcastReceiver {
             boolean oturumAktif = tercihler.getBoolean("oturum_aktif", false);
             if (!oturumAktif) return;
 
-            Intent servisIntent = new Intent(context, DinleyiciServisi.class);
-            servisIntent.setAction(DinleyiciServisi.EYLEM_BASLAT);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(servisIntent);
-            } else {
-                context.startService(servisIntent);
+            // Android 15 (API 35+) BOOT_COMPLETED ile dataSync foreground servisi baslatilmasina izin vermez
+            if (Build.VERSION.SDK_INT >= 35 && Intent.ACTION_BOOT_COMPLETED.equals(eylem)) {
+                return;
+            }
+
+            try {
+                Intent servisIntent = new Intent(context, DinleyiciServisi.class);
+                servisIntent.setAction(DinleyiciServisi.EYLEM_BASLAT);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(servisIntent);
+                } else {
+                    context.startService(servisIntent);
+                }
+            } catch (Exception ignored) {
             }
         }
     }

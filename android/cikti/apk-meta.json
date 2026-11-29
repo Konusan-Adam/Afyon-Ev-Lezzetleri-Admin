@@ -7,20 +7,20 @@
   "surumAdi": "1.0.0",
   "minSdk": 24,
   "targetSdk": 34,
-  "boyutByte": 4267365,
-  "boyutMb": 4.07,
-  "sha256": "0e44453c8e9181cc173a0d94746a448429147d081126cc706a6a01caaa1face4",
+  "boyutByte": 4285275,
+  "boyutMb": 4.09,
+  "sha256": "254c108802a3f249d4728eff5b0628cf2c04e6d16c79bfcdd222197d40b6af6d",
   "imzaliMi": true,
-  "imzaAraci": "android-sdk-apksigner",
+  "imzaAraci": "apk_sign_ts",
   "imzaYontemleri": [
     "JAR v1",
     "APK Signature Scheme v2",
     "APK Signature Scheme v3"
   ],
-  "imzaBlokBoyutu": 0,
-  "derlemeModu": "native-android-sdk",
-  "webDosyaSayisi": 25,
+  "imzaBlokBoyutu": 3218,
+  "derlemeModu": "mevcut-sablon-guncelleme",
+  "webDosyaSayisi": 26,
   "gomuluApkSayisi": 0,
   "indirmeYolu": "/api/apk/indir/afyon-admin.apk",
-  "olusturmaTarihi": "2026-11-27T19:34:49.549Z"
+  "olusturmaTarihi": "2026-11-29T12:58:36.774Z"
 }

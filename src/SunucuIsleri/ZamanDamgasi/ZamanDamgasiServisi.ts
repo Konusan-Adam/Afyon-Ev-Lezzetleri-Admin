@@ -7,8 +7,12 @@ const FREETSA_ZAMAN_ASIMI_MS = 6500;
 const GECICI_IMZA_ANAHTARI = crypto.randomBytes(32);
 
 function sunucuImzaAnahtariAl(): Buffer | string {
-  const ortamAnahtari = (process.env.ZAMAN_DAMGASI_IMZA_ANAHTARI || '').trim();
-  return ortamAnahtari || GECICI_IMZA_ANAHTARI;
+  const gizliAnahtar = (
+    process.env.ZAMAN_DAMGASI_GIZLI_ANAHTARI ||
+    process.env.ZAMAN_DAMGASI_IMZA_ANAHTARI ||
+    ''
+  ).trim();
+  return gizliAnahtar || GECICI_IMZA_ANAHTARI;
 }
 
 export function gercekIpAdresiniAl(req: Request): string {
