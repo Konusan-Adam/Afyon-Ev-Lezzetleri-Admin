@@ -2,6 +2,12 @@ import React from 'react';
 import { Star, MapPin, Eye, Trash2, Check, X, Clock } from 'lucide-react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import {
+  hijyenBeyaniOku,
+  hijyenGercektenOnayliMi,
+  muafiyetBeyaniOku,
+  muafiyetGercektenOnayliMi,
+} from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
 
 interface MutfakYonetimKartiProps {
   mutfak: Mutfak & { askida_mi?: boolean };
@@ -11,6 +17,8 @@ interface MutfakYonetimKartiProps {
   onMutfakOnayla: (mutfakId: string, onayVer: boolean) => void;
   onHijyenDegistir: (mutfakId: string) => void;
   onMuafiyetDegistir: (mutfakId: string) => void;
+  komisyonOrani?: number;
+  girisUcreti?: number;
 }
 
 export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
@@ -21,8 +29,14 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
   onMutfakOnayla,
   onHijyenDegistir,
   onMuafiyetDegistir,
+  komisyonOrani = 10,
+  girisUcreti = 0,
 }) => {
-  const tamBelgeli = mutfak.hijyen_onayli_mi && mutfak.esnaf_muafiyet_onayli_mi;
+  const hijyenBeyan = hijyenBeyaniOku(mutfak.belgeler, mutfak);
+  const muafiyetBeyan = muafiyetBeyaniOku(mutfak.belgeler, mutfak);
+  const hijyenOnayli = hijyenGercektenOnayliMi(mutfak);
+  const muafiyetOnayli = muafiyetGercektenOnayliMi(mutfak);
+  const tamBelgeli = hijyenOnayli && muafiyetOnayli;
   const askidaMi = Boolean(mutfak.askida_mi);
   const yasalOnayli = mutfak.onayli_mi === true || mutfak.onay_durumu === 'onaylandi';
 
@@ -59,7 +73,8 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
               <span className="truncate">{mutfak.adres}</span>
             </p>
             <div className="text-[11px] text-gray-400 mt-1 tabular-nums">
-              Min: {mutfak.min_siparis_tutari} ₺ • Komisyon: %10
+              Min: {mutfak.min_siparis_tutari} ₺ • Komisyon: %{komisyonOrani}
+              {girisUcreti > 0 ? ` • Giriş: ${girisUcreti.toLocaleString('tr-TR')} ₺` : ''}
             </div>
           </div>
         </div>
@@ -143,15 +158,17 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
           <span className="text-gray-400 text-[11px] whitespace-nowrap">Hijyen:</span>
           <button
             type="button"
-            onClick={() => onHijyenDegistir(mutfak.id)}
+            onClick={() => (hijyenBeyan === 'alacagim' && !mutfak.hijyen_onayli_mi ? onBelgeAc(mutfak) : onHijyenDegistir(mutfak.id))}
             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-              mutfak.hijyen_onayli_mi
+              hijyenOnayli
                 ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
+                : hijyenBeyan === 'alacagim'
+                ? 'bg-amber-950 text-amber-300 border border-amber-700'
                 : 'bg-rose-950 text-rose-300 border border-rose-800'
             }`}
           >
-            {mutfak.hijyen_onayli_mi ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />}
-            <span>{mutfak.hijyen_onayli_mi ? 'MEB Onaylı' : 'Eksik'}</span>
+            {hijyenOnayli ? <Check className="w-3 h-3" /> : hijyenBeyan === 'alacagim' ? <Clock className="w-3 h-3" /> : <X className="w-3 h-3" />}
+            <span>{hijyenOnayli ? 'MEB Onaylı' : hijyenBeyan === 'alacagim' ? 'Alacağım' : 'Eksik'}</span>
           </button>
         </div>
 
@@ -159,19 +176,15 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
           <span className="text-gray-400 text-[11px] whitespace-nowrap">Vergi Muafiyet:</span>
           <button
             type="button"
-            onClick={() => onMuafiyetDegistir(mutfak.id)}
+            onClick={() => (muafiyetBeyan === 'alacagim' && !mutfak.esnaf_muafiyet_onayli_mi ? onBelgeAc(mutfak) : onMuafiyetDegistir(mutfak.id))}
             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-              mutfak.esnaf_muafiyet_onayli_mi
+              muafiyetOnayli
                 ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
                 : 'bg-amber-950 text-amber-300 border border-amber-700'
             }`}
           >
-            {mutfak.esnaf_muafiyet_onayli_mi ? (
-              <Check className="w-3 h-3" />
-            ) : (
-              <Clock className="w-3 h-3" />
-            )}
-            <span>{mutfak.esnaf_muafiyet_onayli_mi ? 'GVK 9/10 Onaylı' : 'Bekliyor'}</span>
+            {muafiyetOnayli ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+            <span>{muafiyetOnayli ? 'GVK 9/10 Onaylı' : muafiyetBeyan === 'alacagim' ? 'Alacağım' : 'Bekliyor'}</span>
           </button>
         </div>
       </div>

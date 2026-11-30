@@ -84,6 +84,12 @@ export const HakedisBakiyeLimitListesi: React.FC<ListeProps> = ({ satirlar, aram
                   <span>Toplam Kazanç: <strong className="text-gray-200">{s.toplamHakEdilen.toLocaleString('tr-TR')} ₺</strong></span>
                   <span>Ödenen: <strong className="text-emerald-300">{s.odenenToplam.toLocaleString('tr-TR')} ₺</strong></span>
                   {s.bekleyenToplam > 0 && <span>Bekleyen Talep: <strong className="text-amber-300">{s.bekleyenToplam.toLocaleString('tr-TR')} ₺</strong></span>}
+                  {s.rol === 'mutfak' && s.komisyonOrani !== undefined && (
+                    <span>Komisyon: <strong className="text-purple-200">%{s.komisyonOrani}</strong></span>
+                  )}
+                  {Number(s.girisUcretiKesintisi || 0) > 0 && (
+                    <span>Giriş Ücreti Kesintisi: <strong className="text-rose-300">-{Number(s.girisUcretiKesintisi).toLocaleString('tr-TR')} ₺</strong></span>
+                  )}
                 </div>
               </div>
             </div>

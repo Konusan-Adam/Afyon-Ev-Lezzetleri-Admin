@@ -4,6 +4,10 @@ import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import { sepetHafizasiKullan } from '@/src/OrtakHavuz';
 import { useMutfakTeslimatAyari } from '@/src/MalzemeCekmeceleri/useMutfakTeslimatAyari';
 import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import {
+  hijyenGercektenOnayliMi,
+  muafiyetGercektenOnayliMi,
+} from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
 
 interface MutfakUstBaslikOzellikleri {
   mutfak: Mutfak;
@@ -118,13 +122,13 @@ export const MutfakUstBaslik: React.FC<MutfakUstBaslikOzellikleri> = ({
                 Onaylı Ev Mutfağı
               </span>
 
-              {mutfak.hijyen_onayli_mi && (
+              {hijyenGercektenOnayliMi(mutfak) && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-600 px-2 py-0.5 rounded-md" title="MEB onaylı Hijyen Eğitimi Belgesi mevcuttur">
                   ✓ MEB Hijyen Onaylı
                 </span>
               )}
 
-              {mutfak.esnaf_muafiyet_onayli_mi && (
+              {muafiyetGercektenOnayliMi(mutfak) && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-purple-950/80 text-purple-200 border border-purple-600 px-2 py-0.5 rounded-md" title="GVK 9/10 Esnaf Muafiyeti Kapsamında Yasal Üretim">
                   ✓ GVK 9/10 Vergi Muafiyetli
                 </span>

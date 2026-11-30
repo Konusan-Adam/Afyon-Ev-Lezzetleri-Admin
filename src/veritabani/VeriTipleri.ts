@@ -21,6 +21,9 @@ export interface MutfakTipi {
   belgeler?: any;
   tip?: string;
   askida_mi?: boolean;
+  komisyon_orani?: number;
+  giris_ucreti?: number;
+  giris_ucreti_durumu?: 'odendi' | 'hakedisten_kesilecek' | 'muaf';
 }
 
 export interface YemekTipi {
@@ -288,12 +291,17 @@ export interface KuryeAyarlari {
   ucretsiz_teslimat_esigi?: number;
 }
 
+export type GirisUcretiDurumu = 'odendi' | 'hakedisten_kesilecek' | 'muaf';
+
 export interface KomisyonAyarTipi {
   id: string; // 'genel_komisyon' veya mutfakId bazlı
   tip: 'genel' | 'mutfak' | 'kategori' | 'urun';
   hedefId?: string; // Mutfak ID, Kategori ID veya Yemek ID
+  hedefAdi?: string; // Görüntüleme için mutfak/kategori adı
   oran: number; // Yüzde oranı (örneğin 15 için %15)
   platformSabitUcret?: number; // Ek hizmet bedeli
+  girisUcreti?: number; // Tek seferlik mutfak giriş / katılım ücreti (TL)
+  girisUcretiDurumu?: GirisUcretiDurumu; // Tahsilat durumu
   aktif_mi: boolean;
   olusturma_tarihi?: string;
   guncellenme_tarihi?: string;

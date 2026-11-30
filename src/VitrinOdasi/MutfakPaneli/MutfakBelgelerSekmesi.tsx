@@ -1,18 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Award, 
-  FileCheck2, 
-  ShieldCheck, 
-  ExternalLink, 
-  CheckCircle2, 
-  AlertCircle, 
-  Clock, 
-  Save 
+import {
+  Award,
+  FileCheck2,
+  ShieldCheck,
+  ExternalLink,
+  CheckCircle2,
+  Save,
 } from 'lucide-react';
 import { RESMI_BELGE_REHBERI } from '@/src/MalzemeCekmeceleri/MutfakYonetimi/BelgelerVeIzinler';
+import {
+  hijyenBeyaniOku,
+  hijyenGercektenOnayliMi,
+  muafiyetBeyaniOku,
+  muafiyetGercektenOnayliMi,
+} from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { belgeGetir, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
+
+type BelgeDurumu = 'onaylandi' | 'beklemede' | 'reddedildi' | 'yuklenmedi';
 
 interface MutfakBelgelerSekmesiProps {
   mutfakId: string;
@@ -20,15 +26,17 @@ interface MutfakBelgelerSekmesiProps {
 }
 
 export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mutfakId, mutfakAdi }) => {
-  const [hijyenNo, setHijyenNo] = useState('MEB-2026-AFY-847291');
+  const [hijyenBelgesiVarMi, setHijyenBelgesiVarMi] = useState(true);
+  const [hijyenNo, setHijyenNo] = useState('');
   const [hijyenKurum, setHijyenKurum] = useState('Afyonkarahisar Halk Eğitimi Merkezi');
-  const [hijyenTarih, setHijyenTarih] = useState('2026-03-15');
-  const [hijyenOnayDurumu, setHijyenOnayDurumu] = useState<'onaylandi' | 'beklemede' | 'reddedildi'>('onaylandi');
+  const [hijyenTarih, setHijyenTarih] = useState('');
+  const [hijyenOnayDurumu, setHijyenOnayDurumu] = useState<BelgeDurumu>('beklemede');
 
-  const [muafiyetNo, setMuafiyetNo] = useState('GVK-03-2026-8812');
+  const [esnafMuafiyetVarMi, setEsnafMuafiyetVarMi] = useState(true);
+  const [muafiyetNo, setMuafiyetNo] = useState('');
   const [vergiDairesi, setVergiDairesi] = useState('Afyonkarahisar Kocatepe Vergi Dairesi');
-  const [muafiyetTarih, setMuafiyetTarih] = useState('2026-02-10');
-  const [muafiyetOnayDurumu, setMuafiyetOnayDurumu] = useState<'onaylandi' | 'beklemede' | 'reddedildi'>('onaylandi');
+  const [muafiyetTarih, setMuafiyetTarih] = useState('');
+  const [muafiyetOnayDurumu, setMuafiyetOnayDurumu] = useState<BelgeDurumu>('beklemede');
 
   const [kaydedildi, setKaydedildi] = useState(false);
 
@@ -38,17 +46,40 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
       if (canliFirebaseAktifMi() && mutfakId) {
         try {
           const mutfak = await belgeGetir<any>('mutfaklar', mutfakId);
-          if (mutfak && mutfak.belgeler && aktif) {
-            const b = mutfak.belgeler;
-            setHijyenNo(b.hijyenBarkodNo || hijyenNo);
-            setHijyenKurum(b.hijyenKurum || hijyenKurum);
-            setHijyenTarih(b.hijyenVerilisTarihi || hijyenTarih);
-            setHijyenOnayDurumu(b.hijyenOnayDurumu || (mutfak.hijyen_onayli_mi ? 'onaylandi' : 'beklemede'));
+          if (mutfak && aktif) {
+            const b = mutfak.belgeler || {};
+            const hBeyan = hijyenBeyaniOku(b, mutfak);
+            const mBeyan = muafiyetBeyaniOku(b, mutfak);
+            const hVar = hBeyan !== 'alacagim';
+            const mVar = mBeyan !== 'alacagim';
 
-            setMuafiyetNo(b.vergiMuafiyetNo || muafiyetNo);
-            setVergiDairesi(b.vergiDairesi || vergiDairesi);
-            setMuafiyetTarih(b.muafiyetVerilisTarihi || muafiyetTarih);
-            setMuafiyetOnayDurumu(b.muafiyetOnayDurumu || (mutfak.esnaf_muafiyet_onayli_mi ? 'onaylandi' : 'beklemede'));
+            setHijyenBelgesiVarMi(hVar);
+            setHijyenNo(b.hijyenBarkodNo || '');
+            setHijyenKurum(b.hijyenKurum || 'Afyonkarahisar Halk Eğitimi Merkezi');
+            setHijyenTarih(b.hijyenVerilisTarihi || '');
+            setHijyenOnayDurumu(
+              hijyenGercektenOnayliMi(mutfak)
+                ? 'onaylandi'
+                : !hVar || b.hijyenOnayDurumu === 'yuklenmedi'
+                ? 'yuklenmedi'
+                : b.hijyenOnayDurumu === 'reddedildi'
+                ? 'reddedildi'
+                : 'beklemede'
+            );
+
+            setEsnafMuafiyetVarMi(mVar);
+            setMuafiyetNo(b.vergiMuafiyetNo || '');
+            setVergiDairesi(b.vergiDairesi || 'Afyonkarahisar Kocatepe Vergi Dairesi');
+            setMuafiyetTarih(b.muafiyetVerilisTarihi || '');
+            setMuafiyetOnayDurumu(
+              muafiyetGercektenOnayliMi(mutfak)
+                ? 'onaylandi'
+                : !mVar || b.muafiyetOnayDurumu === 'yuklenmedi'
+                ? 'yuklenmedi'
+                : b.muafiyetOnayDurumu === 'reddedildi'
+                ? 'reddedildi'
+                : 'beklemede'
+            );
           }
         } catch (err) {
           console.warn('Belge çekme hatası:', err);
@@ -64,19 +95,27 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
     setKaydedildi(true);
     setTimeout(() => setKaydedildi(false), 4000);
 
+    const yeniHijyenDurum: BelgeDurumu = hijyenBelgesiVarMi ? 'beklemede' : 'yuklenmedi';
+    const yeniMuafiyetDurum: BelgeDurumu = esnafMuafiyetVarMi ? 'beklemede' : 'yuklenmedi';
+
     const yeniBelgeler = {
-      hijyenBarkodNo: hijyenNo,
-      hijyenKurum,
-      hijyenVerilisTarihi: hijyenTarih,
-      hijyenOnayDurumu: 'beklemede',
-      vergiMuafiyetNo: muafiyetNo,
-      vergiDairesi,
-      muafiyetVerilisTarihi: muafiyetTarih,
-      muafiyetOnayDurumu: 'beklemede'
+      hijyenBelgesiVarMi,
+      hijyenBeyan: hijyenBelgesiVarMi ? 'var' : 'alacagim',
+      hijyenBarkodNo: hijyenBelgesiVarMi ? hijyenNo.trim() : '',
+      hijyenKurum: hijyenBelgesiVarMi ? hijyenKurum.trim() : '',
+      hijyenVerilisTarihi: hijyenBelgesiVarMi ? hijyenTarih : '',
+      hijyenOnayDurumu: yeniHijyenDurum,
+      esnafMuafiyetVarMi,
+      muafiyetBeyan: esnafMuafiyetVarMi ? 'var' : 'alacagim',
+      vergiMuafiyetNo: esnafMuafiyetVarMi ? muafiyetNo.trim() : '',
+      vergiDairesi: esnafMuafiyetVarMi ? vergiDairesi.trim() : '',
+      muafiyetVerilisTarihi: esnafMuafiyetVarMi ? muafiyetTarih : '',
+      muafiyetOnayDurumu: yeniMuafiyetDurum,
+      sonGuncellemeTarihi: new Date().toISOString(),
     };
 
-    setHijyenOnayDurumu('beklemede');
-    setMuafiyetOnayDurumu('beklemede');
+    setHijyenOnayDurumu(yeniHijyenDurum);
+    setMuafiyetOnayDurumu(yeniMuafiyetDurum);
 
     if (canliFirebaseAktifMi() && mutfakId) {
       try {
@@ -85,7 +124,7 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
           hijyen_onayli_mi: false,
           esnaf_muafiyet_onayli_mi: false,
           onay_durumu: 'beklemede',
-          onayli_mi: false
+          onayli_mi: false,
         });
         patronBildirimiEkle(
           'eksik_belge',
@@ -100,8 +139,15 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
     }
   };
 
-  const hijyenOnayli = hijyenOnayDurumu === 'onaylandi';
-  const muafiyetOnayli = muafiyetOnayDurumu === 'onaylandi';
+  const hijyenOnayli = hijyenBelgesiVarMi && hijyenOnayDurumu === 'onaylandi';
+  const muafiyetOnayli = esnafMuafiyetVarMi && muafiyetOnayDurumu === 'onaylandi';
+
+  const rozetMetni = (varMi: boolean, durum: BelgeDurumu) => {
+    if (!varMi || durum === 'yuklenmedi') return '⏳ Belge Yok (Alacağım)';
+    if (durum === 'onaylandi') return '✓ Patron Onaylı';
+    if (durum === 'reddedildi') return '✕ Reddedildi';
+    return '⏳ İncelemede';
+  };
 
   return (
     <div className="space-y-6 text-white animate-fadeIn">
@@ -112,14 +158,14 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
             <Award className="w-6 h-6 text-amber-400" />
           </div>
           <div>
-            <h3 className="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
-              <span>{mutfakAdi} — Resmi Yasal İzin & Belge Dosyası</span>
+            <h3 className="font-extrabold text-white text-sm sm:text-base flex items-center gap-2 flex-wrap">
+              <span>{mutfakAdi} — Resmi Yasal İzin &amp; Belge Dosyası</span>
               <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
                 hijyenOnayli && muafiyetOnayli
                   ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
                   : 'bg-amber-950 text-amber-300 border-amber-700'
               }`}>
-                {hijyenOnayli && muafiyetOnayli ? '✓ Yasal Satışa Uygun' : '⏳ Patron Onayı Bekliyor'}
+                {hijyenOnayli && muafiyetOnayli ? '✓ Yasal Satışa Uygun' : '⏳ Belge / Patron Onayı Bekliyor'}
               </span>
             </h3>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -132,13 +178,12 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
       {kaydedildi && (
         <div className="p-3 bg-emerald-950/80 border border-emerald-600 text-emerald-300 text-xs rounded-xl flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span>Belge bilgileriniz başarıyla Patron Masası inceleme onayına iletildi.</span>
+          <span>Belge beyan ve bilgileriniz başarıyla güncellendi.</span>
         </div>
       )}
 
       {/* 2 Temel Belge Kartı Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-        
         {/* 1. KART: MEB Hijyen Eğitimi Belgesi */}
         <div className="p-5 rounded-2xl bg-[#180A1F] border border-[#3E1646] space-y-4 shadow-lg flex flex-col justify-between">
           <div className="space-y-3">
@@ -148,14 +193,48 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
                 <h4 className="font-bold text-white sm:text-sm">MEB Hijyen Eğitimi Belgesi</h4>
               </div>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                hijyenOnayDurumu === 'onaylandi'
+                hijyenOnayli
                   ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700'
-                  : hijyenOnayDurumu === 'reddedildi'
+                  : hijyenBelgesiVarMi && hijyenOnayDurumu === 'reddedildi'
                   ? 'bg-rose-950/80 text-rose-300 border-rose-700'
                   : 'bg-amber-950/80 text-amber-300 border-amber-700'
               }`}>
-                {hijyenOnayDurumu === 'onaylandi' ? '✓ Patron Onaylı' : hijyenOnayDurumu === 'reddedildi' ? '✕ Reddedildi' : '⏳ İncelemede'}
+                {rozetMetni(hijyenBelgesiVarMi, hijyenOnayDurumu)}
               </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-[#240C28] border border-purple-900/50 space-y-2">
+              <p className="text-[10px] font-extrabold text-amber-300 uppercase tracking-wide">Kayıt / Mevcut Belge Beyanınız</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHijyenBelgesiVarMi(true);
+                    if (hijyenOnayDurumu === 'yuklenmedi') setHijyenOnayDurumu('beklemede');
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                    hijyenBelgesiVarMi
+                      ? 'bg-emerald-950/80 border-emerald-500 text-emerald-200'
+                      : 'bg-[#180A1F] border-purple-800/50 text-gray-300 hover:text-white'
+                  }`}
+                >
+                  ✓ Evet, var
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHijyenBelgesiVarMi(false);
+                    setHijyenOnayDurumu('yuklenmedi');
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                    !hijyenBelgesiVarMi
+                      ? 'bg-amber-950/80 border-amber-500 text-amber-200'
+                      : 'bg-[#180A1F] border-purple-800/50 text-gray-300 hover:text-white'
+                  }`}
+                >
+                  ⏳ Hayır, yok (Alacağım)
+                </button>
+              </div>
             </div>
 
             <div className="text-[11px] text-gray-300 bg-purple-950/30 p-2.5 rounded-xl border border-purple-900/40 leading-relaxed">
@@ -172,37 +251,38 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
               </a>
             </div>
 
-            <div className="space-y-2 pt-1">
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-300 mb-1">e-Devlet Belge Barkod No</label>
-                <input
-                  type="text"
-                  value={hijyenNo}
-                  onChange={(e) => setHijyenNo(e.target.value)}
-                  className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-amber-400"
-                />
+            {hijyenBelgesiVarMi && (
+              <div className="space-y-2 pt-1">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">e-Devlet Belge Barkod No</label>
+                  <input
+                    type="text"
+                    value={hijyenNo}
+                    onChange={(e) => setHijyenNo(e.target.value)}
+                    placeholder="Örn: MEB-2026-..."
+                    className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">Veren Kurum</label>
+                  <input
+                    type="text"
+                    value={hijyenKurum}
+                    onChange={(e) => setHijyenKurum(e.target.value)}
+                    className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">Belge Veriliş Tarihi</label>
+                  <input
+                    type="date"
+                    value={hijyenTarih}
+                    onChange={(e) => setHijyenTarih(e.target.value)}
+                    className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
+                  />
+                </div>
               </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-300 mb-1">Veren Kurum</label>
-                <input
-                  type="text"
-                  value={hijyenKurum}
-                  onChange={(e) => setHijyenKurum(e.target.value)}
-                  className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-300 mb-1">Belge Veriliş Tarihi</label>
-                <input
-                  type="date"
-                  value={hijyenTarih}
-                  onChange={(e) => setHijyenTarih(e.target.value)}
-                  className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
-                />
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -215,14 +295,48 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
                 <h4 className="font-bold text-white sm:text-sm">GVK 9/10 Esnaf Vergi Muafiyeti</h4>
               </div>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                muafiyetOnayDurumu === 'onaylandi'
+                muafiyetOnayli
                   ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700'
-                  : muafiyetOnayDurumu === 'reddedildi'
+                  : esnafMuafiyetVarMi && muafiyetOnayDurumu === 'reddedildi'
                   ? 'bg-rose-950/80 text-rose-300 border-rose-700'
                   : 'bg-amber-950/80 text-amber-300 border-amber-700'
               }`}>
-                {muafiyetOnayDurumu === 'onaylandi' ? '✓ Patron Onaylı' : muafiyetOnayDurumu === 'reddedildi' ? '✕ Reddedildi' : '⏳ İncelemede'}
+                {rozetMetni(esnafMuafiyetVarMi, muafiyetOnayDurumu)}
               </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-[#240C28] border border-purple-900/50 space-y-2">
+              <p className="text-[10px] font-extrabold text-amber-300 uppercase tracking-wide">Kayıt / Mevcut Belge Beyanınız</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEsnafMuafiyetVarMi(true);
+                    if (muafiyetOnayDurumu === 'yuklenmedi') setMuafiyetOnayDurumu('beklemede');
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                    esnafMuafiyetVarMi
+                      ? 'bg-emerald-950/80 border-emerald-500 text-emerald-200'
+                      : 'bg-[#180A1F] border-purple-800/50 text-gray-300 hover:text-white'
+                  }`}
+                >
+                  ✓ Evet, var
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEsnafMuafiyetVarMi(false);
+                    setMuafiyetOnayDurumu('yuklenmedi');
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                    !esnafMuafiyetVarMi
+                      ? 'bg-amber-950/80 border-amber-500 text-amber-200'
+                      : 'bg-[#180A1F] border-purple-800/50 text-gray-300 hover:text-white'
+                  }`}
+                >
+                  ⏳ Hayır, yok (Alacağım)
+                </button>
+              </div>
             </div>
 
             <div className="text-[11px] text-gray-300 bg-purple-950/30 p-2.5 rounded-xl border border-purple-900/40 leading-relaxed">
@@ -239,40 +353,40 @@ export const MutfakBelgelerSekmesi: React.FC<MutfakBelgelerSekmesiProps> = ({ mu
               </a>
             </div>
 
-            <div className="space-y-2 pt-1">
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-300 mb-1">Muafiyet Belge / Sicil No</label>
-                <input
-                  type="text"
-                  value={muafiyetNo}
-                  onChange={(e) => setMuafiyetNo(e.target.value)}
-                  className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-amber-400"
-                />
+            {esnafMuafiyetVarMi && (
+              <div className="space-y-2 pt-1">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">Muafiyet Belge / Sicil No</label>
+                  <input
+                    type="text"
+                    value={muafiyetNo}
+                    onChange={(e) => setMuafiyetNo(e.target.value)}
+                    placeholder="Örn: GVK-03-..."
+                    className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">Bağlı Olunan Vergi Dairesi</label>
+                  <input
+                    type="text"
+                    value={vergiDairesi}
+                    onChange={(e) => setVergiDairesi(e.target.value)}
+                    className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">Belge Veriliş Tarihi</label>
+                  <input
+                    type="date"
+                    value={muafiyetTarih}
+                    onChange={(e) => setMuafiyetTarih(e.target.value)}
+                    className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
+                  />
+                </div>
               </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-300 mb-1">Bağlı Olunan Vergi Dairesi</label>
-                <input
-                  type="text"
-                  value={vergiDairesi}
-                  onChange={(e) => setVergiDairesi(e.target.value)}
-                  className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-300 mb-1">Belge Veriliş Tarihi</label>
-                <input
-                  type="date"
-                  value={muafiyetTarih}
-                  onChange={(e) => setMuafiyetTarih(e.target.value)}
-                  className="w-full bg-[#240C28] border border-purple-800/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
-                />
-              </div>
-            </div>
+            )}
           </div>
         </div>
-
       </div>
 
       {/* Kaydet Butonu */}

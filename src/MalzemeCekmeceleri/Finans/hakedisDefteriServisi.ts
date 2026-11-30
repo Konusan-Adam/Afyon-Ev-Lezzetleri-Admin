@@ -23,7 +23,8 @@ async function tabanKuryeUcretiGetir(): Promise<number> {
 
 function mutfakPayiHesapla(
   siparis: any,
-  komisyonAyarlari: KomisyonAyarTipi[]
+  komisyonAyarlari: KomisyonAyarTipi[],
+  mutfak?: any
 ): { brutTutar: number; komisyonOrani: number; komisyonTutari: number; netTutar: number } {
   const toplamTutar = Number(siparis?.toplam_tutar || siparis?.toplamTutar || siparis?.tutar || 0);
   const teslimatUcreti = Number(siparis?.teslimat_ucreti || siparis?.teslimatUcreti || 0);
@@ -37,12 +38,12 @@ function mutfakPayiHesapla(
     komisyonAyarlari.find((a) => a.tip === 'mutfak' && a.hedefId === mutfakId && a.aktif_mi) ||
     komisyonAyarlari.find((a) => a.tip === 'genel' && a.aktif_mi);
 
-  if (aktifAyar) {
-    const k = komisyonHesapla(brutTutar, komisyonAyarlari, mutfakId);
+  if (aktifAyar || (mutfak?.komisyon_orani !== undefined && mutfak?.komisyon_orani !== null)) {
+    const k = komisyonHesapla(brutTutar, komisyonAyarlari, mutfakId, mutfak);
     const toplamKomisyon = Number((k.komisyonTutari + k.platformBedeli).toFixed(2));
     return {
       brutTutar,
-      komisyonOrani: aktifAyar.oran,
+      komisyonOrani: k.komisyonOrani,
       komisyonTutari: toplamKomisyon,
       netTutar: Math.max(0, Number(k.netHakedis.toFixed(2)))
     };
@@ -77,7 +78,7 @@ export async function siparisTeslimHakedisKaydet(siparis: any): Promise<{ kuryeH
   if (mutfakId && !mutfakId.startsWith('sube-')) {
     const mutfak = mutfaklar.find((m: any) => (m.id || m.kimlik) === mutfakId);
     const aliciAdi = String(siparis?.mutfak_adi || mutfak?.ad || 'Ev Mutfağı');
-    const pay = mutfakPayiHesapla(siparis, komisyonAyarlari || []);
+    const pay = mutfakPayiHesapla(siparis, komisyonAyarlari || [], mutfak);
     if (pay.netTutar > 0) {
       const hareketId = `hak_mutfak_${temizId}`;
       const kayit: HakedisHareketi = {

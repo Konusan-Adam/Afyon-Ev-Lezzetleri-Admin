@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { belgeGetir, koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
-import { komisyonHesapla } from '@/src/MalzemeCekmeceleri/komisyonServisi';
+import { komisyonHesapla, mutfakGirisUcretiBilgisiAl } from '@/src/MalzemeCekmeceleri/komisyonServisi';
 import { HakedisLimitAyarlari } from './hakedisLimitServisi';
 import {
   HakedisHareketi,
@@ -24,6 +24,8 @@ export interface CuzdanLimitSatiri {
   dolulukYuzdesi: number;
   iban: string;
   tcknVkn: string;
+  komisyonOrani?: number;
+  girisUcretiKesintisi?: number;
 }
 
 export function useTumCuzdanDurumlari(
@@ -53,7 +55,8 @@ export function useTumCuzdanDurumlari(
     const d2 = koleksiyonuCanliDinle<any>('kullanicilar', setKullanicilar);
     const d3 = koleksiyonuCanliDinle<any>('siparisler', setSiparisler);
     const d4 = koleksiyonuCanliDinle<HakedisHareketi>('hakedis_hareketleri', setHareketler);
-    return () => { d1(); d2(); d3(); d4(); };
+    const d5 = koleksiyonuCanliDinle<KomisyonAyarTipi>('komisyon_ayarlari', setKomisyonAyarlari);
+    return () => { d1(); d2(); d3(); d4(); d5(); };
   }, []);
 
   return useMemo(() => {
@@ -80,23 +83,27 @@ export function useTumCuzdanDurumlari(
         const toplam = Number(s.toplam_tutar || s.toplamTutar || 0);
         const teslimat = Number(s.teslimat_ucreti || s.teslimatUcreti || 0);
         const tutar = teslimat > 0 && toplam > teslimat ? toplam - teslimat : toplam;
-        const k = komisyonHesapla(tutar, komisyonAyarlari, mId);
-        return acc + (k.komisyonTutari > 0 || k.platformBedeli > 0 ? k.netHakedis : Math.round(tutar * 0.9));
+        const k = komisyonHesapla(tutar, komisyonAyarlari, mId, m);
+        return acc + (k.komisyonOrani > 0 || k.komisyonTutari > 0 || k.platformBedeli > 0 ? k.netHakedis : Math.round(tutar * 0.9));
       }, 0);
 
+      const girisBilgisi = mutfakGirisUcretiBilgisiAl(komisyonAyarlari, mId, m);
+      const ornekOran = komisyonHesapla(100, komisyonAyarlari, mId, m).komisyonOrani;
       const toplamHakEdilen = Math.round(defter.netHakEdilen + kayitsizHakEdilen);
       const ilgiliTalepler = talepler.filter((t) => t.mutfak_id === mId || (t.rol_tipi === 'mutfak' && t.mutfak_adi === mAd));
       const talepOdenenToplam = ilgiliTalepler.filter((t) => t.durum === 'odendi').reduce((a, t) => a + t.tutar, 0);
       const odenenToplam = Math.max(defter.odenenCikis, talepOdenenToplam);
       const bekleyenToplam = ilgiliTalepler.filter((t) => t.durum === 'beklemede').reduce((a, t) => a + t.tutar, 0);
-      const cekilebilirBakiye = Math.max(0, Math.round(toplamHakEdilen - odenenToplam - bekleyenToplam));
+      const cekilebilirBakiye = Math.max(0, Math.round(toplamHakEdilen - girisBilgisi.kesilecekTutar - odenenToplam - bekleyenToplam));
       const altLimit = limitler.mutfakAltLimit;
       satirlar.push({
         id: mId, ad: mAd, rol: 'mutfak', toplamHakEdilen, odenenToplam, bekleyenToplam,
         cekilebilirBakiye, altLimit, siniraUlastiMi: cekilebilirBakiye >= altLimit,
         kalanTutar: Math.max(0, altLimit - cekilebilirBakiye),
         dolulukYuzdesi: altLimit > 0 ? Math.min(100, Math.round((cekilebilirBakiye / altLimit) * 100)) : 100,
-        iban: m.iban || ilgiliTalepler[0]?.iban || '', tcknVkn: m.tckn_vkn || ilgiliTalepler[0]?.tckn_vkn || ''
+        iban: m.iban || ilgiliTalepler[0]?.iban || '', tcknVkn: m.tckn_vkn || ilgiliTalepler[0]?.tckn_vkn || '',
+        komisyonOrani: ornekOran || 10,
+        girisUcretiKesintisi: girisBilgisi.kesilecekTutar,
       });
     }
 

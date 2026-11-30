@@ -2,6 +2,7 @@ import React from 'react';
 import { Star, Clock, ShieldCheck } from 'lucide-react';
 import { MutfakTipi } from '@/src/veritabani/VeriTipleri';
 import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import { hijyenGercektenOnayliMi } from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
 
 interface Props {
   mutfak: MutfakTipi;
@@ -17,7 +18,7 @@ export const MutfakKarti: React.FC<Props> = ({ mutfak }) => {
           className="w-full h-full object-cover"
           loading="lazy"
         />
-        {mutfak.hijyen_onayli_mi && (
+        {hijyenGercektenOnayliMi(mutfak) && (
           <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-emerald-800 text-xs font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-sm">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
             <span>Hijyen Onaylı</span>

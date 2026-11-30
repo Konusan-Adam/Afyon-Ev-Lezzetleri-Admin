@@ -18,6 +18,7 @@ import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { ibanGecerliMi, ibanFormatla, tcknVknGecerliMi } from '@/src/MalzemeCekmeceleri/Finans/ibanVeKimlikDogrulama';
 import { useHakedisLimitleri } from '@/src/MalzemeCekmeceleri/Finans/hakedisLimitServisi';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
+import { useKomisyonYonetimi } from '@/src/MalzemeCekmeceleri/useKomisyonYonetimi';
 
 interface MutfakCuzdanSekmesiProps {
   mutfakId: string;
@@ -33,6 +34,7 @@ export const MutfakCuzdanSekmesi: React.FC<MutfakCuzdanSekmesiProps> = ({
   const { talepler, yeniTalepOlustur } = useCanliHakedisTalepleri();
   const { limitler } = useHakedisLimitleri();
   const { hareketler, bakiyeOzeti } = useCanliHakedisHareketleri(mutfakId, 'mutfak');
+  const { ayarlar, komisyonHesapla, girisUcretiBilgisi } = useKomisyonYonetimi();
   const mutfakAltLimit = limitler.mutfakAltLimit;
   const [sagSekme, setSagSekme] = useState<'talepler' | 'defter'>('talepler');
 
@@ -54,9 +56,20 @@ export const MutfakCuzdanSekmesi: React.FC<MutfakCuzdanSekmesiProps> = ({
   const defterBrut = defterGirisleri.reduce((acc, h) => acc + Number(h.brut_tutar || 0), 0);
   const defterKomisyon = defterGirisleri.reduce((acc, h) => acc + Number(h.komisyon_tutari || 0), 0);
 
-  const komisyonOrani = 0.10;
+  const aktifKural =
+    ayarlar.find((a) => a.tip === 'mutfak' && a.hedefId === mutfakId && a.aktif_mi) ||
+    ayarlar.find((a) => a.tip === 'genel' && a.aktif_mi);
+  const gecerliKomisyonOrani = aktifKural ? aktifKural.oran : 10;
+  const girisUcretiDetay = girisUcretiBilgisi(mutfakId);
+
   const brutSatis = defterBrut > 0 ? Math.round(defterBrut) : Math.max(0, Math.round(toplamSatisTutari || 0));
-  const platformKomisyonu = defterGirisleri.length > 0 ? Math.round(defterKomisyon) : Math.round(brutSatis * komisyonOrani);
+  const hesaplananTahmini = komisyonHesapla(mutfakId, brutSatis);
+  const platformKomisyonu =
+    defterGirisleri.length > 0
+      ? Math.round(defterKomisyon)
+      : aktifKural
+      ? Math.round(hesaplananTahmini.komisyonTutari + hesaplananTahmini.platformBedeli)
+      : Math.round((brutSatis * gecerliKomisyonOrani) / 100);
   const toplamHakEdilenNet = bakiyeOzeti.netHakEdilen > 0 ? Math.round(bakiyeOzeti.netHakEdilen) : Math.max(0, brutSatis - platformKomisyonu);
 
   // Mutfak talepleri
@@ -69,7 +82,7 @@ export const MutfakCuzdanSekmesi: React.FC<MutfakCuzdanSekmesiProps> = ({
     .filter(t => t.durum === 'beklemede')
     .reduce((acc, t) => acc + t.tutar, 0);
 
-  const cekilebilirNetBakiye = Math.max(0, toplamHakEdilenNet - odenenToplam - bekleyenToplam);
+  const cekilebilirNetBakiye = Math.max(0, toplamHakEdilenNet - girisUcretiDetay.kesilecekTutar - odenenToplam - bekleyenToplam);
 
   const talepGonder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,7 +174,7 @@ export const MutfakCuzdanSekmesi: React.FC<MutfakCuzdanSekmesiProps> = ({
         {/* Platform Komisyonu */}
         <div className="p-4 rounded-2xl bg-[#1D0A20] border border-[#3E1646]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-300">Platform Hizmet Bedeli (%10)</span>
+            <span className="text-xs font-semibold text-gray-300">Platform Hizmet Bedeli (%{gecerliKomisyonOrani})</span>
             <div className="w-8 h-8 rounded-xl bg-purple-900/40 text-purple-300 flex items-center justify-center">
               <Percent className="w-4 h-4" />
             </div>
@@ -169,7 +182,17 @@ export const MutfakCuzdanSekmesi: React.FC<MutfakCuzdanSekmesiProps> = ({
           <div className="text-2xl font-black text-purple-300 mt-2">
             -{platformKomisyonu.toLocaleString('tr-TR')} ₺
           </div>
-          <p className="text-[10px] text-gray-400 mt-1">Sunucu, kurye & müşteri hizmetleri</p>
+          <p className="text-[10px] text-gray-400 mt-1">
+            {girisUcretiDetay.girisUcreti > 0
+              ? `Giriş Ücreti: ${girisUcretiDetay.girisUcreti.toLocaleString('tr-TR')} ₺ (${
+                  girisUcretiDetay.durum === 'odendi'
+                    ? 'Ödendi'
+                    : girisUcretiDetay.durum === 'muaf'
+                    ? 'Muaf'
+                    : 'Hakedişten Kesilecek'
+                })`
+              : 'Sunucu, kurye & müşteri hizmetleri'}
+          </p>
         </div>
 
         {/* Bugüne Kadar Ödenen */}
