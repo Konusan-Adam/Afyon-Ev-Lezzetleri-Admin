@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { X, Plus, Clock, DollarSign, Tag, Check, Layers, Loader2 } from 'lucide-react';
 import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
-import { testYeniYemekEkle } from '@/src/veritabani/CanliVeriYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { Yemek } from '@/src/veritabani/VeriTipleri';

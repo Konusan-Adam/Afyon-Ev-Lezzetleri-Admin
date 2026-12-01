@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { axmlManifestOlustur } from './AxmlOlusturucu.mjs';
+import { axmlSurumGuncelle } from './AxmlSurumYamalayici.mjs';
 
 function adler32Hesapla(tampon) {
   let a = 1;
@@ -320,6 +321,17 @@ export async function distVeKaynaklariApkyaylaBirlestir({
       compression: 'STORE',
     });
   }
+  const sablonManifest = zip.file('AndroidManifest.xml');
+  if (sablonManifest) {
+    const mevcutAxml = await sablonManifest.async('nodebuffer');
+    const yamaliAxml = axmlSurumGuncelle(
+      mevcutAxml,
+      kimlikBilgisi.surumKodu,
+      kimlikBilgisi.surumAdi
+    );
+    zip.file('AndroidManifest.xml', yamaliAxml, { compression: 'DEFLATE' });
+  }
+
   if (manifestXmlYolu && fs.existsSync(manifestXmlYolu)) {
     zip.file('assets/uygulama-kimligi.json', JSON.stringify(kimlikBilgisi, null, 2), {
       compression: 'DEFLATE',

@@ -8,21 +8,21 @@ const VARSAYILAN_MUSTERI_KOORDINATI = { enlem: 38.7585, boylam: 30.5445 };
 
 export function useCanliKuryeTakip(siparisKodu: string) {
   const [bilgi, setBilgi] = useState<KuryeCanliKonumBilgisi>({
-    kurye_id: 'kurye-canli',
-    ad_soyad: 'Afyon Kurye Ekibi',
-    telefon: '0850 303 03 03',
+    kurye_id: '',
+    ad_soyad: 'Kurye Ataması Bekleniyor',
+    telefon: '',
     arac_tipi: 'Motosiklet',
     plaka: '',
     anlik_konum: {
-      enlem: 38.7569,
-      boylam: 30.5387,
-      etiket: 'Kurye GPS Sinyali Aranıyor...'
+      enlem: 0,
+      boylam: 0,
+      etiket: 'Canlı GPS Sinyali Bekleniyor...'
     },
     musteri_konum: VARSAYILAN_MUSTERI_KOORDINATI,
-    kalan_dakika: 12,
-    kalan_metre: 2400,
+    kalan_dakika: 0,
+    kalan_metre: 0,
     anlik_hiz_kmh: 0,
-    adim_indeksi: 2,
+    adim_indeksi: 0,
     tamamlandi_mi: false,
     gps_aktif_mi: false
   });

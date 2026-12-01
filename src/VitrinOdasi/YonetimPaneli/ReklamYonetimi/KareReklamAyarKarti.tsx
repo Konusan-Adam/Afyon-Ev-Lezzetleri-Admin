@@ -14,12 +14,12 @@ export const KareReklamAyarKarti: React.FC<KareReklamAyarKartiProps> = ({ liste,
   const guvenliListe: KareReklamOgesi[] = liste.length > 0 ? liste : [
     {
       id: '1',
-      aktif: true,
-      rozet: 'GÜNÜN FIRSATI 🌟',
-      baslik: 'Sıcak Haşhaşlı Bükme & Mantı',
-      aciklama: 'Afyonlu marifetli ev aşçılarımızın fırından yeni çıkmış sıcacık lezzetlerini hemen keşfet!',
-      gorselUrl: 'https://images.unsplash.com/photo-1541544741938-0af808871cc0?w=600&auto=format&fit=crop&q=80',
-      butonMetni: 'Fırsatı İncele',
+      aktif: false,
+      rozet: '',
+      baslik: '',
+      aciklama: '',
+      gorselUrl: '',
+      butonMetni: 'İncele',
       butonHedefi: 'kesfet'
     }
   ];

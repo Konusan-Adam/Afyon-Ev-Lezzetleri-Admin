@@ -14,13 +14,13 @@ export interface AdminKuponAyarTipi {
 }
 
 const VARSAYILAN_KUPON: AdminKuponAyarTipi = {
-  kod: 'AFYONLEZZET',
-  baslik: 'İlk Siparişe Özel %20 İndirim',
+  kod: '',
+  baslik: '',
   indirimTipi: 'yuzde',
-  indirimOrani: 20,
-  minSepetTutari: 150,
-  maksimumIndirim: 100,
-  aktif: true,
+  indirimOrani: 0,
+  minSepetTutari: 0,
+  maksimumIndirim: 0,
+  aktif: false,
   tekKullanimlikMi: true,
 };
 

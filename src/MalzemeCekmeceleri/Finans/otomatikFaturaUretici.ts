@@ -2,6 +2,7 @@ import { koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
 import { komisyonHesapla } from '@/src/MalzemeCekmeceleri/komisyonServisi';
+import { siparisUrunTutariBul, tumSiparisleriGetir } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { FaturaKaydi, yeniFaturaEkle, belgeNoUret } from './faturaServisi';
 
 const SIRKET_UNVAN = 'Afyon Ev Lezzetleri A.Ş.';
@@ -147,11 +148,10 @@ async function siparisBelgeleriniYaz(
   const komId = `fat-kom-${temizId}`;
   const komAnahtar = `komisyon_faturasi:${hamId}`;
   if (ticariMi && !mevcutIdler.has(komId) && !mevcutIdler.has(komAnahtar)) {
-    const kayitliKom = Number(s.komisyon_tutari || 0) + Number(s.platform_bedeli || 0);
-    const hesaplanan = kayitliKom > 0 ? kayitliKom : (() => {
-      const k = komisyonHesapla(tutar, ayarlar, s.mutfak_id || '');
-      return k.komisyonTutari + k.platformBedeli || Number((tutar * 0.1).toFixed(2));
-    })();
+    const yemekTutari = siparisUrunTutariBul(s);
+    const k = komisyonHesapla(yemekTutari, ayarlar, s.mutfak_id || '');
+    const komisyonToplam = k.komisyonTutari + k.platformBedeli;
+    const hesaplanan = komisyonToplam > 0 ? komisyonToplam : Number((yemekTutari * 0.1).toFixed(2));
     if (hesaplanan > 0) {
       const kdvKom = kdvIctenHesapla(hesaplanan, 20);
       await yeniFaturaEkle({
@@ -187,7 +187,7 @@ export async function siparistenIadeBelgesiKes(siparisId: string, gerekce: strin
   try {
     const [faturalar, siparisler] = await Promise.all([
       koleksiyonGetir<FaturaKaydi>('faturalar'),
-      koleksiyonGetir<any>('siparisler')
+      tumSiparisleriGetir()
     ]);
     const ilgiliBelgeler = (faturalar || []).filter(
       (f) => f.kaynak_siparis_id === siparisId && f.tip !== 'iade_iptal' && f.durum !== 'iptal'
@@ -267,7 +267,7 @@ export async function siparisVeHakedistenOtomatikUret(
   mevcutFaturalar: FaturaKaydi[]
 ): Promise<{ eklenenSayi: number }> {
   const [siparisler, subeSiparisleri, hakedisler, ayarlar, kullanicilar] = await Promise.all([
-    koleksiyonGetir<any>('siparisler'),
+    tumSiparisleriGetir(),
     koleksiyonGetir<any>('sube_siparisleri'),
     koleksiyonGetir<HakedisCekimTalebi>('hakedis_talepleri'),
     koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari'),

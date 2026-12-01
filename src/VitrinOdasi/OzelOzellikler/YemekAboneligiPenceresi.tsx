@@ -1,23 +1,64 @@
-import React, { useState } from 'react';
-import { X, Calendar, Check, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Calendar, ShieldCheck } from 'lucide-react';
 import { ozelOzelliklerHafizasiKullan } from '@/src/OrtakHavuz/OzelOzelliklerHafizasi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { belgeKaydet, koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+
+interface AbonelikPaketi {
+  id: string;
+  baslik: string;
+  alt_baslik?: string;
+  fiyat?: number;
+  birim?: string;
+}
 
 export const YemekAboneligiPenceresi: React.FC = () => {
   const { aktifPencere, pencereKapat } = ozelOzelliklerHafizasiKullan();
-  const [seciliPaket, setSeciliPaket] = useState<'haftalik' | 'aylik'>('aylik');
+  const [paketler, setPaketler] = useState<AbonelikPaketi[]>([]);
+  const [seciliPaketId, setSeciliPaketId] = useState<string>('');
+  const [telefon, setTelefon] = useState('');
+  const [notMetni, setNotMetni] = useState('');
+  const [gonderiliyor, setGonderiliyor] = useState(false);
   const [basarili, setBasarili] = useState<boolean>(false);
 
+  useEffect(() => {
+    if (aktifPencere !== 'abonelik' || !canliFirebaseAktifMi()) return;
+    koleksiyonGetir<AbonelikPaketi>('abonelik_paketleri')
+      .then((liste) => {
+        const gecerliler = (liste || []).filter((p) => p && p.baslik);
+        setPaketler(gecerliler);
+        if (gecerliler[0]) setSeciliPaketId(gecerliler[0].id);
+      })
+      .catch(() => setPaketler([]));
+  }, [aktifPencere]);
+
   if (aktifPencere !== 'abonelik') return null;
+
+  const talepGonder = async () => {
+    if (!telefon.trim()) return;
+    setGonderiliyor(true);
+    try {
+      if (canliFirebaseAktifMi()) {
+        await belgeKaydet('abonelik_talepleri', `abn_${Date.now()}`, {
+          paket_id: seciliPaketId || 'ozel_talep',
+          telefon: telefon.trim(),
+          not: notMetni.trim(),
+          olusturma_tarihi: new Date().toISOString(),
+        });
+      }
+      setBasarili(true);
+    } finally {
+      setGonderiliyor(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-[#180A1F] border border-[#521E5C] text-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden">
-        
-        {/* Üst Bar */}
         <div className="p-4 border-b border-[#3E1646] bg-[#1A0A1D] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-[#FFB703]" />
-            <h3 className="font-bold text-base text-white">Yemek Aboneliği — %25 İndirimli Paketler</h3>
+            <h3 className="font-bold text-base text-white">Kurumsal & Bireysel Yemek Aboneliği</h3>
           </div>
           <button
             type="button"
@@ -32,9 +73,9 @@ export const YemekAboneligiPenceresi: React.FC = () => {
           {basarili ? (
             <div className="py-8 text-center space-y-3">
               <ShieldCheck className="w-12 h-12 text-green-400 mx-auto" />
-              <h4 className="font-bold text-lg text-white">Abonelik İsteğiniz Alındı!</h4>
+              <h4 className="font-bold text-lg text-white">Abonelik Talebiniz Kaydedildi!</h4>
               <p className="text-gray-300">
-                Mutfak ekibimiz haftalık yemek takviminizi onaylamak için sizinle iletişime geçecektir.
+                Yemek planlama ekibimiz en kısa sürede sizinle iletişime geçecektir.
               </p>
               <button
                 type="button"
@@ -46,68 +87,64 @@ export const YemekAboneligiPenceresi: React.FC = () => {
             </div>
           ) : (
             <>
-              {/* Paket Seçenekleri */}
-              <div className="grid grid-cols-2 gap-3">
-                {/* Paket 1: Haftalık */}
-                <div
-                  onClick={() => setSeciliPaket('haftalik')}
-                  className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
-                    seciliPaket === 'haftalik'
-                      ? 'bg-[#3D1843] border-[#FFB703] shadow-md'
-                      : 'bg-[#2A102E]/60 border-[#521E5C]'
-                  }`}
-                >
-                  <div className="font-bold text-white text-xs">Haftalık Ev Yemeği</div>
-                  <div className="text-[10px] text-[#A872B5] mt-0.5">5 Gün Sıcak Menü</div>
-                  <div className="text-lg font-extrabold text-[#FFB703] mt-2">650 ₺ <span className="text-[10px] text-gray-400 font-normal">/ hafta</span></div>
+              {paketler.length > 0 && (
+                <div className="grid grid-cols-2 gap-3">
+                  {paketler.map((p) => (
+                    <div
+                      key={p.id}
+                      onClick={() => setSeciliPaketId(p.id)}
+                      className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                        seciliPaketId === p.id
+                          ? 'bg-[#3D1843] border-[#FFB703] shadow-md'
+                          : 'bg-[#2A102E]/60 border-[#521E5C]'
+                      }`}
+                    >
+                      <div className="font-bold text-white text-xs">{p.baslik}</div>
+                      {p.alt_baslik && <div className="text-[10px] text-[#A872B5] mt-0.5">{p.alt_baslik}</div>}
+                      {p.fiyat !== undefined && (
+                        <div className="text-lg font-extrabold text-[#FFB703] mt-2">
+                          {p.fiyat} ₺ {p.birim && <span className="text-[10px] text-gray-400 font-normal">/ {p.birim}</span>}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
+              )}
 
-                {/* Paket 2: Aylık */}
-                <div
-                  onClick={() => setSeciliPaket('aylik')}
-                  className={`p-3.5 rounded-xl border transition-all cursor-pointer relative ${
-                    seciliPaket === 'aylik'
-                      ? 'bg-[#3D1843] border-[#FFB703] shadow-md'
-                      : 'bg-[#2A102E]/60 border-[#521E5C]'
-                  }`}
-                >
-                  <span className="absolute -top-2.5 right-2 bg-[#FFB703] text-black font-extrabold text-[8px] px-1.5 py-0.5 rounded-md uppercase">
-                    %25 İNDİRİM
-                  </span>
-                  <div className="font-bold text-white text-xs">Aylık VIP Abonelik</div>
-                  <div className="text-[10px] text-[#A872B5] mt-0.5">22 Gün Sıcak Ev Yemeği</div>
-                  <div className="text-lg font-extrabold text-[#FFB703] mt-2">2.200 ₺ <span className="text-[10px] text-gray-400 font-normal">/ ay</span></div>
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-purple-200 mb-1">İletişim Telefonunuz</label>
+                  <input
+                    type="tel"
+                    value={telefon}
+                    onChange={(e) => setTelefon(e.target.value)}
+                    placeholder="05XX XXX XX XX"
+                    className="w-full bg-[#120415] border border-[#521E5C] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FFB703]"
+                  />
                 </div>
-              </div>
-
-              {/* Avantajlar */}
-              <div className="bg-[#2A102E] border border-[#521E5C] rounded-xl p-3 space-y-1.5">
-                <div className="font-bold text-white text-[11px] mb-1">Abonelik Avantajları:</div>
-                <div className="flex items-center gap-2 text-gray-300">
-                  <Check className="w-3.5 h-3.5 text-green-400 shrink-0" />
-                  <span>Her gün saat 12:00 veya 18:00'de sıcak teslimat</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-300">
-                  <Check className="w-3.5 h-3.5 text-green-400 shrink-0" />
-                  <span>İstediğiniz gün menüyü ücretsiz değiştirme hakkı</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-300">
-                  <Check className="w-3.5 h-3.5 text-green-400 shrink-0" />
-                  <span>Teslimat ücreti tamamen ücretsiz</span>
+                <div>
+                  <label className="block text-[11px] font-bold text-purple-200 mb-1">Haftalık Öğün / Kişi Tercihiniz</label>
+                  <textarea
+                    rows={2}
+                    value={notMetni}
+                    onChange={(e) => setNotMetni(e.target.value)}
+                    placeholder="Kaç kişilik ve hangi saatler için yemek planlamak istediğinizi yazabilirsiniz..."
+                    className="w-full bg-[#120415] border border-[#521E5C] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FFB703]"
+                  />
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => setBasarili(true)}
-                className="w-full mt-2 bg-[#6D237A] hover:bg-[#852C94] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-[#9633A7] cursor-pointer"
+                disabled={gonderiliyor || !telefon.trim()}
+                onClick={talepGonder}
+                className="w-full mt-2 bg-[#6D237A] hover:bg-[#852C94] disabled:opacity-50 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-[#9633A7] cursor-pointer"
               >
-                <span>Aboneliği Başlat (%25 İndirimli)</span>
+                <span>{gonderiliyor ? 'Gönderiliyor...' : 'Abonelik Teklifi Talep Et'}</span>
               </button>
             </>
           )}
         </div>
-
       </div>
     </div>
   );

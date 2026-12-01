@@ -24,6 +24,7 @@ import { Yemek } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonGetir, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { useMusteriSiparisleri } from '@/src/MalzemeCekmeceleri/useMusteriSiparisleri';
+import { siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import { YeniYemekEklePenceresi } from './YeniYemekEklePenceresi';
 import { YemekDuzenlemePenceresi } from './YemekDuzenlemePenceresi';
@@ -51,8 +52,8 @@ export const MutfakPaneli: React.FC = () => {
 
   const { siparisler: canliSiparisler, yenile: siparisleriYenile } = useMusteriSiparisleri();
 
-  const mutfakId = aktifKullanici?.kimlik === 'asci_fatma_01' ? 'm1' : (aktifKullanici?.kimlik || 'm1');
-  const mutfakAdi = aktifKullanici?.isletme_adi || aktifKullanici?.ad_soyad || 'Afyonlu Zehra Teyze Ev Yemekleri';
+  const mutfakId = aktifKullanici?.kimlik || '';
+  const mutfakAdi = aktifKullanici?.isletme_adi || aktifKullanici?.ad_soyad || 'Mutfak Paneli';
 
   // 🔔 Canlı Sipariş Zil & Bildirim Dedektörü
   const { yeniSiparisUyarisi, uyariKapat } = useMutfakBildirimleri(mutfakId);
@@ -60,25 +61,22 @@ export const MutfakPaneli: React.FC = () => {
   const [canliYemekler, setCanliYemekler] = useState<Yemek[]>([]);
 
   useEffect(() => {
-    if (canliFirebaseAktifMi()) {
+    if (canliFirebaseAktifMi() && mutfakId) {
       koleksiyonGetir<Yemek>('yemekler').then((tum) => {
-        const buMutfak = tum.filter((y) => 
-          y.mutfak_id === mutfakId ||
-          (mutfakId === 'm1' && (y.mutfak_id === 'asci_fatma_01' || y.mutfak_id === 'mutfak-fatma-teyze'))
-        );
+        const buMutfak = tum.filter((y) => y.mutfak_id === mutfakId);
         setCanliYemekler(buMutfak);
       });
     }
   }, [mutfakId, guncellemeSayaci]);
 
-  const varsayilanTestMutfaklari = ['m1', 'asci_fatma_01', 'mutfak-fatma-teyze', 'mutfak-1', 'm2', 'mutfak-muzaffer'];
-  const onayBekliyorMu = 
+  const onayBekliyorMu =
     aktifKullanici?.rol !== 'yonetici' &&
-    !varsayilanTestMutfaklari.includes(aktifKullanici?.kimlik || '') &&
     ((aktifKullanici as any)?.onay_durumu === 'beklemede' || (aktifKullanici as any)?.onayli_mi === false);
 
   const mutfakYemekleri = canliYemekler;
-  const mutfakSiparisleri = canliSiparisler.filter((s) => !s.mutfak_id || s.mutfak_id === mutfakId || s.mutfak_id === 'm1' || s.mutfak_id === 'mutfak-1' || s.mutfak_id === 'mutfak-fatma-teyze');
+  const mutfakSiparisleri = mutfakId
+    ? canliSiparisler.filter((s) => s.mutfak_id === mutfakId)
+    : [];
 
   const siparisDurumDegistir = async (siparisId: string, yeniDurum: 'hazirlaniyor' | 'paketlendi' | 'teslim_edildi') => {
     await mutfakSiparisDurumuGuncelle(siparisId, yeniDurum as any, 25);
@@ -378,7 +376,9 @@ export const MutfakPaneli: React.FC = () => {
           <MutfakCuzdanSekmesi
             mutfakId={mutfakId}
             mutfakAdi={mutfakAdi}
-            toplamSatisTutari={mutfakSiparisleri.reduce((toplam, s) => toplam + (s.toplam_tutar || 0), 0)}
+            toplamSatisTutari={mutfakSiparisleri
+              .filter((s) => s.durum !== 'iptal' && s.asama !== 'iptal')
+              .reduce((toplam, s) => toplam + siparisUrunTutariBul(s), 0)}
           />
         )}
 

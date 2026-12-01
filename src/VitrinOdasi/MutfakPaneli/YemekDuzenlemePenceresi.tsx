@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { X, Edit3, Trash2, Check } from 'lucide-react';
 import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
-import { testYemekGuncelle, testYemekSil } from '@/src/veritabani/CanliVeriYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { Yemek } from '@/src/veritabani/VeriTipleri';
@@ -81,8 +80,6 @@ export const YemekDuzenlemePenceresi: React.FC<YemekDuzenlemePenceresiProps> = (
       porsiyonBelirle(yemek.id, 999, 999, birim, true);
     }
 
-    testYemekGuncelle(yemek.id, guncelVeri);
-
     if (canliFirebaseAktifMi()) {
       belgeKaydet('yemekler', yemek.id, { ...yemek, ...guncelVeri });
     }
@@ -101,7 +98,6 @@ export const YemekDuzenlemePenceresi: React.FC<YemekDuzenlemePenceresiProps> = (
   const yemeSil = async () => {
     setSiliniyorMu(true);
     try {
-      testYemekSil(yemek.id);
       if (canliFirebaseAktifMi()) {
         await belgeSil('yemekler', yemek.id);
       }

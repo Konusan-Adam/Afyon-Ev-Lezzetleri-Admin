@@ -72,8 +72,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
           const fbMutfaklar = await koleksiyonGetir<any>('mutfaklar');
           const formatli: Mutfak[] = fbMutfaklar.map((m) => {
             const mutfakId = m.id || m.kimlik;
-            const varsayilanTest = ['m1', 'asci_fatma_01', 'mutfak-fatma-teyze', 'mutfak-1', 'm2', 'mutfak-muzaffer'].includes(mutfakId);
-            const onayli = m.onayli_mi !== undefined ? Boolean(m.onayli_mi) : varsayilanTest;
+            const onayli = Boolean(m.onayli_mi);
 
             // Eski stok görselli mutfak kayıtlarını resmi logoya çek
             if (mutfakId && m.gorsel_url !== RESMI_MUTFAK_LOGOSU) {
@@ -83,16 +82,16 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
             return {
               id: mutfakId,
               ad: m.ad || m.mutfak_adi || 'Afyon Ev Mutfağı',
-              aciklama: m.aciklama || 'Geleneksel ev lezzetleri ustası.',
+              aciklama: m.aciklama || '',
               adres: m.adres || 'Afyonkarahisar',
               min_siparis_tutari: m.min_siparis_tutari || 100,
-              teslimat_ucreti: m.teslimat_ucreti ?? 25,
-              puan: m.puan || 5.0,
+              teslimat_ucreti: m.teslimat_ucreti ?? 0,
+              puan: m.puan || 0,
               gorsel_url: RESMI_MUTFAK_LOGOSU,
               onayli_mi: onayli,
               onay_durumu: m.onay_durumu || (onayli ? 'onaylandi' : 'beklemede'),
-              hijyen_onayli_mi: Boolean(m.hijyen_onayli_mi) || (varsayilanTest && m.hijyen_onayli_mi === undefined),
-              esnaf_muafiyet_onayli_mi: Boolean(m.esnaf_muafiyet_onayli_mi) || (varsayilanTest && m.esnaf_muafiyet_onayli_mi === undefined),
+              hijyen_onayli_mi: Boolean(m.hijyen_onayli_mi),
+              esnaf_muafiyet_onayli_mi: Boolean(m.esnaf_muafiyet_onayli_mi),
               komisyon_orani: m.komisyon_orani !== undefined && m.komisyon_orani !== null ? Number(m.komisyon_orani) : undefined,
               giris_ucreti: m.giris_ucreti !== undefined ? Number(m.giris_ucreti) : undefined,
               giris_ucreti_durumu: m.giris_ucreti_durumu,
@@ -131,19 +130,11 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
       adres: yeniAdres,
       min_siparis_tutari: parseFloat(yeniMinTutar) || 150,
       teslimat_ucreti: 0,
-      puan: 5.0,
+      puan: 0,
       gorsel_url: RESMI_MUTFAK_LOGOSU,
       hijyen_onayli_mi: false,
-      esnaf_muafiyet_onayli_mi: yeniTip === 'ev',
+      esnaf_muafiyet_onayli_mi: false,
       askida_mi: false,
-      belgeler: {
-        hijyenBarkodNo: 'MEB-2026-NEW',
-        hijyenKurum: 'Afyon Halk Eğitim',
-        hijyenVerilisTarihi: '2026-09-01',
-        vergiMuafiyetNo: yeniTip === 'ev' ? 'GVK-NEW-03' : 'VERGI-LTD-03',
-        vergiDairesi: 'Afyon Vergi Dairesi',
-        muafiyetVerilisTarihi: '2026-09-01'
-      }
     };
 
     if (canliFirebaseAktifMi()) {
@@ -152,8 +143,8 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
         await belgeKaydet('kullanicilar', yeni.id, {
           kimlik: yeni.id,
           ad_soyad: yeni.ad,
-          telefon: '5550000000',
-          rol: 'ev_mutfagi',
+          telefon: '',
+          rol: yeniTip === 'ticari' ? 'ticari_restoran' : 'ev_mutfagi',
           isletme_adi: yeni.ad,
           onayli_mi: false
         });

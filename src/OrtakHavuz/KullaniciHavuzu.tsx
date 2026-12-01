@@ -3,16 +3,8 @@ import { KullaniciProfili, KullaniciHavuzuTipi } from '@/src/OrtakHavuz/Kullanic
 
 const KullaniciBaglami = createContext<KullaniciHavuzuTipi | null>(null);
 
-const VARSAYILAN_KULLANICI: KullaniciProfili = {
-  kimlik: 'mus-001',
-  adSoyad: 'Misafir Müşteri',
-  telefon: '',
-  rol: 'musteri',
-  seciliAdres: ''
-};
-
 export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [kullanici, setKullanici] = useState<KullaniciProfili | null>(VARSAYILAN_KULLANICI);
+  const [kullanici, setKullanici] = useState<KullaniciProfili | null>(null);
 
   const oturumAc = (adSoyad: string, telefon: string) => {
     setKullanici({

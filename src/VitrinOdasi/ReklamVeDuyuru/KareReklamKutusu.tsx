@@ -34,7 +34,7 @@ export const KareReklamKutusu: React.FC<KareReklamKutusuProps> = ({ aksiyonTikla
 
   const guvenliIndex = aktifIndex % aktifOgeler.length;
   const simdikiOge = aktifOgeler[guvenliIndex] || aktifOgeler[0];
-  const gorselUrl = simdikiOge.gorselUrl || simdikiOge.gorsel_url || 'https://images.unsplash.com/photo-1547592180-85f173990554?w=800&auto=format&fit=crop&q=80';
+  const gorselUrl = simdikiOge.gorselUrl || simdikiOge.gorsel_url || '';
 
   const butonBasildi = () => {
     if (aksiyonTiklandi) {
@@ -83,11 +83,13 @@ export const KareReklamKutusu: React.FC<KareReklamKutusuProps> = ({ aksiyonTikla
 
       {/* Görsel Alanı & Slider Okları */}
       <div className="relative w-full h-32 overflow-hidden bg-purple-950">
-        <img
-          src={gorselUrl}
-          alt={simdikiOge.baslik}
-          className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
-        />
+        {gorselUrl && (
+          <img
+            src={gorselUrl}
+            alt={simdikiOge.baslik}
+            className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
         
         {/* Rozet */}

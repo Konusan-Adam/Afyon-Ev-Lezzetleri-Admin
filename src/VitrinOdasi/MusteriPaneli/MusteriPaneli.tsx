@@ -323,7 +323,7 @@ export const MusteriPaneli: React.FC = () => {
                               type="button"
                               onClick={() => setDegerlendirilecekSiparis({
                                 siparisKimligi: sip.id,
-                                mutfakId: sip.mutfak_id || 'mutfak-fatma-teyze',
+                                mutfakId: sip.mutfak_id || '',
                                 mutfakAdi: mutfak?.ad || 'Afyon Ev Mutfağı',
                                 yemekler: (sip.elemanlar || []).map((e: any) => e.yemek_baslik)
                               })}

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { TEST_SIPARISLERI, TestSiparis } from '@/src/veritabani/CanliVeriYardimcisi';
+import { TestSiparis } from '@/src/veritabani/GercekVeriYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { tumSiparisleriCanliDinle, tumSiparisleriGetir } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 
 const SIPARIS_YEREL_DEPO_ANAHTARI = 'afyon_ev_lezzetleri_siparisleri_v1';
 
@@ -30,14 +30,6 @@ export function yerelSiparisKaydet(siparis: TestSiparis) {
       mevcutlar.unshift(siparis);
     }
     localStorage.setItem(SIPARIS_YEREL_DEPO_ANAHTARI, JSON.stringify(mevcutlar));
-    
-    // TEST_SIPARISLERI dizisini de güncelle
-    const testIndex = TEST_SIPARISLERI.findIndex(s => s.id === siparis.id || s.siparis_kodu === siparis.siparis_kodu);
-    if (testIndex >= 0) {
-      TEST_SIPARISLERI[testIndex] = { ...TEST_SIPARISLERI[testIndex], ...siparis };
-    } else {
-      TEST_SIPARISLERI.unshift(siparis);
-    }
   } catch {
     // Depolama hatası toleransı
   }
@@ -71,14 +63,6 @@ export function yerelSiparisDurumGuncelle(siparisKimligi: string, yeniDurum: str
         }
       }
     });
-
-    // Hafızadaki TEST_SIPARISLERI dizisini de güncelle
-    TEST_SIPARISLERI.forEach(s => {
-      if (s.id === siparisKimligi || (s as any).kimlik === siparisKimligi || s.siparis_kodu === siparisKimligi) {
-        s.durum = yeniDurum as any;
-        s.durum_aciklamasi = durumAciklamasi || (yeniDurum === 'iptal' ? 'Sipariş İptal Edildi.' : s.durum_aciklamasi);
-      }
-    });
   } catch {}
 }
 
@@ -99,7 +83,7 @@ export function useMusteriSiparisleri(musteriId?: string, musteriTelefon?: strin
     }
     const temizTel = musteriTelefon ? musteriTelefon.replace(/\D/g, '') : '';
     return hamListe.filter(s => {
-      const idUyusuyor = musteriId && (s.musteri_id === musteriId || s.musteri_id === 'musteri-1' || s.musteri_id === 'musteri_ahmet_01');
+      const idUyusuyor = musteriId && s.musteri_id === musteriId;
       const telUyusuyor = temizTel && s.musteri_telefon && s.musteri_telefon.replace(/\D/g, '').includes(temizTel.slice(-10));
       const misafirMi = Boolean(s.misafir_mi);
       return idUyusuyor || telUyusuyor || misafirMi;
@@ -116,7 +100,7 @@ export function useMusteriSiparisleri(musteriId?: string, musteriTelefon?: strin
     // 1. Canlı Firebase aktifse doğrudan Firestore'dan çek
     if (canliFirebaseAktifMi()) {
       try {
-        const fbSiparisler = await koleksiyonGetir<any>('siparisler');
+        const fbSiparisler = await tumSiparisleriGetir();
         if (fbSiparisler && Array.isArray(fbSiparisler) && fbSiparisler.length > 0) {
           fbSiparisler.forEach((d: any) => {
             const kod = d.siparis_kodu || d.siparisKodu || d.id;
@@ -191,10 +175,6 @@ export function useMusteriSiparisleri(musteriId?: string, musteriTelefon?: strin
 
     // 2. Çevrimdışı / Yedek Depo (Burada da tekilleştirilir)
     const yerel = yerelSiparisleriGetir();
-    TEST_SIPARISLERI.forEach(s => {
-      const kod = s.siparis_kodu || s.siparisKodu || s.id;
-      if (kod) tekilHarita.set(kod, s);
-    });
     yerel.forEach(s => {
       const kod = s.siparis_kodu || s.siparisKodu || s.id;
       if (kod) {
@@ -214,7 +194,7 @@ export function useMusteriSiparisleri(musteriId?: string, musteriTelefon?: strin
 
     let abonelikDurdur = () => {};
     if (canliFirebaseAktifMi()) {
-      abonelikDurdur = koleksiyonuCanliDinle<any>('siparisler', () => {
+      abonelikDurdur = tumSiparisleriCanliDinle(() => {
         siparisleriYukle();
       });
     }

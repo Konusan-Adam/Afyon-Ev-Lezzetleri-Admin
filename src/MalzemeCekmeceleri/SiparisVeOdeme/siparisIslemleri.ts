@@ -32,11 +32,12 @@ export async function veritabaninaSiparisOlustur(
 ): Promise<TestSiparis | null> {
   const kuponIndirimi = Number(girdi.kuponIndirimTutari) || 0;
   
-  // Komisyon Hesaplama
-  let komisyonDetaylari = { komisyonTutari: 0, platformBedeli: 0, netHakedis: girdi.toplamTutar };
+  // Komisyon Hesaplama (Yalnızca ürün tutarı üzerinden, teslimat/kurye ücreti hariç)
+  const urunTutari = Math.max(0, Number(girdi.toplamTutar) - (Number(girdi.teslimatUcreti) || 0));
+  let komisyonDetaylari = { komisyonTutari: 0, platformBedeli: 0, netHakedis: urunTutari };
   if (canliFirebaseAktifMi()) {
     const komisyonAyarlari = await koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari');
-    komisyonDetaylari = komisyonHesapla(girdi.toplamTutar, komisyonAyarlari, girdi.mutfakId);
+    komisyonDetaylari = komisyonHesapla(urunTutari, komisyonAyarlari, girdi.mutfakId);
   }
 
   // 🛡️ Güvenlik Zırhı: Fiyat Manipülasyon Kontrolü (Kupon İndirimi Dahil)

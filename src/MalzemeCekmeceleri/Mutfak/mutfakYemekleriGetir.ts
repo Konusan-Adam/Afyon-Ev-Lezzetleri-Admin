@@ -5,9 +5,7 @@ import { koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 function mutfakIdEslesiyorMu(yemekMutfakId?: string, hedefMutfakId?: string): boolean {
   if (!yemekMutfakId || !hedefMutfakId) return false;
-  if (yemekMutfakId === hedefMutfakId) return true;
-  const fatmaIdleri = ['m1', 'asci_fatma_01', 'mutfak-fatma-teyze', 'mutfak-1'];
-  return fatmaIdleri.includes(hedefMutfakId) && fatmaIdleri.includes(yemekMutfakId);
+  return yemekMutfakId === hedefMutfakId;
 }
 
 export function mutfakYemekleriGetir(mutfakId?: string) {

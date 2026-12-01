@@ -25,7 +25,7 @@ export const MutfakTeslimatAyarKarti: React.FC<Props> = ({ mutfakId }) => {
       if (canliFirebaseAktifMi()) {
         try {
           const mutfaklar = await koleksiyonGetir<any>('mutfaklar');
-          const mutfak = mutfaklar.find((m) => m.id === mutfakId || (mutfakId === 'm1' && (m.id === 'asci_fatma_01' || m.id === 'mutfak-fatma-teyze')));
+          const mutfak = mutfaklar.find((m) => m.id === mutfakId);
           if (mutfak) {
             if (mutfak.min_siparis_tutari !== undefined) setMinTutar(mutfak.min_siparis_tutari);
           }
@@ -51,7 +51,7 @@ export const MutfakTeslimatAyarKarti: React.FC<Props> = ({ mutfakId }) => {
     if (canliFirebaseAktifMi()) {
       try {
         const mutfaklar = await koleksiyonGetir<any>('mutfaklar');
-        const mutfak = mutfaklar.find((m) => m.id === mutfakId || (mutfakId === 'm1' && (m.id === 'asci_fatma_01' || m.id === 'mutfak-fatma-teyze')));
+        const mutfak = mutfaklar.find((m) => m.id === mutfakId);
         const hedefId = mutfak ? mutfak.id : mutfakId;
 
         await belgeKaydet('mutfaklar', hedefId, {

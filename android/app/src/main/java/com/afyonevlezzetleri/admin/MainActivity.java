@@ -130,6 +130,11 @@ public class MainActivity extends Activity {
             return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
         }
 
+        if (yol.startsWith("api/")) {
+            byte[] bos = "{\"hata\":\"Yerel APK icinde API sunucusu yoktur.\"}".getBytes();
+            return new WebResourceResponse("application/json", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(bos));
+        }
+
         try {
             InputStream akis;
             try {
@@ -314,9 +319,46 @@ public class MainActivity extends Activity {
             }
         }
 
+        private void apkDurumBildir(String durum, String mesaj) {
+            runOnUiThread(() -> {
+                if (webGorunumu == null) return;
+                try {
+                    String detayJson = new JSONObject()
+                            .put("durum", durum)
+                            .put("mesaj", mesaj)
+                            .toString();
+                    webGorunumu.evaluateJavascript(
+                            "window.dispatchEvent(new CustomEvent('afyon_apk_durum', { detail: " + detayJson + " }));",
+                            null
+                    );
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
         @JavascriptInterface
         public void apkGuncelleIndirVeKur(String indirmeUrl) {
-            if (indirmeUrl == null || indirmeUrl.isEmpty()) return;
+            if (indirmeUrl == null || indirmeUrl.trim().isEmpty()) {
+                apkDurumBildir("hata", "Geçerli bir APK indirme bağlantısı bulunamadı.");
+                return;
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                apkDurumBildir("izin_gerekli", "Lütfen açılan ekrandan uygulama yükleme iznini onaylayın, ardından tekrar İndir ve Kur'a dokunun.");
+                runOnUiThread(() -> {
+                    try {
+                        Intent izinIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                        izinIntent.setData(Uri.parse("package:" + getPackageName()));
+                        izinIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(izinIntent);
+                    } catch (Exception e) {
+                        apkDurumBildir("hata", "Bilinmeyen kaynak izin ekranı açılamadı.");
+                    }
+                });
+                return;
+            }
+
+            apkDurumBildir("indiriliyor", "Güncel APK indiriliyor...");
             new Thread(() -> {
                 HttpURLConnection baglanti = null;
                 try {
@@ -324,29 +366,76 @@ public class MainActivity extends Activity {
                     if (!guncellemeDizini.exists()) {
                         guncellemeDizini.mkdirs();
                     }
+                    File geciciApk = new File(guncellemeDizini, "afyon-admin.apk.tmp");
                     File hedefApk = new File(guncellemeDizini, "afyon-admin.apk");
 
-                    URL url = new URL(indirmeUrl);
-                    baglanti = (HttpURLConnection) url.openConnection();
-                    baglanti.setConnectTimeout(15000);
-                    baglanti.setReadTimeout(30000);
-                    baglanti.connect();
+                    URL aktifUrl = new URL(indirmeUrl.trim());
+                    int durumKodu = -1;
+                    for (int yonlendirme = 0; yonlendirme <= 5; yonlendirme++) {
+                        if (baglanti != null) {
+                            baglanti.disconnect();
+                        }
+                        baglanti = (HttpURLConnection) aktifUrl.openConnection();
+                        baglanti.setInstanceFollowRedirects(false);
+                        baglanti.setConnectTimeout(15000);
+                        baglanti.setReadTimeout(60000);
+                        baglanti.setRequestProperty("User-Agent", "AfyonPatronUpdater/1.0");
+                        baglanti.setRequestProperty("Accept", "application/octet-stream, */*");
+                        baglanti.connect();
+
+                        durumKodu = baglanti.getResponseCode();
+                        if (durumKodu == HttpURLConnection.HTTP_MOVED_PERM
+                                || durumKodu == HttpURLConnection.HTTP_MOVED_TEMP
+                                || durumKodu == HttpURLConnection.HTTP_SEE_OTHER
+                                || durumKodu == 307
+                                || durumKodu == 308) {
+                            String konum = baglanti.getHeaderField("Location");
+                            if (konum == null || konum.isEmpty()) {
+                                throw new Exception("Yönlendirme hedefi (Location) boş.");
+                            }
+                            aktifUrl = new URL(aktifUrl, konum);
+                            continue;
+                        }
+                        break;
+                    }
+
+                    if (durumKodu != HttpURLConnection.HTTP_OK) {
+                        throw new Exception("APK indirilemedi (HTTP " + durumKodu + ").");
+                    }
 
                     try (InputStream giris = baglanti.getInputStream();
-                         FileOutputStream cikti = new FileOutputStream(hedefApk)) {
-                        byte[] tampon = new byte[8192];
+                         FileOutputStream cikti = new FileOutputStream(geciciApk)) {
+                        byte[] tampon = new byte[16384];
                         int okunan;
                         while ((okunan = giris.read(tampon)) != -1) {
                             cikti.write(tampon, 0, okunan);
                         }
                     }
 
-                    Uri icerikUri = ApkDosyaSaglayici.apkUriOlustur("afyon-admin.apk");
-                    Intent kurulum = new Intent(Intent.ACTION_VIEW);
-                    kurulum.setDataAndType(icerikUri, "application/vnd.android.package-archive");
-                    kurulum.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(kurulum);
-                } catch (Exception ignored) {
+                    if (!geciciApk.exists() || geciciApk.length() < 100_000L) {
+                        throw new Exception("İndirilen APK dosyası geçersiz veya eksik.");
+                    }
+                    if (hedefApk.exists()) {
+                        hedefApk.delete();
+                    }
+                    if (!geciciApk.renameTo(hedefApk)) {
+                        throw new Exception("İndirilen APK geçici dosyadan taşınamadı.");
+                    }
+
+                    apkDurumBildir("kurulum_baslatildi", "APK indirildi, kurulum ekranı açılıyor...");
+                    runOnUiThread(() -> {
+                        try {
+                            Uri icerikUri = ApkDosyaSaglayici.apkUriOlustur("afyon-admin.apk");
+                            Intent kurulum = new Intent(Intent.ACTION_VIEW);
+                            kurulum.setDataAndType(icerikUri, "application/vnd.android.package-archive");
+                            kurulum.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(kurulum);
+                        } catch (Exception e) {
+                            apkDurumBildir("hata", "Paket yükleyici başlatılamadı: " + e.getMessage());
+                        }
+                    });
+                } catch (Exception e) {
+                    apkDurumBildir("hata", "APK güncelleme hatası: " + (e.getMessage() != null ? e.getMessage() : "Bilinmeyen hata"));
                 } finally {
                     if (baglanti != null) baglanti.disconnect();
                 }

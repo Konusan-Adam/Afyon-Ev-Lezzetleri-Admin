@@ -6,38 +6,7 @@ export interface MobilKategoriElemani {
   resimUrl: string;
 }
 
-export const MOBIL_KATEGORI_LISTESI: MobilKategoriElemani[] = [
-  {
-    id: 'Tümü',
-    baslik: 'Tüm Lezzetler',
-    resimUrl: 'https://pngimg.com/uploads/plate/plate_PNG5337.png'
-  },
-  {
-    id: 'Hamur İşleri & Bükme',
-    baslik: 'Hamur & Bükme',
-    resimUrl: 'https://pngimg.com/uploads/pie/pie_PNG51.png'
-  },
-  {
-    id: 'Sıcak Ev Yemekleri',
-    baslik: 'Sıcak Yemekler',
-    resimUrl: 'https://pngimg.com/uploads/soup/soup_PNG86.png'
-  },
-  {
-    id: 'Et & Sucuklu Lezzetler',
-    baslik: 'Et & Sucuk',
-    resimUrl: 'https://pngimg.com/uploads/kebab/kebab_PNG48.png'
-  },
-  {
-    id: 'Geleneksel Tatlılar',
-    baslik: 'Afyon Tatlıları',
-    resimUrl: 'https://pngimg.com/uploads/pancake/pancake_PNG98.png'
-  },
-  {
-    id: 'Yöresel İçecekler',
-    baslik: 'Ev İçecekleri',
-    resimUrl: 'https://pngimg.com/uploads/cocktail/cocktail_PNG72.png'
-  }
-];
+export const MOBIL_KATEGORI_LISTESI: MobilKategoriElemani[] = [];
 
 interface KategoriDaireselKartiOzellikleri {
   kategori: MobilKategoriElemani;

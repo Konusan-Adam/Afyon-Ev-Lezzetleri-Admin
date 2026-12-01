@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { TrendingUp } from 'lucide-react';
 import { useMusteriSiparisleri } from '@/src/MalzemeCekmeceleri/useMusteriSiparisleri';
 import { useKomisyonYonetimi } from '@/src/MalzemeCekmeceleri/useKomisyonYonetimi';
+import { siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 
 export const YonetimRaporlar: React.FC = () => {
   const { siparisler } = useMusteriSiparisleri();
@@ -13,11 +14,12 @@ export const YonetimRaporlar: React.FC = () => {
     let toplamHakedis = 0;
 
     siparisler.forEach(siparis => {
-      // Sadece teslim edilmiş siparişleri baz al
-      if (siparis.durum === 'teslim_edildi') {
-        const { komisyonTutari, netHakedis } = komisyonHesapla(siparis.mutfak_id || '', siparis.toplam_tutar);
-        toplamCiro += siparis.toplam_tutar;
-        toplamKomisyon += komisyonTutari;
+      // Sadece teslim edilmiş siparişleri baz al (komisyon ürün tutarından hesaplanır, kurye ücreti hariç)
+      if (siparis.durum === 'teslim_edildi' || siparis.asama === 'teslim_edildi') {
+        const urunTutari = siparisUrunTutariBul(siparis);
+        const { komisyonTutari, platformBedeli, netHakedis } = komisyonHesapla(siparis.mutfak_id || '', urunTutari);
+        toplamCiro += urunTutari;
+        toplamKomisyon += komisyonTutari + platformBedeli;
         toplamHakedis += netHakedis;
       }
     });

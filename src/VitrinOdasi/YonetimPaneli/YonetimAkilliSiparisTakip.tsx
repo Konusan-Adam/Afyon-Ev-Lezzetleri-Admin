@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { ClipboardList, TrendingUp, DollarSign, XCircle, RefreshCcw, Search, Calendar, Store, Filter } from 'lucide-react';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { ClipboardList, TrendingUp, DollarSign, XCircle, Search, Filter } from 'lucide-react';
+import {
+  tumSiparisleriCanliDinle,
+  siparisUrunTutariBul,
+} from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 
 interface SiparisRaporKaydi {
   id: string;
@@ -10,11 +12,22 @@ interface SiparisRaporKaydi {
   telefon: string;
   mutfakAdi: string;
   tutar: number;
+  urunTutari: number;
   durum: string;
   odemeYontemi: string;
   tarih: string;
   iptalGerekcesi?: string;
   iptalKaynagi?: string;
+}
+
+function siparisDurumNormalize(s: any): string {
+  const durum = String(s?.durum || '').toLowerCase();
+  const asama = String(s?.asama || '').toLowerCase();
+  if (durum === 'iptal' || asama === 'iptal') return 'iptal';
+  if (durum === 'iade' || asama === 'iade') return 'iade';
+  if (durum === 'teslim_edildi' || asama === 'teslim_edildi') return 'teslim_edildi';
+  if (durum === 'kuryede' || durum === 'yolda' || asama === 'kuryede') return 'kuryede';
+  return 'hazirlaniyor';
 }
 
 export const YonetimAkilliSiparisTakip: React.FC = () => {
@@ -25,18 +38,19 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
   useEffect(() => {
     let aktif = true;
 
-    const durdur = koleksiyonuCanliDinle<any>('siparisler', (liste) => {
+    const durdur = tumSiparisleriCanliDinle((liste) => {
       if (!aktif || !liste) return;
       const formatli: SiparisRaporKaydi[] = liste.map((s) => ({
         id: s.id || s.siparis_kodu,
-        siparisKodu: s.siparis_kodu || s.id || 'AFY-000',
+        siparisKodu: s.siparis_kodu || s.siparisKodu || s.id || 'AFY-000',
         musteriAdi: s.musteri_adi || s.musteriAdi || 'Müşteri',
         telefon: s.musteri_telefon || s.telefon || '-',
         mutfakAdi: s.mutfak_adi || s.mutfakAdi || 'Afyon Ev Mutfağı',
         tutar: Number(s.toplam_tutar || s.tutar || s.toplamTutar) || 0,
-        durum: s.durum || 'hazirlaniyor',
+        urunTutari: siparisUrunTutariBul(s),
+        durum: siparisDurumNormalize(s),
         odemeYontemi: s.odeme_yontemi || s.odemeYontemi || 'kapida_nakit',
-        tarih: s.olusturma_tarihi || new Date().toLocaleDateString('tr-TR') + ' ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+        tarih: s.olusturma_tarihi || s.teslim_tarihi || new Date().toLocaleDateString('tr-TR'),
         iptalGerekcesi: s.iptal_gerekcesi || s.iptalGerekcesi,
         iptalKaynagi: s.iptal_kaynagi
       }));
@@ -49,10 +63,12 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
     };
   }, []);
 
-  // İstatistik Hesaplamaları
-  const toplamCiro = siparisler.filter(s => s.durum !== 'iptal').reduce((acc, s) => acc + s.tutar, 0);
+  // İstatistik Hesaplamaları (İptal ve iade edilenler hariç ciro)
+  const toplamCiro = siparisler
+    .filter(s => s.durum !== 'iptal' && s.durum !== 'iade')
+    .reduce((acc, s) => acc + s.tutar, 0);
   const toplamSiparisAdeti = siparisler.length;
-  const teslimEdilenAdet = siparisler.filter(s => s.durum === 'teslim_edildi').reduce((acc, s) => acc + 1, 0);
+  const teslimEdilenAdet = siparisler.filter(s => s.durum === 'teslim_edildi').length;
   const iptalIadeAdeti = siparisler.filter(s => s.durum === 'iptal' || s.durum === 'iade').length;
 
   const filtrelenmisListe = siparisler.filter((s) => {
@@ -63,7 +79,11 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
       s.mutfakAdi.toLowerCase().includes(aramaMetni.toLowerCase());
 
     const durumUygun =
-      durumFiltresi === 'tumu' ? true : s.durum === durumFiltresi;
+      durumFiltresi === 'tumu'
+        ? true
+        : durumFiltresi === 'iptal'
+        ? s.durum === 'iptal' || s.durum === 'iade'
+        : s.durum === durumFiltresi;
 
     return aramaUygun && durumUygun;
   });
@@ -190,7 +210,12 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
                         {sip.odemeYontemi === 'kapida_nakit' ? 'Kapıda Nakit' : sip.odemeYontemi === 'kapida_kart' ? 'Kapıda Kart' : 'Online Cüzdan'}
                       </span>
                     </td>
-                    <td className="p-3.5 font-black text-white text-sm">{sip.tutar} ₺</td>
+                    <td className="p-3.5">
+                      <p className="font-black text-white text-sm">{sip.tutar} ₺</p>
+                      {sip.urunTutari < sip.tutar && (
+                        <p className="text-[10px] text-amber-300/80">Ürün: {sip.urunTutari} ₺</p>
+                      )}
+                    </td>
                     <td className="p-3.5">
                       {sip.durum === 'hazirlaniyor' && (
                         <span className="bg-amber-950/60 border border-amber-500/40 text-amber-300 px-2.5 py-1 rounded-full text-[11px] font-bold">

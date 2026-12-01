@@ -1,26 +1,24 @@
 import React from 'react';
 import { X, Search, Compass, ArrowRight, Utensils } from 'lucide-react';
-import { MOBIL_KATEGORI_LISTESI } from './KategoriDaireselKarti';
+import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
 import { aramaVeFiltreKullan } from '@/src/OrtakHavuz/AramaVeFiltreHafizasi';
+import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 
 interface MobilKesfetPenceresiOzellikleri {
   acik: boolean;
   kapat: () => void;
 }
 
-const POPULER_ARAMALAR = [
-  'Haşhaşlı Bükme',
-  'Afyon Keşkeği',
-  'Sucuklu Yumurta',
-  'Kaymaklı Ekmek Kadayıfı',
-  'Vişneli Tatlı',
-  'Kuru Patlıcan Dolması',
-];
-
 export const MobilKesfetPenceresi: React.FC<MobilKesfetPenceresiOzellikleri> = ({ acik, kapat }) => {
   const { aramaMetni, aramaMetniniDegistir, aktifFiltreler, filtreleriUygula } = aramaVeFiltreKullan();
+  const { kategoriler, altKategoriler } = kategorileriGetir();
 
   if (!acik) return null;
+
+  const canliKategoriler = kategoriler.filter((k) => k.id !== 'hepsi');
+  const populerEtiketler = altKategoriler.length > 0
+    ? altKategoriler.slice(0, 8).map((a) => a.ad)
+    : canliKategoriler.slice(0, 6).map((k) => k.ad);
 
   const kategoriSec = (kategoriId: string) => {
     filtreleriUygula({
@@ -77,22 +75,24 @@ export const MobilKesfetPenceresi: React.FC<MobilKesfetPenceresiOzellikleri> = (
           />
         </div>
 
-        {/* Popüler Hızlı Aramalar */}
-        <div>
-          <span className="text-xs font-semibold text-purple-200 block mb-2">Popüler Afyon Lezzetleri</span>
-          <div className="flex flex-wrap gap-1.5">
-            {POPULER_ARAMALAR.map((kelime) => (
-              <button
-                key={kelime}
-                type="button"
-                onClick={() => aramaUygula(kelime)}
-                className="bg-[#260E2F] hover:bg-[#381444] text-purple-200 hover:text-amber-300 text-xs px-3 py-1.5 rounded-lg border border-purple-900/50 transition-colors cursor-pointer"
-              >
-                {kelime}
-              </button>
-            ))}
+        {/* Canlı Alt Kategori / Hızlı Aramalar */}
+        {populerEtiketler.length > 0 && (
+          <div>
+            <span className="text-xs font-semibold text-purple-200 block mb-2">Öne Çıkan Lezzet Aramaları</span>
+            <div className="flex flex-wrap gap-1.5">
+              {populerEtiketler.map((kelime) => (
+                <button
+                  key={kelime}
+                  type="button"
+                  onClick={() => aramaUygula(kelime)}
+                  className="bg-[#260E2F] hover:bg-[#381444] text-purple-200 hover:text-amber-300 text-xs px-3 py-1.5 rounded-lg border border-purple-900/50 transition-colors cursor-pointer"
+                >
+                  {kelime}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Tüm Kategoriler Izgarası (Grid) */}
         <div>
@@ -101,31 +101,39 @@ export const MobilKesfetPenceresi: React.FC<MobilKesfetPenceresiOzellikleri> = (
               <Utensils className="w-3.5 h-3.5 text-amber-400" /> Tüm Kategoriler
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            {MOBIL_KATEGORI_LISTESI.map((kat) => (
-              <button
-                key={kat.id}
-                type="button"
-                onClick={() => kategoriSec(kat.id)}
-                className="bg-[#240F2C] hover:bg-[#34153F] border border-purple-900/40 p-3 rounded-xl flex items-center gap-3 text-left transition-all group cursor-pointer"
-              >
-                <img
-                  src={kat.resimUrl}
-                  alt={kat.baslik}
-                  className="w-10 h-10 object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="flex-1 min-w-0">
-                  <span className="text-xs font-semibold text-white group-hover:text-amber-300 block truncate">
-                    {kat.baslik}
-                  </span>
-                  <span className="text-[10px] text-purple-400 flex items-center gap-0.5">
-                    İncele <ArrowRight className="w-2.5 h-2.5 group-hover:translate-x-0.5 transition-transform" />
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
+          {canliKategoriler.length === 0 ? (
+            <p className="text-xs text-purple-300/70 py-3">Kategoriler yükleniyor...</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              {canliKategoriler.map((kat) => (
+                <button
+                  key={kat.id}
+                  type="button"
+                  onClick={() => kategoriSec(kat.ad)}
+                  className="bg-[#240F2C] hover:bg-[#34153F] border border-purple-900/40 p-3 rounded-xl flex items-center gap-3 text-left transition-all group cursor-pointer"
+                >
+                  {kat.resim_url ? (
+                    <img
+                      src={gorselUrlGuvenliYap(kat.resim_url)}
+                      alt={kat.ad}
+                      className="w-10 h-10 object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <span className="text-xl w-10 h-10 flex items-center justify-center">{kat.ikon || '🍽️'}</span>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <span className="text-xs font-semibold text-white group-hover:text-amber-300 block truncate">
+                      {kat.ad}
+                    </span>
+                    <span className="text-[10px] text-purple-400 flex items-center gap-0.5">
+                      İncele <ArrowRight className="w-2.5 h-2.5 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
       </div>

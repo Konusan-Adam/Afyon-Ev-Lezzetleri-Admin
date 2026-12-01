@@ -2,14 +2,7 @@ import { PorsiyonBilgisi } from './PorsiyonTipleri';
 
 const PORSIYON_DEPO_KEY = 'afyon_gunluk_porsiyon_stoklari_v1';
 
-// Varsayılan ev yapımı günlük üretim porsiyonları
-const VARSAYILAN_PORSIYONLAR: Record<string, { toplam: number; kalan: number }> = {
-  'y1': { toplam: 12, kalan: 3 }, // Karnıyarık - son 3 porsiyon (aciliyet)
-  'y2': { toplam: 15, kalan: 5 }, // Bükme
-  'y3': { toplam: 8, kalan: 1 },  // Çömlek Keşkek - son 1 porsiyon!
-  'y4': { toplam: 10, kalan: 0 }, // Tatlı - bugün tükendi
-  'y5': { toplam: 14, kalan: 4 }, // Mantı
-};
+const VARSAYILAN_PORSIYONLAR: Record<string, { toplam: number; kalan: number }> = {};
 
 function depoGetir(): Record<string, { toplam: number; kalan: number }> {
   try {

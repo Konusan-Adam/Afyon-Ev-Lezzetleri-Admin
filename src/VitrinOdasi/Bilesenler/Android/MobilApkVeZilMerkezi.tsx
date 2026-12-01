@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Smartphone,
   Download,
@@ -7,6 +7,10 @@ import {
   ShieldCheck,
   Volume2,
   BatteryCharging,
+  GitBranch,
+  Save,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react';
 import { useApkGuncelleme } from '@/src/MalzemeCekmeceleri/Android/useApkGuncelleme';
 import {
@@ -19,15 +23,48 @@ import { HAZIR_ZIL_SECENEKLERI } from '@/src/MalzemeCekmeceleri/Android/ZilSesiO
 import { ZilSesiSecVeEkleModali } from './ZilSesiSecVeEkleModali';
 
 export const MobilApkVeZilMerkezi: React.FC = () => {
-  const { meta, kuruluSurum, kontrolEdiliyor, indirVeKur, simdiKontrolEt } = useApkGuncelleme();
+  const {
+    meta,
+    kuruluSurum,
+    guncellemeVarMi,
+    githubRepo,
+    githubIndirmeUrl,
+    githubSurumAdi,
+    kontrolEdiliyor,
+    kaydediliyor,
+    indirDurumMesaji,
+    hata,
+    indirVeKur,
+    simdiKontrolEt,
+    githubRepoKaydet,
+  } = useApkGuncelleme();
+
   const [zilModaliAcik, setZilModaliAcik] = useState(false);
+  const [repoGirdisi, setRepoGirdisi] = useState(githubRepo);
+  const [kayitBildirimi, setKayitBildirimi] = useState(false);
+
+  useEffect(() => {
+    setRepoGirdisi(githubRepo);
+  }, [githubRepo]);
+
   const androidIcinde = androidOrtamindaMi();
   const mevcutZil = zilAyarlariniGetir();
+  const indirilebilirMi = Boolean(meta || githubIndirmeUrl);
 
   const seciliZilEtiketi =
     mevcutZil.seciliKimlik === 'ozel'
       ? mevcutZil.ozelSesAdi || 'Özel Yüklenen Ses'
       : HAZIR_ZIL_SECENEKLERI.find((z) => z.kimlik === mevcutZil.seciliKimlik)?.ad || 'Acil Sipariş Sireni';
+
+  const handleRepoKaydet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setKayitBildirimi(false);
+    const basarili = await githubRepoKaydet(repoGirdisi);
+    if (basarili) {
+      setKayitBildirimi(true);
+      setTimeout(() => setKayitBildirimi(false), 3000);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -49,7 +86,7 @@ export const MobilApkVeZilMerkezi: React.FC = () => {
 
             <button
               type="button"
-              onClick={simdiKontrolEt}
+              onClick={() => void simdiKontrolEt()}
               disabled={kontrolEdiliyor}
               className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#120614] border border-purple-900/60 text-purple-200 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
@@ -58,46 +95,113 @@ export const MobilApkVeZilMerkezi: React.FC = () => {
             </button>
           </div>
 
-          {meta ? (
-            <div className="p-3.5 rounded-xl bg-[#120614] border border-purple-900/50 space-y-2 text-xs">
+          <div className="p-3.5 rounded-xl bg-[#120614] border border-purple-900/50 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-gray-400">Paket Kimliği:</span>
+              <span className="font-mono text-amber-300 text-[11px]">
+                {meta?.paketKimligi || kuruluSurum?.paketKimligi || 'com.afyonevlezzetleri.admin'}
+              </span>
+            </div>
+
+            {meta && (
               <div className="flex items-center justify-between">
-                <span className="text-gray-400">Paket Kimliği:</span>
-                <span className="font-mono text-amber-300 text-[11px]">{meta.paketKimligi}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-400">Sürüm / Boyut:</span>
+                <span className="text-gray-400">Sunucu Derlemesi:</span>
                 <span className="font-bold text-white tabular-nums">
                   v{meta.surumAdi} • {meta.boyutMb} MB
                 </span>
               </div>
+            )}
+
+            {githubSurumAdi && (
               <div className="flex items-center justify-between">
-                <span className="text-gray-400">İmza Durumu:</span>
-                <span className="text-emerald-300 font-bold flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>JAR v1 + APK v2/v3</span>
+                <span className="text-gray-400">GitHub Son Sürüm:</span>
+                <span className="font-bold text-emerald-300 tabular-nums">
+                  v{githubSurumAdi}
                 </span>
               </div>
-              {kuruluSurum && (
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-400">Cihazdaki Sürüm:</span>
-                  <span className="text-sky-300 font-bold">v{kuruluSurum.surumAdi}</span>
-                </div>
-              )}
+            )}
+
+            {kuruluSurum && (
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400">Cihazdaki Sürüm:</span>
+                <span className="text-sky-300 font-bold tabular-nums">
+                  v{kuruluSurum.surumAdi} (kod: {kuruluSurum.surumKodu})
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between">
+              <span className="text-gray-400">İmza Durumu:</span>
+              <span className="text-emerald-300 font-bold flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>JAR v1 + APK v2/v3</span>
+              </span>
             </div>
-          ) : (
-            <div className="p-3.5 rounded-xl bg-[#120614] border border-purple-900/50 text-xs text-gray-400">
-              APK paketi henüz oluşturulmadı. Derlemek için <code className="text-amber-300">npm run build && npm run build:apk</code> çalıştırın.
+
+            {!meta && !githubIndirmeUrl && (
+              <p className="text-[11px] text-gray-400 pt-1 border-t border-purple-900/40">
+                Telefonlardan otomatik güncelleme için aşağıya GitHub Release deponuzu girip kaydedin.
+              </p>
+            )}
+          </div>
+
+          <form onSubmit={handleRepoKaydet} className="space-y-2">
+            <label className="block text-[11px] font-bold text-purple-200 flex items-center gap-1.5">
+              <GitBranch className="w-3.5 h-3.5 text-amber-400" />
+              <span>GitHub APK Güncelleme Deposu</span>
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={repoGirdisi}
+                onChange={(e) => setRepoGirdisi(e.target.value)}
+                placeholder="kullanici/afyon-ev-lezzetleri"
+                className="flex-1 min-w-0 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#120614] border border-purple-900/60 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="submit"
+                disabled={kaydediliyor}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-purple-900/60 hover:bg-purple-800/80 border border-purple-700/60 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                <Save className="w-3.5 h-3.5 text-amber-300" />
+                <span>{kaydediliyor ? 'Kaydediliyor...' : 'Kaydet'}</span>
+              </button>
+            </div>
+            {kayitBildirimi && (
+              <div className="text-[11px] text-emerald-300 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>GitHub deposu kaydedildi ve kontrol edildi.</span>
+              </div>
+            )}
+          </form>
+
+          {indirDurumMesaji && (
+            <div className="p-2.5 rounded-xl bg-sky-950/50 border border-sky-700/50 text-[11px] text-sky-200">
+              {indirDurumMesaji}
+            </div>
+          )}
+
+          {hata && (
+            <div className="p-2.5 rounded-xl bg-rose-950/50 border border-rose-700/50 text-[11px] text-rose-200 flex items-start gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+              <span>{hata}</span>
             </div>
           )}
 
           <button
             type="button"
             onClick={indirVeKur}
-            disabled={!meta}
+            disabled={!indirilebilirMi}
             className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-gray-950 font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
-            <span>{androidIcinde ? 'Uygulamayı Güncelle / Kur' : `${meta?.apkDosyaAdi || 'afyon-admin.apk'} İndir`}</span>
+            <span>
+              {androidIcinde
+                ? guncellemeVarMi && githubSurumAdi
+                  ? `Güncellemeyi İndir ve Kur (v${githubSurumAdi})`
+                  : 'Uygulamayı Güncelle / Kur'
+                : `${meta?.apkDosyaAdi || 'afyon-admin.apk'} İndir`}
+            </span>
           </button>
         </div>
 

@@ -2,24 +2,36 @@ import React, { useState } from 'react';
 import { Smartphone, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { AnaAfisOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { GorselDosyaYukleyici } from './GorselDosyaYukleyici';
-import { VARSAYILAN_MOBIL_KAMPANYALAR } from '@/src/MalzemeCekmeceleri/KampanyaCekmecesi';
 
 interface MobilKampanyaAyarKartiProps {
   liste: AnaAfisOgesi[];
   onDegis: (yeniListe: AnaAfisOgesi[]) => void;
 }
 
+function bosKampanyaSlotu(indeks: number): AnaAfisOgesi {
+  return {
+    id: `kamp-${indeks + 1}`,
+    rozet: '',
+    baslik: '',
+    aciklama: '',
+    gorsel_url: '',
+    butonMetni: 'Hemen Keşfet!',
+    butonHedefi: 'kesfet',
+    aktif: false,
+    aktif_mi: false,
+  };
+}
+
 export const MobilKampanyaAyarKarti: React.FC<MobilKampanyaAyarKartiProps> = ({ liste, onDegis }) => {
   const [seciliIndex, setSeciliIndex] = useState<number>(0);
 
-  // Eğer gelen liste boşsa varsayılan 3 kampanyayı temel al
-  const guvenliListe = (liste && liste.length > 0) ? liste : VARSAYILAN_MOBIL_KAMPANYALAR;
+  const guvenliListe = liste && liste.length > 0 ? liste : [];
 
-  // En az 3 adet kampanya slotu garanti et
+  // En az 3 adet boş/düzenlenebilir kampanya slotu oluştur
   const tamamlanmisListe: AnaAfisOgesi[] = [
-    guvenliListe[0] || VARSAYILAN_MOBIL_KAMPANYALAR[0],
-    guvenliListe[1] || VARSAYILAN_MOBIL_KAMPANYALAR[1],
-    guvenliListe[2] || VARSAYILAN_MOBIL_KAMPANYALAR[2]
+    guvenliListe[0] || bosKampanyaSlotu(0),
+    guvenliListe[1] || bosKampanyaSlotu(1),
+    guvenliListe[2] || bosKampanyaSlotu(2),
   ];
 
   const aktifOge = tamamlanmisListe[seciliIndex] || tamamlanmisListe[0];

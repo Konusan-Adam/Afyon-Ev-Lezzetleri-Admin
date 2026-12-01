@@ -1,0 +1,80 @@
+name: Android APK Derleme ve GitHub Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android-apk-derle:
+    name: Native Android APK Derle
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Java 17 (JDK) kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Android SDK kur
+        uses: android-actions/setup-android@v3
+
+      - name: Android Platform 34 ve Build Tools yükle
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Bağımlılıkları yükle
+        run: npm ci
+
+      - name: Web ve Native Android APK derle
+        env:
+          VITE_GITHUB_APK_REPO: ${{ github.repository }}
+        run: |
+          npm run build
+          npm run build:apk
+
+      - name: APK çıktısını Workflow Artifact olarak sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: afyon-admin-apk
+          path: |
+            android/cikti/afyon-admin.apk
+            android/cikti/apk-meta.json
+
+      - name: Sürüm etiketini oku
+        id: surum
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "etiket=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            SURUM=$(node -e "console.log(JSON.parse(require('fs').readFileSync('android/cikti/apk-meta.json','utf8')).surumAdi)")
+            echo "etiket=v${SURUM}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: GitHub Release olarak yayınla (Etiket veya Manuel Tetikleme)
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.surum.outputs.etiket }}
+          name: Afyon Patron Android APK (${{ steps.surum.outputs.etiket }})
+          files: |
+            android/cikti/afyon-admin.apk
+            android/cikti/apk-meta.json
+          generate_release_notes: true

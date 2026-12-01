@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { testKuryeKonumuGetir } from '@/src/veritabani/CanliVeriYardimcisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 export interface KuryeCanliKonumVerisi {
   siparis_id: string;
@@ -12,18 +13,34 @@ export interface KuryeCanliKonumVerisi {
 }
 
 export function useCanliKurye(siparisId: string) {
-  const [konum, setKonum] = useState<KuryeCanliKonumVerisi | null>(() => {
-    return (testKuryeKonumuGetir(siparisId) as unknown as KuryeCanliKonumVerisi) || null;
-  });
+  const [konum, setKonum] = useState<KuryeCanliKonumVerisi | null>(null);
   const [canliBaglantiAktif, setCanliBaglantiAktif] = useState(false);
 
   useEffect(() => {
-    if (!siparisId) return;
-    const testKonum = testKuryeKonumuGetir(siparisId);
-    if (testKonum) {
-      setKonum(testKonum as unknown as KuryeCanliKonumVerisi);
-      setCanliBaglantiAktif(true);
-    }
+    if (!siparisId || !canliFirebaseAktifMi()) return;
+
+    const durdur = koleksiyonuCanliDinle<any>('kurye_konumlari', (veriler) => {
+      const eslesen = veriler.find(
+        (v) =>
+          v.id === siparisId ||
+          v.siparis_id === siparisId ||
+          (Array.isArray(v.aktif_siparis_idleri) && v.aktif_siparis_idleri.includes(siparisId))
+      );
+      if (eslesen && eslesen.enlem && eslesen.boylam) {
+        setKonum({
+          siparis_id: siparisId,
+          enlem: Number(eslesen.enlem),
+          boylam: Number(eslesen.boylam),
+          kurye_adi: eslesen.kurye_adi || '',
+          kurye_telefon: eslesen.kurye_telefon || eslesen.telefon || '',
+          tahmini_dakika: Number(eslesen.tahmini_dakika) || 0,
+          guncellenme_zamani: eslesen.guncellenme_zamani || new Date().toISOString()
+        });
+        setCanliBaglantiAktif(true);
+      }
+    });
+
+    return () => durdur();
   }, [siparisId]);
 
   return { konum, canliBaglantiAktif };

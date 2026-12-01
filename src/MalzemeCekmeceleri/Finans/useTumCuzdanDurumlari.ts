@@ -3,6 +3,7 @@ import { belgeGetir, koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/verita
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
 import { komisyonHesapla, mutfakGirisUcretiBilgisiAl } from '@/src/MalzemeCekmeceleri/komisyonServisi';
+import { tumSiparisleriCanliDinle, tumSiparisleriGetir } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { HakedisLimitAyarlari } from './hakedisLimitServisi';
 import {
   HakedisHareketi,
@@ -42,7 +43,7 @@ export function useTumCuzdanDurumlari(
   useEffect(() => {
     koleksiyonGetir<any>('mutfaklar').then(setMutfaklar).catch(() => {});
     koleksiyonGetir<any>('kullanicilar').then(setKullanicilar).catch(() => {});
-    koleksiyonGetir<any>('siparisler').then(setSiparisler).catch(() => {});
+    tumSiparisleriGetir().then(setSiparisler).catch(() => {});
     koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari').then(setKomisyonAyarlari).catch(() => {});
     koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').then(setHareketler).catch(() => {});
     belgeGetir<any>('genel_ayarlar', 'genel_ayarlar')
@@ -53,7 +54,7 @@ export function useTumCuzdanDurumlari(
 
     const d1 = koleksiyonuCanliDinle<any>('mutfaklar', setMutfaklar);
     const d2 = koleksiyonuCanliDinle<any>('kullanicilar', setKullanicilar);
-    const d3 = koleksiyonuCanliDinle<any>('siparisler', setSiparisler);
+    const d3 = tumSiparisleriCanliDinle(setSiparisler);
     const d4 = koleksiyonuCanliDinle<HakedisHareketi>('hakedis_hareketleri', setHareketler);
     const d5 = koleksiyonuCanliDinle<KomisyonAyarTipi>('komisyon_ayarlari', setKomisyonAyarlari);
     return () => { d1(); d2(); d3(); d4(); d5(); };

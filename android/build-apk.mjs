@@ -239,15 +239,66 @@ async function nativeSdkIleDerle({ aapt2Yolu, d8Yolu, javacYolu, zipalignYolu, a
   };
 }
 
+function surumBilgileriniSenkronizeEt(kimlikDosyasi) {
+  const pkgYolu = path.join(KOK_DIZIN, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgYolu, 'utf8'));
+  const parcalar = String(pkg.version || '1.0.0')
+    .replace(/^v/i, '')
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+
+  const [hamMajor = 1, minor = 0, patch = 0] = parcalar;
+  const etkinMajor = hamMajor > 0 ? hamMajor : 1;
+  const surumAdi = `${etkinMajor}.${minor}.${patch}`;
+  const hesaplananKodu = etkinMajor * 10000 + minor * 100 + patch;
+  const oncekiKodu = Number(kimlikDosyasi.surumKodu || 1);
+  const oncekiAdi = String(kimlikDosyasi.surumAdi || '1.0.0');
+
+  const surumKodu =
+    oncekiAdi === surumAdi
+      ? Math.max(hesaplananKodu, oncekiKodu)
+      : Math.max(hesaplananKodu, oncekiKodu + 1);
+
+  if (kimlikDosyasi.surumKodu !== surumKodu || kimlikDosyasi.surumAdi !== surumAdi) {
+    kimlikDosyasi.surumKodu = surumKodu;
+    kimlikDosyasi.surumAdi = surumAdi;
+    fs.writeFileSync(
+      path.join(ANDROID_DIZIN, 'uygulama-kimligi.json'),
+      `${JSON.stringify(kimlikDosyasi, null, 2)}\n`,
+      'utf8'
+    );
+  }
+
+  const gradleYolu = path.join(ANDROID_DIZIN, 'app', 'build.gradle');
+  if (fs.existsSync(gradleYolu)) {
+    const gradleMetin = fs
+      .readFileSync(gradleYolu, 'utf8')
+      .replace(/versionCode\s+\d+/, `versionCode ${surumKodu}`)
+      .replace(/versionName\s+"[^"]*"/, `versionName "${surumAdi}"`);
+    fs.writeFileSync(gradleYolu, gradleMetin, 'utf8');
+  }
+
+  if (fs.existsSync(MANIFEST_YOLU)) {
+    const manifestMetin = fs
+      .readFileSync(MANIFEST_YOLU, 'utf8')
+      .replace(/android:versionCode="\d+"/, `android:versionCode="${surumKodu}"`)
+      .replace(/android:versionName="[^"]*"/, `android:versionName="${surumAdi}"`);
+    fs.writeFileSync(MANIFEST_YOLU, manifestMetin, 'utf8');
+  }
+
+  return { surumKodu, surumAdi };
+}
+
 async function calistir() {
   if (!fs.existsSync(DIST_DIZIN)) {
     throw new Error('dist/ klasoru bulunamadi. Once `npm run build` calistirin.');
   }
 
-  // 1. Kimlik bilgisi oku
+  // 1. Kimlik bilgisi oku ve package.json sürümüne göre senkronize et
   const kimlikDosyasi = JSON.parse(
     fs.readFileSync(path.join(ANDROID_DIZIN, 'uygulama-kimligi.json'), 'utf8')
   );
+  const { surumKodu, surumAdi } = surumBilgileriniSenkronizeEt(kimlikDosyasi);
   const aktifRol = process.env.AFYON_APK_ROL || kimlikDosyasi.aktifRol || 'admin';
   const rolDetay = kimlikDosyasi.roller[aktifRol];
   if (!rolDetay) {
@@ -260,8 +311,8 @@ async function calistir() {
     uygulamaAdi: rolDetay.uygulamaAdi,
     apkDosyaAdi: rolDetay.apkDosyaAdi,
     konumIzniGerekliMi: Boolean(rolDetay.konumIzniGerekliMi),
-    surumKodu: Number(kimlikDosyasi.surumKodu || 1),
-    surumAdi: String(kimlikDosyasi.surumAdi || '1.0.0'),
+    surumKodu,
+    surumAdi,
     minSdk: Number(kimlikDosyasi.minSdk || 24),
     targetSdk: Number(kimlikBilgisiOrDefault(kimlikDosyasi.targetSdk, 34)),
   };

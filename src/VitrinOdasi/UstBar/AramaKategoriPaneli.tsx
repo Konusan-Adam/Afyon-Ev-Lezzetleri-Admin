@@ -10,18 +10,6 @@ interface AramaKategoriPaneliProps {
   tema?: 'koyu' | 'acik';
 }
 
-const POPULER_ARAMALAR = [
-  'Haşhaşlı Bükme',
-  'Manda Kaymaklı Kadayıf',
-  'Şuhut Keşkeği',
-  'İlibada Sarması',
-  'Afyon Kasap Sucuğu',
-  'Köy Tarhanası',
-  'Arabaşı Çorbası',
-  'Ağzıaçık Böreği',
-  'Katmer',
-];
-
 export const AramaKategoriPaneli: React.FC<AramaKategoriPaneliProps> = ({
   acik,
   kapat,
@@ -29,7 +17,7 @@ export const AramaKategoriPaneli: React.FC<AramaKategoriPaneliProps> = ({
   aramaSec,
   tema = 'koyu',
 }) => {
-  const { kategoriler } = kategorileriGetir();
+  const { kategoriler, altKategoriler } = kategorileriGetir();
   const listeRef = useRef<HTMLDivElement>(null);
   const [aktifSekme, setAktifSekme] = useState<string>('hepsi');
 
@@ -124,14 +112,18 @@ export const AramaKategoriPaneli: React.FC<AramaKategoriPaneliProps> = ({
               <div className={`w-14 h-14 rounded-2xl p-1.5 flex items-center justify-center border group-hover/card:scale-105 transition-transform overflow-hidden ${
                 acikMi ? 'bg-[#FAF4EB] border-amber-200' : 'bg-[#150618] border-purple-900/30'
               }`}>
-                <img
-                  src={kat.resim_url || 'https://pngimg.com/uploads/plate/plate_PNG5337.png'}
-                  alt={kat.ad}
-                  className="w-full h-full object-contain"
-                  onError={(e) => {
-                    (e.target as HTMLElement).style.display = 'none';
-                  }}
-                />
+                {kat.resim_url ? (
+                  <img
+                    src={kat.resim_url}
+                    alt={kat.ad}
+                    className="w-full h-full object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <span className="text-xl">{kat.ikon || '🍽️'}</span>
+                )}
               </div>
               <span className={`text-[11px] font-semibold leading-tight line-clamp-2 ${
                 acikMi ? 'text-gray-800 group-hover/card:text-amber-700' : 'text-gray-200 group-hover/card:text-amber-300'
@@ -157,32 +149,37 @@ export const AramaKategoriPaneli: React.FC<AramaKategoriPaneliProps> = ({
         </button>
       </div>
 
-      {/* 3. Popüler Afyon Aramaları Çipleri */}
-      <div className={`pt-3 border-t space-y-2.5 ${acikMi ? 'border-amber-200' : 'border-purple-900/40'}`}>
-        <div className="flex items-center gap-1.5 text-xs font-bold text-amber-500">
-          <TrendingUp className="w-3.5 h-3.5 text-amber-500" />
-          <span>Popüler aramalar</span>
+      {/* 3. Canlı Alt Kategori Aramaları */}
+      {(altKategoriler.length > 0 || gosterilenKategoriler.length > 0) && (
+        <div className={`pt-3 border-t space-y-2.5 ${acikMi ? 'border-amber-200' : 'border-purple-900/40'}`}>
+          <div className="flex items-center gap-1.5 text-xs font-bold text-amber-500">
+            <TrendingUp className="w-3.5 h-3.5 text-amber-500" />
+            <span>Öne çıkan aramalar</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(altKategoriler.length > 0
+              ? altKategoriler.slice(0, 9).map((a) => a.ad)
+              : gosterilenKategoriler.slice(0, 6).map((k) => k.ad)
+            ).map((etiket) => (
+              <button
+                key={etiket}
+                type="button"
+                onClick={() => {
+                  aramaSec(etiket);
+                  kapat();
+                }}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-all ${
+                  acikMi
+                    ? 'bg-white hover:bg-amber-100 text-gray-700 hover:text-amber-900 border-amber-200 hover:border-amber-400'
+                    : 'bg-[#240C29] hover:bg-amber-500/20 text-gray-300 hover:text-amber-300 border-purple-900/40 hover:border-amber-400/40'
+                }`}
+              >
+                {etiket}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {POPULER_ARAMALAR.map((etiket) => (
-            <button
-              key={etiket}
-              type="button"
-              onClick={() => {
-                aramaSec(etiket);
-                kapat();
-              }}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-all ${
-                acikMi
-                  ? 'bg-white hover:bg-amber-100 text-gray-700 hover:text-amber-900 border-amber-200 hover:border-amber-400'
-                  : 'bg-[#240C29] hover:bg-amber-500/20 text-gray-300 hover:text-amber-300 border-purple-900/40 hover:border-amber-400/40'
-              }`}
-            >
-              {etiket}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 };

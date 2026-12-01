@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ShoppingBag, Clock, CheckCircle2, Bike, AlertCircle, RefreshCw, XCircle, UserCheck } from 'lucide-react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle, koleksiyonGetir, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonGetir, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { tumSiparisleriCanliDinle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import { siparistenOtomatikBelgeKes, siparistenIadeBelgesiKes } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
 import { siparisTeslimHakedisKaydet, siparisIptalHakedisGeriAl } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriServisi';
@@ -93,30 +94,43 @@ export const YonetimSiparisler: React.FC = () => {
       }).catch(() => {});
     }
 
-    // 2. Canlı siparişleri dinle
-    const abonelikDurdur = koleksiyonuCanliDinle<any>('siparisler', (fbSiparisler) => {
+    // 2. Canlı siparişleri dinle (aktif siparisler + tamamlanan_siparisler)
+    const abonelikDurdur = tumSiparisleriCanliDinle((fbSiparisler) => {
       if (!aktif || !fbSiparisler || fbSiparisler.length === 0) return;
-      const donusturulen: YonetimSiparis[] = fbSiparisler.map((s) => ({
-        id: s.id,
-        musteri: s.musteri_adi || s.musteri || 'Müşteri',
-        telefon: s.musteri_telefon || s.telefon || '',
-        mutfak: s.mutfak_adi || s.mutfak || 'Ev Mutfağı',
-        mutfakId: s.mutfak_id,
-        kuryeId: s.kurye_id,
-        kuryeTelefon: s.kurye_telefon || '',
-        kuryeTahminiDakika: Number(s.kurye_tahmini_dakika) || 15,
-        teslimatUcreti: Number(s.teslimat_ucreti || s.teslimatUcreti || 0),
-        urunler: Array.isArray(s.elemanlar)
-          ? s.elemanlar.map((e: any) => `${e.yemek_baslik || e.baslik || 'Ürün'} (${e.adet}x)`).join(', ')
-          : s.urunler || 'Ev Lezzeti Menüsü',
-        tutar: Number(s.toplam_tutar) || Number(s.tutar) || 0,
-        durum: s.durum === 'kuryede' || s.durum === 'yolda' ? 'kuryede' : (s.durum || 'hazirlaniyor'),
-        durumMetni: s.durum_aciklamasi || (s.durum === 'kuryede' || s.durum === 'yolda' ? 'Kurye Yolda' : 'Fırında Pişiyor'),
-        saat: s.olusturma_tarihi ? s.olusturma_tarihi.slice(11, 16) : '12:00',
-        adres: s.teslimat_adresi_metni || s.adres || 'Afyonkarahisar',
-        atananKurye: s.kurye_adi || s.atananKurye || '',
-        iptalKaynagi: s.iptal_kaynagi
-      }));
+      const donusturulen: YonetimSiparis[] = fbSiparisler.map((s) => {
+        const hamDurum = String(s.durum || '').toLowerCase();
+        const hamAsama = String(s.asama || '').toLowerCase();
+        const normalizeDurum: YonetimSiparis['durum'] =
+          hamDurum === 'iptal' || hamAsama === 'iptal'
+            ? 'iptal'
+            : hamDurum === 'teslim_edildi' || hamAsama === 'teslim_edildi'
+            ? 'teslim_edildi'
+            : hamDurum === 'kuryede' || hamDurum === 'yolda' || hamAsama === 'kuryede'
+            ? 'kuryede'
+            : 'hazirlaniyor';
+
+        return {
+          id: s.id,
+          musteri: s.musteri_adi || s.musteri || 'Müşteri',
+          telefon: s.musteri_telefon || s.telefon || '',
+          mutfak: s.mutfak_adi || s.mutfak || 'Ev Mutfağı',
+          mutfakId: s.mutfak_id,
+          kuryeId: s.kurye_id,
+          kuryeTelefon: s.kurye_telefon || '',
+          kuryeTahminiDakika: Number(s.kurye_tahmini_dakika) || 15,
+          teslimatUcreti: Number(s.teslimat_ucreti || s.teslimatUcreti || 0),
+          urunler: Array.isArray(s.elemanlar)
+            ? s.elemanlar.map((e: any) => `${e.yemek_baslik || e.baslik || 'Ürün'} (${e.adet}x)`).join(', ')
+            : s.urunler || 'Ev Lezzeti Menüsü',
+          tutar: Number(s.toplam_tutar) || Number(s.tutar) || 0,
+          durum: normalizeDurum,
+          durumMetni: s.durum_aciklamasi || (normalizeDurum === 'teslim_edildi' ? 'Teslim Edildi ✓' : normalizeDurum === 'kuryede' ? 'Kurye Yolda' : normalizeDurum === 'iptal' ? 'İptal Edildi' : 'Fırında Pişiyor'),
+          saat: s.olusturma_tarihi ? s.olusturma_tarihi.slice(11, 16) : '12:00',
+          adres: s.teslimat_adresi_metni || s.adres || 'Afyonkarahisar',
+          atananKurye: s.kurye_adi || s.atananKurye || '',
+          iptalKaynagi: s.iptal_kaynagi
+        };
+      });
       setSiparisler5(donusturulen);
     });
 

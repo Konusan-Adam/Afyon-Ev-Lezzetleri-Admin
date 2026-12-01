@@ -3,6 +3,7 @@ import { belgeGetir, belgeKaydet, koleksiyonGetir } from '@/src/veritabani/Fireb
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
 import { komisyonHesapla } from '@/src/MalzemeCekmeceleri/komisyonServisi';
+import { tumSiparisleriGetir } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import {
   HakedisHareketi,
   belgeIdTemizle,
@@ -200,7 +201,7 @@ export async function talepOdemeHareketiKaydet(talep: HakedisCekimTalebi): Promi
 export async function gecmisKayitlariDeftereSenkronizeEt(): Promise<number> {
   if (!canliFirebaseAktifMi()) return 0;
   const [siparisler, talepler, mevcutHareketler] = await Promise.all([
-    koleksiyonGetir<any>('siparisler').catch(() => []),
+    tumSiparisleriGetir().catch(() => []),
     koleksiyonGetir<HakedisCekimTalebi>('hakedis_talepleri').catch(() => []),
     koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').catch(() => [])
   ]);
