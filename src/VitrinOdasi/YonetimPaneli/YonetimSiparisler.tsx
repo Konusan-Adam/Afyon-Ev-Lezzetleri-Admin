@@ -27,47 +27,7 @@ interface YonetimSiparis {
   iptalKaynagi?: string;
 }
 
-const BASLANGIC_SIPARISLER: YonetimSiparis[] = [
-  {
-    id: 'SİP-1049',
-    musteri: 'Ahmet Karahan',
-    telefon: '0555 345 67 89',
-    mutfak: 'Fatma Teyze Afyon Ev Mutfağı',
-    urunler: 'Mercimekli Bükme (4 adet), Çömlek Keşkek',
-    tutar: 340,
-    durum: 'hazirlaniyor',
-    durumMetni: 'Fırında Pişiyor',
-    saat: '18:42',
-    adres: 'Ali Çetinkaya Mah. No:12 D:4',
-    atananKurye: 'Ali Can'
-  },
-  {
-    id: 'SİP-1048',
-    musteri: 'Ayşe Demir',
-    telefon: '0542 123 45 67',
-    mutfak: 'Hacer Anne Katmer & Tatlı Ocağı',
-    urunler: 'Hakiki Kaymaklı Ekmek Kadayıfı (2 Porsiyon)',
-    tutar: 280,
-    durum: 'kuryede',
-    durumMetni: 'Kuryede Yolda',
-    saat: '18:35',
-    adres: 'Dumlupınar Mah. Yeşilyol Cad. 8/A',
-    atananKurye: 'Mehmet Yılmaz'
-  },
-  {
-    id: 'SİP-1047',
-    musteri: 'Mehmet Yılmaz',
-    telefon: '0532 987 65 43',
-    mutfak: 'Meliha Anne Yöresel Tencere Yemekleri',
-    urunler: 'Kuru Fasulye & Pilav Menü, Afyon Yoğurdu',
-    tutar: 220,
-    durum: 'teslim_edildi',
-    durumMetni: 'Teslim Edildi',
-    saat: '18:15',
-    adres: 'Selçuklu Mah. Park Afyon Arkası',
-    atananKurye: undefined
-  }
-];
+const BASLANGIC_SIPARISLER: YonetimSiparis[] = [];
 
 export const YonetimSiparisler: React.FC = () => {
   const [siparisler, setSiparisler5] = useState<YonetimSiparis[]>(BASLANGIC_SIPARISLER);
@@ -96,7 +56,11 @@ export const YonetimSiparisler: React.FC = () => {
 
     // 2. Canlı siparişleri dinle (aktif siparisler + tamamlanan_siparisler)
     const abonelikDurdur = tumSiparisleriCanliDinle((fbSiparisler) => {
-      if (!aktif || !fbSiparisler || fbSiparisler.length === 0) return;
+      if (!aktif) return;
+      if (!fbSiparisler || fbSiparisler.length === 0) {
+        setSiparisler5([]);
+        return;
+      }
       const donusturulen: YonetimSiparis[] = fbSiparisler.map((s) => {
         const hamDurum = String(s.durum || '').toLowerCase();
         const hamAsama = String(s.asama || '').toLowerCase();

@@ -17,6 +17,7 @@ export const YonetimOzeti: React.FC = () => {
   const [yemekSayisi, setYemekSayisi] = useState(0);
   const [siparisSayisi, setSiparisSayisi] = useState(0);
   const [toplamCiro, setToplamCiro] = useState(0);
+  const [sonSiparisler, setSonSiparisler] = useState<any[]>([]);
 
   useEffect(() => {
     if (canliFirebaseAktifMi()) {
@@ -30,6 +31,7 @@ export const YonetimOzeti: React.FC = () => {
 
       tumSiparisleriGetir().then((s) => {
         setSiparisSayisi(s.length);
+        setSonSiparisler(s.slice(0, 4));
         const ciro = s
           .filter((item: any) => item.durum !== 'iptal' && item.durum !== 'iade')
           .reduce((acc: number, item: any) => acc + (Number(item.toplam_tutar || item.tutar || item.toplamTutar) || 0), 0);
@@ -106,35 +108,36 @@ export const YonetimOzeti: React.FC = () => {
           </div>
 
           <div className="space-y-3">
-            <div className="p-3 rounded-xl bg-[#240E2A] border border-purple-900/40 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-white text-xs">#SİP-1048 — Mercimekli Bükme (6'lı Paket)</div>
-                <div className="text-[11px] text-purple-300">Fatma Teyze Ev Mutfağı → Selçuklu Mah.</div>
+            {sonSiparisler.length === 0 ? (
+              <div className="py-8 text-center text-xs text-purple-300">
+                Henüz canlı sipariş akışı bulunmuyor.
               </div>
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                Fırında Pişiyor
-              </span>
-            </div>
+            ) : (
+              sonSiparisler.map((s: any) => {
+                const durum = s.durum || s.asama || 'hazirlaniyor';
+                const durumEtiketi =
+                  durum === 'teslim_edildi' ? 'Teslim Edildi' :
+                  durum === 'kuryede' || durum === 'yolda' ? 'Kuryede Yolda' :
+                  durum === 'iptal' ? 'İptal Edildi' : 'Fırında Pişiyor';
+                const renkSinifi =
+                  durum === 'teslim_edildi' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' :
+                  durum === 'kuryede' || durum === 'yolda' ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' :
+                  durum === 'iptal' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' :
+                  'bg-amber-500/20 text-amber-300 border-amber-500/30';
 
-            <div className="p-3 rounded-xl bg-[#240E2A] border border-purple-900/40 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-white text-xs">#SİP-1047 — Çömlek Keşkek & Güveç Menü</div>
-                <div className="text-[11px] text-purple-300">Meliha Anne Yöresel → Dumlupınar Mah.</div>
-              </div>
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                Kuryede Yolda
-              </span>
-            </div>
-
-            <div className="p-3 rounded-xl bg-[#240E2A] border border-purple-900/40 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-white text-xs">#SİP-1046 — Kaymaklı Ekmek Kadayıfı</div>
-                <div className="text-[11px] text-purple-300">Hacer Anne Tatlı Ocağı → Yeşilyol</div>
-              </div>
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                Teslim Edildi
-              </span>
-            </div>
+                return (
+                  <div key={s.id} className="p-3 rounded-xl bg-[#240E2A] border border-purple-900/40 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-white text-xs truncate">#{s.id} — {s.urunler || 'Ev Lezzetleri Menü'}</div>
+                      <div className="text-[11px] text-purple-300 truncate">{s.mutfak || 'Afyon Ev Mutfağı'} → {s.adres || 'Merkez'}</div>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${renkSinifi}`}>
+                      {durumEtiketi}
+                    </span>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
 
