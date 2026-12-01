@@ -5,7 +5,6 @@ import {
   UtensilsCrossed,
   ShoppingBag,
   LogOut,
-  Eye,
   Menu,
   X,
   Sparkles,
@@ -232,7 +231,7 @@ export const YonetimPaneli: React.FC = () => {
               cikisYap();
               panelDegistir('vitrin');
             }}
-            className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/50 text-rose-300 text-xs font-bold cursor-pointer flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="hidden sm:flex min-h-[40px] px-2.5 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/50 text-rose-300 text-xs font-bold cursor-pointer items-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <LogOut className="w-4 h-4" />
             <span className="text-[11px]">Çıkış</span>
@@ -313,15 +312,6 @@ export const YonetimPaneli: React.FC = () => {
 
         {/* Sol Alt */}
         <div className="pt-3 border-t border-purple-950/80 space-y-1.5">
-          <button
-            type="button"
-            onClick={() => panelDegistir('vitrin')}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#270E2F] hover:bg-[#3E1649] text-amber-300 border border-amber-500/30 text-xs font-bold transition-all cursor-pointer shadow-md"
-          >
-            <Eye className="w-4 h-4" />
-            <span>Müşteri Vitrinine Git</span>
-          </button>
-
           <button
             type="button"
             onClick={cikisYap}

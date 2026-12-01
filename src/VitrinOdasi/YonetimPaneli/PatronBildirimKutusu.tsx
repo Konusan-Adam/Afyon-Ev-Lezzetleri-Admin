@@ -62,13 +62,15 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
   if (!acikMi && !zilModaliAcik) return null;
 
   const izinVerVeTestEt = async () => {
-    const onaylandi = await masaustuBildirimIzniIste();
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setIzinDurumu(Notification.permission);
-    }
-    if (onaylandi) {
-      zilSesiCal();
-    }
+    try {
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        if (Notification.permission !== 'granted') {
+          await Notification.requestPermission();
+        }
+        setIzinDurumu(Notification.permission);
+      }
+    } catch {}
+    zilSesiCal();
   };
 
   const tumunuOkunduYap = () => {
@@ -232,16 +234,7 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
             <span>Zil Seç</span>
           </button>
 
-          {/* Zil Testi Butonu */}
-          <button
-            type="button"
-            onClick={zilSesiCal}
-            className="text-[10px] font-bold text-purple-300 hover:text-amber-300 bg-purple-950/60 hover:bg-purple-900 px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
-            title="Zil Sesini Çal"
-          >
-            <Volume2 className="w-3 h-3 text-amber-400" />
-            <span>Zil Çal</span>
-          </button>
+
 
           <button
             type="button"
@@ -315,10 +308,10 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
               <button
                 type="button"
                 onClick={(e) => bildirimSil(b.id, e)}
-                className="opacity-0 group-hover:opacity-100 transition-opacity text-rose-400 hover:text-rose-300 p-1 cursor-pointer shrink-0"
+                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity text-rose-400 hover:text-rose-300 p-1.5 cursor-pointer shrink-0"
                 title="Bildirimi Sil"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
               </button>
             </div>
           ))

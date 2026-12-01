@@ -57,24 +57,25 @@ jobs:
             android/cikti/afyon-admin.apk
             android/cikti/apk-meta.json
 
-      - name: Sürüm etiketini oku
+      - name: Sürüm bilgisini oku
         id: surum
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            echo "etiket=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-          else
-            SURUM=$(node -e "console.log(JSON.parse(require('fs').readFileSync('android/cikti/apk-meta.json','utf8')).surumAdi)")
-            echo "etiket=v${SURUM}" >> "$GITHUB_OUTPUT"
-          fi
+          SURUM=$(node -e "console.log(JSON.parse(require('fs').readFileSync('android/cikti/apk-meta.json','utf8')).surumAdi)")
+          echo "surum=${SURUM}" >> "$GITHUB_OUTPUT"
 
-      - name: GitHub Release olarak yayınla (Etiket veya Manuel Tetikleme)
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+      - name: GitHub Release olarak yayınla / Güncelle (Otomatik Rolling Release)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.surum.outputs.etiket }}
-          name: Afyon Patron Android APK (${{ steps.surum.outputs.etiket }})
+          tag_name: latest
+          name: Afyon Patron Canlı APK (v${{ steps.surum.outputs.surum }})
+          body: |
+            Otomatik derlenen en güncel Afyon Patron Android APK sürümü.
+            - Sürüm: v${{ steps.surum.outputs.surum }}
+            - Doğrudan uygulama içerisinden "İndir ve Kur" diyerek güncelleyebilirsiniz.
           files: |
             android/cikti/afyon-admin.apk
             android/cikti/apk-meta.json
-          generate_release_notes: true
+          make_latest: true
+          prerelease: false
+          overwrite: true
+          allow_updates: true

@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Volume2,
   Music,
@@ -41,11 +42,17 @@ export const ZilSesiSecVeEkleModali: React.FC<ZilSesiSecVeEkleModaliProps> = ({
   const [ozelSesVeriUrl, setOzelSesVeriUrl] = useState<string>(baslangicAyar.ozelSesVeriUrl || '');
   const [yuklemeHatasi, setYuklemeHatasi] = useState<string | null>(null);
   const [kaydedildiMesaji, setKaydedildiMesaji] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    return () => setMounted(false);
+  }, []);
 
   const dosyaSeciciRef = useRef<HTMLInputElement | null>(null);
   const androidIcinde = androidOrtamindaMi();
 
-  if (!acikMi) return null;
+  if (!acikMi || !mounted || typeof document === 'undefined') return null;
 
   const dosyaSecildi = (e: React.ChangeEvent<HTMLInputElement>) => {
     setYuklemeHatasi(null);
@@ -108,9 +115,9 @@ export const ZilSesiSecVeEkleModali: React.FC<ZilSesiSecVeEkleModaliProps> = ({
     }, 650);
   };
 
-  return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-3.5 sm:p-4 bg-black/80 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-3xl bg-[#180A1F] border border-amber-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+  return createPortal(
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3.5 sm:p-4 bg-black/85 backdrop-blur-md">
+      <div className="w-full max-w-lg rounded-3xl bg-[#180A1F] border border-amber-500/50 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Başlık */}
         <div className="px-5 py-4 bg-[#120614] border-b border-[#3E1646] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -327,6 +334,7 @@ export const ZilSesiSecVeEkleModali: React.FC<ZilSesiSecVeEkleModaliProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
