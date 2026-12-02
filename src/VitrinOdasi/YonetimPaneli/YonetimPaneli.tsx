@@ -40,11 +40,14 @@ import { YonetimLezzetDanismani } from '../Bilesenler/YapayZekaDanismani/Yonetim
 import { HukukVeZamanDamgasiMasasi } from './HukukiDelilMerkezi/HukukVeZamanDamgasiMasasi';
 import { MobilPatronAltMenu, type MobilAnaSekmeKimligi } from './MobilPatronAltMenu';
 import { ApkGuncellemeUyarisi } from '../Bilesenler/Android/ApkGuncellemeUyarisi';
+import { uygulamaSurumuGetir } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
+import paketBilgisi from '@/package.json';
 
 type YonetimSekmesi = MobilAnaSekmeKimligi;
 
 export const YonetimPaneli: React.FC = () => {
   const { cikisYap, panelDegistir } = kullaniciHafizasiKullan();
+  const gosterilenSurum = uygulamaSurumuGetir()?.surumAdi || paketBilgisi.version;
   const [aktifSekme, setAktifSekme] = useState<YonetimSekmesi>('mutfaklar');
   const [mobilMenuAcik, setMobilMenuAcik] = useState<boolean>(false);
   const { talepler } = useCanliHakedisTalepleri();
@@ -199,7 +202,9 @@ export const YonetimPaneli: React.FC = () => {
           </div>
           <div className="min-w-0">
             <div className="text-white font-bold text-xs truncate">PATRON MASASI</div>
-            <div className="text-[10px] text-amber-300 font-medium truncate">Süper Admin</div>
+            <div className="text-[10px] text-amber-300 font-medium truncate">
+              Süper Admin • v{gosterilenSurum}
+            </div>
           </div>
         </div>
 
@@ -265,7 +270,9 @@ export const YonetimPaneli: React.FC = () => {
             </div>
             <div>
               <h2 className="text-white font-black text-sm">PATRON MASASI</h2>
-              <p className="text-[10px] text-amber-400 font-bold">Afyon Ev Lezzetleri — Süper Admin</p>
+              <p className="text-[10px] text-amber-400 font-bold">
+                Afyon Ev Lezzetleri — Süper Admin • v{gosterilenSurum}
+              </p>
             </div>
           </div>
 

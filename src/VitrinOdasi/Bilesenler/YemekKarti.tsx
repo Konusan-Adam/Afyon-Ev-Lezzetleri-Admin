@@ -10,14 +10,15 @@ interface Props {
 
 export const YemekKarti: React.FC<Props> = ({ yemek }) => {
   const { sepeteEkle } = useSepet();
+  const tukendiMi = yemek.tukendi_mi === true || yemek.stokta_var_mi === false;
 
   return (
-    <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow">
+    <div className={`bg-white rounded-2xl border border-stone-200 overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow ${tukendiMi ? 'opacity-75' : ''}`}>
       <div className="h-44 w-full relative overflow-hidden bg-stone-100">
         <img
           src={gorselUrlGuvenliYap(yemek.gorsel_url)}
           alt={yemek.baslik}
-          className="w-full h-full object-cover"
+          className={`w-full h-full object-cover ${tukendiMi ? 'grayscale' : ''}`}
           loading="lazy"
         />
         <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm text-stone-900 text-xs font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 shadow-sm">
@@ -42,11 +43,25 @@ export const YemekKarti: React.FC<Props> = ({ yemek }) => {
           </div>
 
           <button
-            onClick={() => sepeteEkle(yemek)}
-            className="flex items-center gap-1 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs font-semibold px-3 py-2 rounded-xl transition-all shadow-sm"
+            type="button"
+            disabled={tukendiMi}
+            onClick={() => {
+              if (!tukendiMi) sepeteEkle(yemek);
+            }}
+            className={`flex items-center gap-1 text-xs font-semibold px-3 py-2 rounded-xl transition-all shadow-sm ${
+              tukendiMi
+                ? 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                : 'bg-amber-600 hover:bg-amber-700 active:scale-95 text-white cursor-pointer'
+            }`}
           >
-            <Plus className="w-4 h-4" />
-            <span>Ekle</span>
+            {tukendiMi ? (
+              <span>Tükendi</span>
+            ) : (
+              <>
+                <Plus className="w-4 h-4" />
+                <span>Ekle</span>
+              </>
+            )}
           </button>
         </div>
       </div>

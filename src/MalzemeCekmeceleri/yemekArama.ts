@@ -50,12 +50,18 @@ export function yemekArama(aramaMetni: string): { sonuclar: Yemek[]; mutfakSonuc
 
         const aranan = aramaMetni.toLowerCase().trim();
 
-        // 1. Yemekleri Filtrele
-        const filtrelenmisYemekler = temelYemekler.filter((y) =>
-          y.baslik.toLowerCase().includes(aranan) ||
-          (y.aciklama && y.aciklama.toLowerCase().includes(aranan)) ||
-          (y.kategori && y.kategori.toLowerCase().includes(aranan))
-        ).slice(0, 6);
+        // 1. Yemekleri Filtrele (Yalnızca onaylı ve stokta olanlar)
+        const filtrelenmisYemekler = temelYemekler.filter((y: any) => {
+          if (y.stokta_var_mi === false) return false;
+          if (y.tukendi_mi === true) return false;
+          if (y.onay_durumu === 'beklemede' || y.onay_durumu === 'reddedildi') return false;
+          if (y.onayli_mi === false) return false;
+          return (
+            y.baslik.toLowerCase().includes(aranan) ||
+            (y.aciklama && y.aciklama.toLowerCase().includes(aranan)) ||
+            (y.kategori && y.kategori.toLowerCase().includes(aranan))
+          );
+        }).slice(0, 6);
 
         // 2. Mutfakları Filtrele
         const filtrelenmisMutfaklar = temelMutfaklar.filter((m) =>

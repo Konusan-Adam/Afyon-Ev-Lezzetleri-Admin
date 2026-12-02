@@ -1,22 +1,16 @@
-name: Android APK Derleme ve GitHub Release
+name: Android APK Otomatik Derleyici
 
 on:
-  push:
-    branches:
-      - main
-      - master
-    tags:
-      - 'v*'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  android-apk-derle:
-    name: Native Android APK Derle
+  build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Depoyu indir
         uses: actions/checkout@v4
@@ -35,19 +29,20 @@ jobs:
 
       - name: Android SDK kur
         uses: android-actions/setup-android@v3
-
-      - name: Android Platform 34 ve Build Tools yükle
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
 
       - name: Bağımlılıkları yükle
-        run: npm ci
+        run: npm ci || npm install --no-audit --no-fund
 
       - name: Web ve Native Android APK derle
         env:
           VITE_GITHUB_APK_REPO: ${{ github.repository }}
+          VITE_GITHUB_RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+          VITE_GITHUB_RELEASE_ID: ${{ github.event.release.id || '' }}
         run: |
           npm run build
-          npm run build:apk
+          node android/build-apk.mjs
 
       - name: APK çıktısını Workflow Artifact olarak sakla
         uses: actions/upload-artifact@v4
@@ -57,25 +52,13 @@ jobs:
             android/cikti/afyon-admin.apk
             android/cikti/apk-meta.json
 
-      - name: Sürüm bilgisini oku
-        id: surum
-        run: |
-          SURUM=$(node -e "console.log(JSON.parse(require('fs').readFileSync('android/cikti/apk-meta.json','utf8')).surumAdi)")
-          echo "surum=${SURUM}" >> "$GITHUB_OUTPUT"
-
-      - name: GitHub Release olarak yayınla / Güncelle (Otomatik Rolling Release)
+      - name: Release dosyalarını ekle
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: Afyon Patron Canlı APK (v${{ steps.surum.outputs.surum }})
-          body: |
-            Otomatik derlenen en güncel Afyon Patron Android APK sürümü.
-            - Sürüm: v${{ steps.surum.outputs.surum }}
-            - Doğrudan uygulama içerisinden "İndir ve Kur" diyerek güncelleyebilirsiniz.
           files: |
             android/cikti/afyon-admin.apk
             android/cikti/apk-meta.json
-          make_latest: true
-          prerelease: false
-          overwrite: true
-          allow_updates: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

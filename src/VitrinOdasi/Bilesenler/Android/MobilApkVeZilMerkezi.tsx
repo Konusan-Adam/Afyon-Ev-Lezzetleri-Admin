@@ -12,7 +12,10 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
-import { useApkGuncelleme } from '@/src/MalzemeCekmeceleri/Android/useApkGuncelleme';
+import {
+  surumEtiketiBicimle,
+  useApkGuncelleme,
+} from '@/src/MalzemeCekmeceleri/Android/useApkGuncelleme';
 import {
   aktifZilSesiniCal,
   androidOrtamindaMi,
@@ -116,7 +119,7 @@ export const MobilApkVeZilMerkezi: React.FC = () => {
               <div className="flex items-center justify-between">
                 <span className="text-gray-400">GitHub Son Sürüm:</span>
                 <span className="font-bold text-emerald-300 tabular-nums">
-                  v{githubSurumAdi}
+                  {surumEtiketiBicimle(githubSurumAdi)}
                 </span>
               </div>
             )}
@@ -198,7 +201,7 @@ export const MobilApkVeZilMerkezi: React.FC = () => {
             <span>
               {androidIcinde
                 ? guncellemeVarMi && githubSurumAdi
-                  ? `Güncellemeyi İndir ve Kur (v${githubSurumAdi})`
+                  ? `Güncellemeyi İndir ve Kur (${surumEtiketiBicimle(githubSurumAdi)})`
                   : 'Uygulamayı Güncelle / Kur'
                 : `${meta?.apkDosyaAdi || 'afyon-admin.apk'} İndir`}
             </span>

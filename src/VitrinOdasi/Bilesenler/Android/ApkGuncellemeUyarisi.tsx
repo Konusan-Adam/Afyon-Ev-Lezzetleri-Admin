@@ -1,6 +1,9 @@
 import React from 'react';
 import { DownloadCloud, X } from 'lucide-react';
-import { useApkGuncelleme } from '@/src/MalzemeCekmeceleri/Android/useApkGuncelleme';
+import {
+  surumEtiketiBicimle,
+  useApkGuncelleme,
+} from '@/src/MalzemeCekmeceleri/Android/useApkGuncelleme';
 
 export const ApkGuncellemeUyarisi: React.FC = () => {
   const { guncellemeVarMi, guncelSurumAdi, kuruluSurum, indirVeKur } = useApkGuncelleme();
@@ -12,7 +15,7 @@ export const ApkGuncellemeUyarisi: React.FC = () => {
     <div className="mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 to-purple-900/40 border border-amber-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="text-xs font-extrabold text-amber-300">
-          Yeni Afyon Patron Android Sürümü Hazır (v{guncelSurumAdi})
+          Yeni Afyon Patron Android Sürümü Hazır ({guncelSurumAdi ? surumEtiketiBicimle(guncelSurumAdi) : 'Güncel'})
         </div>
         <p className="text-[11px] text-purple-200 mt-0.5">
           Mevcut sürüm: v{kuruluSurum?.surumAdi || '1.0.0'} — Hızlı güncelleme için indirip kurabilirsiniz.

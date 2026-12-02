@@ -1,11 +1,23 @@
 import { useState, useEffect } from 'react';
 import { Yemek } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 function mutfakIdEslesiyorMu(yemekMutfakId?: string, hedefMutfakId?: string): boolean {
   if (!yemekMutfakId || !hedefMutfakId) return false;
   return yemekMutfakId === hedefMutfakId;
+}
+
+function mutfakYemekleriniFiltrele(tumYemekler: Yemek[], mutfakId: string): Yemek[] {
+  return (tumYemekler || []).filter((y: any) => {
+    if (!mutfakIdEslesiyorMu(y.mutfak_id, mutfakId)) return false;
+    // Müşteri vitrininde sadece onaylı ve stoktaki yemekler görünür
+    if (y.stokta_var_mi === false) return false;
+    if (y.tukendi_mi === true) return false;
+    if (y.onay_durumu === 'beklemede' || y.onay_durumu === 'reddedildi') return false;
+    if (y.onayli_mi === false) return false;
+    return true;
+  });
 }
 
 export function mutfakYemekleriGetir(mutfakId?: string) {
@@ -21,34 +33,33 @@ export function mutfakYemekleriGetir(mutfakId?: string) {
     }
 
     let iptal = false;
+    let abonelikDurdur = () => {};
 
     async function getir() {
       setYukleniyor(true);
-      let tumYemekler: Yemek[] = [];
 
       if (canliFirebaseAktifMi()) {
         try {
           const fbYemekler = await koleksiyonGetir<Yemek>('yemekler');
-          if (fbYemekler && fbYemekler.length > 0) {
-            tumYemekler = fbYemekler;
+          if (!iptal) {
+            setYemekler(mutfakYemekleriniFiltrele(fbYemekler || [], mutfakId!));
           }
         } catch (err: any) {
           console.warn('Firebase mutfak yemekleri getirme uyarısı:', err);
           if (!iptal) setHata(err?.message || 'Yemekler alınamadı');
         }
+
+        if (!iptal) {
+          abonelikDurdur = koleksiyonuCanliDinle<Yemek>('yemekler', (guncelFb) => {
+            if (!iptal) {
+              setYemekler(mutfakYemekleriniFiltrele(guncelFb || [], mutfakId!));
+              setYukleniyor(false);
+            }
+          });
+        }
       }
 
       if (!iptal) {
-        const filtrelenmis = tumYemekler.filter((y: any) => {
-          if (!mutfakIdEslesiyorMu(y.mutfak_id, mutfakId)) return false;
-          // Müşteri vitrininde sadece onaylı ve stoktaki yemekler görünür
-          if (y.stokta_var_mi === false) return false;
-          if (y.tukendi_mi === true) return false;
-          if (y.onay_durumu === 'beklemede' || y.onay_durumu === 'reddedildi') return false;
-          if (y.onayli_mi === false) return false;
-          return true;
-        });
-        setYemekler(filtrelenmis);
         setYukleniyor(false);
       }
     }
@@ -60,6 +71,7 @@ export function mutfakYemekleriGetir(mutfakId?: string) {
 
     return () => {
       iptal = true;
+      abonelikDurdur();
       window.removeEventListener('afyon_yemekler_guncellendi', guncellemeDinle);
     };
   }, [mutfakId]);
