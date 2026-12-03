@@ -3,6 +3,7 @@ package com.afyonevlezzetleri.admin;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -298,6 +299,40 @@ public class MainActivity extends Activity {
                     izinIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(izinIntent);
                 }
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public boolean pilKisitlamasiDurumu() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+            try {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean tamEkranIzniDurumu() {
+            if (Build.VERSION.SDK_INT < 34) return true;
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                return nm == null || nm.canUseFullScreenIntent();
+            } catch (Exception ignored) {
+                return true;
+            }
+        }
+
+        @JavascriptInterface
+        public void tamEkranBildirimIzniIste() {
+            if (Build.VERSION.SDK_INT < 34) return;
+            try {
+                Intent izinIntent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
+                izinIntent.setData(Uri.parse("package:" + getPackageName()));
+                izinIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(izinIntent);
             } catch (Exception ignored) {
             }
         }

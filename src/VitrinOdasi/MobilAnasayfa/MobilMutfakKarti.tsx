@@ -1,8 +1,8 @@
 import React from 'react';
-import { Star, Clock, Bike } from 'lucide-react';
+import { Star, Clock, Bike, ChefHat } from 'lucide-react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import { useMutfakTeslimatAyari } from '@/src/MalzemeCekmeceleri/useMutfakTeslimatAyari';
-import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 
 interface MutfakKartiOzellikleri {
   mutfak: Mutfak;
@@ -29,12 +29,18 @@ export const MobilMutfakKarti: React.FC<MutfakKartiOzellikleri> = ({
     >
       {/* Mutfak Kapak Görseli ve Puan Rozeti */}
       <div className="relative h-28 w-full overflow-hidden bg-[#1D0A20]">
-        <img
-          src={RESMI_MUTFAK_LOGOSU}
-          alt={mutfak.ad}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          loading="lazy"
-        />
+        {mutfak.gorsel_url ? (
+          <img
+            src={gorselUrlGuvenliYap(mutfak.gorsel_url)}
+            alt={mutfak.ad}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-amber-400/50">
+            <ChefHat className="w-8 h-8" />
+          </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-[#240E2A] via-transparent to-transparent" />
         
         {/* Puan Rozeti */}

@@ -11,6 +11,7 @@ export const HakedisLimitAyarKutusu: React.FC<AyarKutusuProps> = ({ limitler, on
   const [mutfakLimit, setMutfakLimit] = useState(String(limitler.mutfakAltLimit));
   const [kuryeLimit, setKuryeLimit] = useState(String(limitler.kuryeAltLimit));
   const [kaydedildi, setKaydedildi] = useState(false);
+  const [hataMesaji, setHataMesaji] = useState('');
 
   useEffect(() => {
     setMutfakLimit(String(limitler.mutfakAltLimit));
@@ -19,10 +20,19 @@ export const HakedisLimitAyarKutusu: React.FC<AyarKutusuProps> = ({ limitler, on
 
   const gonder = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await onKaydet(Number(mutfakLimit), Number(kuryeLimit));
+    setHataMesaji('');
+    const mutfakSayi = Number(mutfakLimit);
+    const kuryeSayi = Number(kuryeLimit);
+    if (!Number.isFinite(mutfakSayi) || mutfakSayi < 0 || !Number.isFinite(kuryeSayi) || kuryeSayi < 0) {
+      setHataMesaji('Geçerli limit tutarı girin.');
+      return;
+    }
+    const ok = await onKaydet(mutfakSayi, kuryeSayi);
     if (ok) {
       setKaydedildi(true);
       setTimeout(() => setKaydedildi(false), 3000);
+    } else {
+      setHataMesaji('Limit Firestore’a kaydedilemedi.');
     }
   };
 
@@ -54,6 +64,9 @@ export const HakedisLimitAyarKutusu: React.FC<AyarKutusuProps> = ({ limitler, on
           {kaydedildi ? <CheckCircle2 className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           <span>{kaydedildi ? 'Kaydedildi' : 'Limitleri Kaydet'}</span>
         </button>
+        {hataMesaji && (
+          <span className="text-[11px] font-bold text-rose-400">{hataMesaji}</span>
+        )}
       </div>
     </form>
   );

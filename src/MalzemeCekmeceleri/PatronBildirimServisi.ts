@@ -59,11 +59,12 @@ if (typeof window !== 'undefined') {
 import { aktifZilSesiniCal } from './Android/AndroidKopruServisi';
 
 // 🔔 Çift Tonlu Canlı Kasa / Bildirim Zili (Seçilen Melodi / Özel Ses)
-export const patronZilSesiCal = () => {
+export const patronZilSesiCal = (baslik?: string, detay?: string) => {
   if (typeof window === 'undefined') return;
   try {
     sesMotorunuBaslat();
-    aktifZilSesiniCal();
+    const arkaPlanda = typeof document !== 'undefined' && Boolean(document.hidden);
+    aktifZilSesiniCal(baslik, detay, arkaPlanda);
   } catch (err) {
     console.warn('Patron bildirim zil sesi uyarısı:', err);
   }
@@ -164,7 +165,7 @@ export const patronBildirimiEkle = (
     }
 
     // Sesli zil çal
-    patronZilSesiCal();
+    patronZilSesiCal(baslik, detay);
 
     // Masaüstü / Arka plana sesli işletim sistemi bildirimi fırlat
     masaustuBildirimGonder(baslik, detay);
@@ -265,8 +266,8 @@ export function usePatronBildirimleri() {
           if (ilkYuklemeBittiRef.current) {
             const yeniOlanlar = fbBildirimler.filter(b => !bilinenIdlerRef.current.has(b.id) && !b.okundu_mu);
             if (yeniOlanlar.length > 0) {
-              patronZilSesiCal();
               const enSon = yeniOlanlar[0];
+              patronZilSesiCal(enSon?.baslik, enSon?.detay);
               if (enSon) {
                 masaustuBildirimGonder(enSon.baslik, enSon.detay);
               }

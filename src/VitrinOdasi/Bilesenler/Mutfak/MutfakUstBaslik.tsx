@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Star, Clock, Bike, ShieldCheck, Heart, Share2, ShoppingBag, Check } from 'lucide-react';
+import { ArrowLeft, Star, Clock, Bike, ShieldCheck, Heart, Share2, ShoppingBag, Check, ChefHat } from 'lucide-react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import { sepetHafizasiKullan } from '@/src/OrtakHavuz';
 import { useMutfakTeslimatAyari } from '@/src/MalzemeCekmeceleri/useMutfakTeslimatAyari';
-import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import {
   hijyenGercektenOnayliMi,
   muafiyetGercektenOnayliMi,
@@ -45,11 +45,17 @@ export const MutfakUstBaslik: React.FC<MutfakUstBaslikOzellikleri> = ({
     <header className="relative w-full bg-[#200A25] pb-4 border-b border-purple-900/40">
       {/* Kapak Görseli */}
       <div className="relative h-44 sm:h-56 w-full overflow-hidden bg-[#1D0A20]">
-        <img
-          src={RESMI_MUTFAK_LOGOSU}
-          alt={mutfak.ad}
-          className="w-full h-full object-cover"
-        />
+        {mutfak.gorsel_url ? (
+          <img
+            src={gorselUrlGuvenliYap(mutfak.gorsel_url)}
+            alt={mutfak.ad}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-amber-400/40">
+            <ChefHat className="w-12 h-12" />
+          </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-[#200A25] via-black/40 to-black/60" />
 
         {/* Üst Butonlar (Geri Dön & Paylaş, Favori, Sepet Üçlüsü) */}

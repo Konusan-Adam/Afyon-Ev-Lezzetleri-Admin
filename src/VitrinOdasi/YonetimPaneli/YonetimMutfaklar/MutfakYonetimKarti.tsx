@@ -1,7 +1,7 @@
 import React from 'react';
-import { Star, MapPin, Eye, Trash2, Check, X, Clock } from 'lucide-react';
+import { Star, MapPin, Eye, Trash2, Check, X, Clock, ChefHat } from 'lucide-react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
-import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import {
   hijyenBeyaniOku,
   hijyenGercektenOnayliMi,
@@ -53,11 +53,17 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
       {/* Üst Bilgi + Eylemler (Mobilde alt alta, geniş ekranda yan yana) */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0 flex-1">
-          <img
-            src={RESMI_MUTFAK_LOGOSU}
-            alt={mutfak.ad}
-            className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-amber-500/40 shrink-0 bg-[#1D0A20]"
-          />
+          {mutfak.gorsel_url ? (
+            <img
+              src={gorselUrlGuvenliYap(mutfak.gorsel_url)}
+              alt={mutfak.ad}
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-amber-500/40 shrink-0 bg-[#1D0A20]"
+            />
+          ) : (
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border border-amber-500/40 shrink-0 bg-[#1D0A20] flex items-center justify-center text-amber-400">
+              <ChefHat className="w-6 h-6" />
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex items-center flex-wrap gap-1.5">
               <h4 className="font-bold text-white text-sm leading-snug break-words">

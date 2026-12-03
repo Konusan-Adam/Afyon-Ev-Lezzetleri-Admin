@@ -1,8 +1,8 @@
 import React from 'react';
-import { Star, Clock, Bike, MapPin } from 'lucide-react';
+import { Star, Clock, Bike, MapPin, ChefHat } from 'lucide-react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import { useKuryeAyarlari } from '@/src/MalzemeCekmeceleri/useKuryeAyarlari';
-import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 
 interface DikeyMutfakKartiOzellikleri {
   mutfak: Mutfak;
@@ -33,12 +33,18 @@ export const MobilDikeyMutfakKarti: React.FC<DikeyMutfakKartiOzellikleri> = ({
     >
       {/* Kapak Görseli & Rozetler */}
       <div className="relative h-40 sm:h-44 w-full overflow-hidden bg-[#1D0A20] shrink-0">
-        <img
-          src={RESMI_MUTFAK_LOGOSU}
-          alt={mutfak.ad}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          loading="lazy"
-        />
+        {mutfak.gorsel_url ? (
+          <img
+            src={gorselUrlGuvenliYap(mutfak.gorsel_url)}
+            alt={mutfak.ad}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-amber-400/50">
+            <ChefHat className="w-10 h-10" />
+          </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-[#240E2A] via-transparent to-black/30" />
 
         {/* Puan Rozeti */}

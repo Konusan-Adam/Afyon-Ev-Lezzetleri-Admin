@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
-import { koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { mutfakGorseliniSabitle } from './resmiMutfakLogosu';
 
 export function mutfakDetayGetir(mutfakId?: string) {
@@ -16,16 +16,21 @@ export function mutfakDetayGetir(mutfakId?: string) {
     }
 
     let iptal = false;
+    let dinlemeDurdur = () => {};
+
+    const uygula = (tumMutfaklar: Mutfak[]) => {
+      if (iptal) return;
+      const bulunan = (tumMutfaklar || []).find((m) => m.id === mutfakId);
+      setMutfak(bulunan ? mutfakGorseliniSabitle(bulunan) : null);
+      setYukleniyor(false);
+    };
 
     async function getir() {
       setYukleniyor(true);
       try {
         const tumMutfaklar = await koleksiyonGetir<Mutfak>('mutfaklar');
-        const bulunan = tumMutfaklar.find((m) => m.id === mutfakId);
-        if (!iptal) {
-          setMutfak(bulunan ? mutfakGorseliniSabitle(bulunan) : null);
-          setYukleniyor(false);
-        }
+        uygula(tumMutfaklar);
+        dinlemeDurdur = koleksiyonuCanliDinle<Mutfak>('mutfaklar', uygula);
       } catch (err) {
         if (!iptal) {
           console.error('Firebase mutfak detay hatası:', err);
@@ -38,6 +43,7 @@ export function mutfakDetayGetir(mutfakId?: string) {
     getir();
     return () => {
       iptal = true;
+      dinlemeDurdur();
     };
   }, [mutfakId]);
 

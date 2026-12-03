@@ -153,7 +153,12 @@ export const MutfakCuzdanSekmesi: React.FC<MutfakCuzdanSekmesiProps> = ({
           </div>
           <p className="text-[10px] text-amber-200/70 mt-1 flex items-center gap-1">
             <ShieldCheck className="w-3 h-3 text-emerald-400" />
-            <span>Hemen banka hesabına aktarılabilir</span>
+            <span>
+              Çekim Alt Limiti: <strong className="text-white">{mutfakAltLimit.toLocaleString('tr-TR')} ₺</strong>
+              {cekilebilirNetBakiye < mutfakAltLimit
+                ? ` • Kalan ${(mutfakAltLimit - cekilebilirNetBakiye).toLocaleString('tr-TR')} ₺`
+                : ' • Sınıra ulaşıldı'}
+            </span>
           </p>
         </div>
 
@@ -313,11 +318,16 @@ export const MutfakCuzdanSekmesi: React.FC<MutfakCuzdanSekmesiProps> = ({
 
           {/* Çekim Talebi Oluşturma Formu */}
           <form onSubmit={talepGonder} className="p-4 rounded-2xl bg-[#1D0A20] border border-[#3E1646] space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                <ArrowUpRight className="w-3.5 h-3.5" />
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </div>
+                <h4 className="text-xs font-bold text-white">Banka Hesabıma Para Aktar</h4>
               </div>
-              <h4 className="text-xs font-bold text-white">Banka Hesabıma Para Aktar</h4>
+              <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold text-amber-300">
+                Alt Sınır: {mutfakAltLimit.toLocaleString('tr-TR')} ₺
+              </span>
             </div>
 
             {islemBasarili && (
@@ -364,15 +374,21 @@ export const MutfakCuzdanSekmesi: React.FC<MutfakCuzdanSekmesiProps> = ({
 
             <button
               type="submit"
-              disabled={cekilebilirNetBakiye < mutfakAltLimit}
+              disabled={cekilebilirNetBakiye <= 0 || cekilebilirNetBakiye < mutfakAltLimit}
               className={`w-full py-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg ${
-                cekilebilirNetBakiye >= mutfakAltLimit
+                cekilebilirNetBakiye > 0 && cekilebilirNetBakiye >= mutfakAltLimit
                   ? 'bg-emerald-500 hover:bg-emerald-400 text-purple-950 shadow-emerald-500/20'
                   : 'bg-rose-950/60 text-rose-300 cursor-not-allowed border border-rose-700/60'
               }`}
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{cekilebilirNetBakiye < mutfakAltLimit ? `Minimum Çekim Tutarı ${mutfakAltLimit} ₺` : 'Hakediş Çekim Talebi Oluştur'}</span>
+              <span>
+                {cekilebilirNetBakiye < mutfakAltLimit
+                  ? `Minimum Çekim Tutarı ${mutfakAltLimit.toLocaleString('tr-TR')} ₺`
+                  : cekilebilirNetBakiye <= 0
+                  ? 'Çekilebilir Bakiye Bulunmuyor'
+                  : 'Hakediş Çekim Talebi Oluştur'}
+              </span>
             </button>
           </form>
         </div>

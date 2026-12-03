@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/src/veritabani/FirebaseIstemcisi';
+import { firestoreYetkiHatasiBildir, IslemTipi } from '@/src/veritabani/FirebaseHataYoneticisi';
 import {
   androidOrtamindaMi,
   apkGuncelleIndirVeKur,
@@ -185,8 +186,16 @@ export function useApkGuncelleme() {
               ? githubRepoNormalizeEt(String(ayarSnap.data()?.githubRepo || ''))
               : '';
             etkinRepo = dbRepo || envRepo;
-          } catch {
+          } catch (okumaHatasi) {
+            firestoreYetkiHatasiBildir(
+              okumaHatasi,
+              IslemTipi.GET,
+              `${APK_AYAR_KOLEKSIYONU}/${APK_AYAR_BELGESI}`
+            );
             etkinRepo = envRepo;
+            if (!etkinRepo) {
+              setHata('APK güncelleme deposu ayarı Firestore üzerinden okunamadı.');
+            }
           }
         }
         setGithubRepo(etkinRepo);
@@ -328,6 +337,11 @@ export function useApkGuncelleme() {
           setGithubGuncellemeHazir(false);
           return true;
         } catch (e) {
+          firestoreYetkiHatasiBildir(
+            e,
+            IslemTipi.WRITE,
+            `${APK_AYAR_KOLEKSIYONU}/${APK_AYAR_BELGESI}`
+          );
           setHata(e instanceof Error ? e.message : 'GitHub deposu kaydedilemedi.');
           return false;
         } finally {
@@ -352,6 +366,11 @@ export function useApkGuncelleme() {
         await simdiKontrolEt(norm);
         return true;
       } catch (e) {
+        firestoreYetkiHatasiBildir(
+          e,
+          IslemTipi.WRITE,
+          `${APK_AYAR_KOLEKSIYONU}/${APK_AYAR_BELGESI}`
+        );
         setHata(e instanceof Error ? e.message : 'GitHub deposu kaydedilemedi.');
         return false;
       } finally {

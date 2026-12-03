@@ -8,7 +8,6 @@ import {
 } from '@/src/veritabani/CanliVeriYardimcisi';
 import { telefonGecerliMi } from '@/src/MalzemeCekmeceleri';
 import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
-import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
 import {
   kullaniciBelgeIdOlustur,
   telefonuOnBirHaneliyeCevir,
@@ -120,7 +119,7 @@ export async function veritabaninaKullaniciKaydet(
           min_siparis_tutari: 100,
           teslimat_ucreti: 25,
           puan: 5.0,
-          gorsel_url: RESMI_MUTFAK_LOGOSU,
+          gorsel_url: (yeniKullanici as any).gorsel_url || '',
           sahip_id: kimlikId,
           onayli_mi: false,
           onay_durumu: 'beklemede',

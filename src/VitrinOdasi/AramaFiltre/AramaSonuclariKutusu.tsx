@@ -1,7 +1,7 @@
 import React from 'react';
 import { Yemek, MutfakTipi, KategoriTipi } from '@/src/veritabani/VeriTipleri';
 import { Loader2, Utensils, ArrowRight, Store, Layers } from 'lucide-react';
-import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 
 interface AramaSonuclariKutusuOzellikleri {
   aramaMetni: string;
@@ -63,11 +63,17 @@ export const AramaSonuclariKutusu: React.FC<AramaSonuclariKutusuOzellikleri> = (
                       className="flex items-center justify-between p-2.5 hover:bg-[#2D1033] rounded-xl cursor-pointer transition-colors group"
                     >
                       <div className="flex items-center gap-3">
-                        <img
-                          src={RESMI_MUTFAK_LOGOSU}
-                          alt={mutfak.ad || mutfak.mutfak_adi}
-                          className="w-10 h-10 object-cover rounded-lg ring-1 ring-amber-500/40 group-hover:ring-amber-400 transition-all bg-[#1D0A20]"
-                        />
+                        {mutfak.gorsel_url ? (
+                          <img
+                            src={gorselUrlGuvenliYap(mutfak.gorsel_url)}
+                            alt={mutfak.ad || mutfak.mutfak_adi}
+                            className="w-10 h-10 object-cover rounded-lg ring-1 ring-amber-500/40 group-hover:ring-amber-400 transition-all bg-[#1D0A20]"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-lg ring-1 ring-amber-500/40 bg-[#1D0A20] flex items-center justify-center text-amber-400">
+                            <Store className="w-5 h-5" />
+                          </div>
+                        )}
                         <div>
                           <h4 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors">
                             {mutfak.ad || mutfak.mutfak_adi}

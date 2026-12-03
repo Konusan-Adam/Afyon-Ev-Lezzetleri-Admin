@@ -296,7 +296,9 @@
         "kod": { "type": "string", "maxLength": 50 },
         "aktif": { "type": "boolean" },
         "minSiparisTutari": { "type": "number" },
-        "teslimatUcreti": { "type": "number" }
+        "teslimatUcreti": { "type": "number" },
+        "githubRepo": { "type": "string", "maxLength": 200 },
+        "guncellemeTarihi": { "type": "string", "maxLength": 50 }
       },
       "required": ["id"]
     },

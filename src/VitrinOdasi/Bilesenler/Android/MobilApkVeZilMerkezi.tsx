@@ -19,7 +19,10 @@ import {
 import {
   aktifZilSesiniCal,
   androidOrtamindaMi,
+  pilKisitlamasiMuafMi,
   pilKisitlamasiniKaldir,
+  tamEkranBildirimIzniVarMi,
+  tamEkranBildirimIzniniAc,
   zilAyarlariniGetir,
 } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
 import { HAZIR_ZIL_SECENEKLERI } from '@/src/MalzemeCekmeceleri/Android/ZilSesiOynatici';
@@ -53,6 +56,24 @@ export const MobilApkVeZilMerkezi: React.FC = () => {
   const androidIcinde = androidOrtamindaMi();
   const mevcutZil = zilAyarlariniGetir();
   const indirilebilirMi = Boolean(meta || githubIndirmeUrl);
+  const [pilMuaf, setPilMuaf] = useState(() => (androidIcinde ? pilKisitlamasiMuafMi() : true));
+  const [tamEkranIzinli, setTamEkranIzinli] = useState(() =>
+    androidIcinde ? tamEkranBildirimIzniVarMi() : true
+  );
+
+  useEffect(() => {
+    if (!androidIcinde) return;
+    const guncelle = () => {
+      setPilMuaf(pilKisitlamasiMuafMi());
+      setTamEkranIzinli(tamEkranBildirimIzniVarMi());
+    };
+    window.addEventListener('focus', guncelle);
+    document.addEventListener('visibilitychange', guncelle);
+    return () => {
+      window.removeEventListener('focus', guncelle);
+      document.removeEventListener('visibilitychange', guncelle);
+    };
+  }, [androidIcinde]);
 
   const seciliZilEtiketi =
     mevcutZil.seciliKimlik === 'ozel'
@@ -256,14 +277,39 @@ export const MobilApkVeZilMerkezi: React.FC = () => {
           </div>
 
           {androidIcinde && (
-            <button
-              type="button"
-              onClick={pilKisitlamasiniKaldir}
-              className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-sky-950/40 border border-sky-700/50 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <BatteryCharging className="w-4 h-4 text-sky-400" />
-              <span>Pil Kısıtlamasından Muafiyet İste</span>
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={pilKisitlamasiniKaldir}
+                className={`w-full min-h-[40px] px-4 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 cursor-pointer ${
+                  pilMuaf
+                    ? 'bg-emerald-950/30 border-emerald-700/50 text-emerald-300'
+                    : 'bg-sky-950/40 border-sky-700/50 text-sky-200'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <BatteryCharging className="w-4 h-4 shrink-0" />
+                  <span>Pil Kısıtlamasından Muafiyet</span>
+                </span>
+                <span className="text-[11px]">{pilMuaf ? 'Aktif' : 'İzin Ver'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={tamEkranBildirimIzniniAc}
+                className={`w-full min-h-[40px] px-4 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 cursor-pointer ${
+                  tamEkranIzinli
+                    ? 'bg-emerald-950/30 border-emerald-700/50 text-emerald-300'
+                    : 'bg-amber-950/40 border-amber-700/50 text-amber-200'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>Kilit Ekranı Tam Ekran Alarm İzni</span>
+                </span>
+                <span className="text-[11px]">{tamEkranIzinli ? 'Aktif' : 'İzin Ver'}</span>
+              </button>
+            </div>
           )}
         </div>
       </div>

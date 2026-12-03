@@ -10,7 +10,7 @@ import {
 import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHakedisTalepleri';
 import { useCanliMutfakAfisleri } from '@/src/MalzemeCekmeceleri/useCanliMutfakAfisleri';
 import { useKomisyonYonetimi } from '@/src/MalzemeCekmeceleri/useKomisyonYonetimi';
-import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import {
   hijyenBeyaniOku,
   hijyenGercektenOnayliMi,
@@ -28,7 +28,7 @@ import {
 } from './YonetimMutfaklar/MobilMutfakAracCubugu';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonGetir, koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';
 
 export interface MutfakYonlendirmeBilgisi {
@@ -66,50 +66,59 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
   const [yeniMutfakModalAcik, setYeniMutfakModalAcik] = useState(false);
 
   useEffect(() => {
+    let aktif = true;
+    let dinlemeDurdur = () => {};
+
+    const donustur = (fbMutfaklar: any[]): Mutfak[] =>
+      (fbMutfaklar || []).map((m) => {
+        const mutfakId = m.id || m.kimlik;
+        const onayli = Boolean(m.onayli_mi);
+
+        return {
+          id: mutfakId,
+          ad: m.ad || m.mutfak_adi || 'Afyon Ev Mutfağı',
+          aciklama: m.aciklama || '',
+          adres: m.adres || 'Afyonkarahisar',
+          min_siparis_tutari: m.min_siparis_tutari || 100,
+          teslimat_ucreti: m.teslimat_ucreti ?? 0,
+          puan: m.puan || 0,
+          gorsel_url: gorselUrlGuvenliYap(m.gorsel_url || ''),
+          onayli_mi: onayli,
+          onay_durumu: m.onay_durumu || (onayli ? 'onaylandi' : 'beklemede'),
+          hijyen_onayli_mi: Boolean(m.hijyen_onayli_mi),
+          esnaf_muafiyet_onayli_mi: Boolean(m.esnaf_muafiyet_onayli_mi),
+          komisyon_orani: m.komisyon_orani !== undefined && m.komisyon_orani !== null ? Number(m.komisyon_orani) : undefined,
+          giris_ucreti: m.giris_ucreti !== undefined ? Number(m.giris_ucreti) : undefined,
+          giris_ucreti_durumu: m.giris_ucreti_durumu,
+          belgeler: m.belgeler
+        };
+      });
+
     async function yukle() {
       if (canliFirebaseAktifMi()) {
         try {
           const fbMutfaklar = await koleksiyonGetir<any>('mutfaklar');
-          const formatli: Mutfak[] = fbMutfaklar.map((m) => {
-            const mutfakId = m.id || m.kimlik;
-            const onayli = Boolean(m.onayli_mi);
-
-            // Eski stok görselli mutfak kayıtlarını resmi logoya çek
-            if (mutfakId && m.gorsel_url !== RESMI_MUTFAK_LOGOSU) {
-              belgeKaydet('mutfaklar', mutfakId, { gorsel_url: RESMI_MUTFAK_LOGOSU }).catch(() => {});
-            }
-
-            return {
-              id: mutfakId,
-              ad: m.ad || m.mutfak_adi || 'Afyon Ev Mutfağı',
-              aciklama: m.aciklama || '',
-              adres: m.adres || 'Afyonkarahisar',
-              min_siparis_tutari: m.min_siparis_tutari || 100,
-              teslimat_ucreti: m.teslimat_ucreti ?? 0,
-              puan: m.puan || 0,
-              gorsel_url: RESMI_MUTFAK_LOGOSU,
-              onayli_mi: onayli,
-              onay_durumu: m.onay_durumu || (onayli ? 'onaylandi' : 'beklemede'),
-              hijyen_onayli_mi: Boolean(m.hijyen_onayli_mi),
-              esnaf_muafiyet_onayli_mi: Boolean(m.esnaf_muafiyet_onayli_mi),
-              komisyon_orani: m.komisyon_orani !== undefined && m.komisyon_orani !== null ? Number(m.komisyon_orani) : undefined,
-              giris_ucreti: m.giris_ucreti !== undefined ? Number(m.giris_ucreti) : undefined,
-              giris_ucreti_durumu: m.giris_ucreti_durumu,
-              belgeler: m.belgeler
-            };
-          });
-
-          if (formatli.length > 0) {
-            setMutfakListesi(formatli);
-            return;
+          if (aktif) {
+            setMutfakListesi(donustur(fbMutfaklar));
           }
+          dinlemeDurdur = koleksiyonuCanliDinle<any>('mutfaklar', (guncel) => {
+            if (aktif) {
+              setMutfakListesi(donustur(guncel));
+            }
+          });
+          return;
         } catch (err) {
           console.warn('Firebase mutfaklar çekme uyarısı:', err);
         }
       }
-      setMutfakListesi([]);
+      if (aktif) setMutfakListesi([]);
     }
     yukle();
+
+    return () => {
+      aktif = false;
+      dinlemeDurdur();
+    };
   }, []);
 
   // Yeni Mutfak Form State
@@ -131,7 +140,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
       min_siparis_tutari: parseFloat(yeniMinTutar) || 150,
       teslimat_ucreti: 0,
       puan: 0,
-      gorsel_url: RESMI_MUTFAK_LOGOSU,
+      gorsel_url: '',
       hijyen_onayli_mi: false,
       esnaf_muafiyet_onayli_mi: false,
       askida_mi: false,

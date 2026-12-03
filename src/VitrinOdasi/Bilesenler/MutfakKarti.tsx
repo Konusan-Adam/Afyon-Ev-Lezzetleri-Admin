@@ -1,7 +1,7 @@
 import React from 'react';
-import { Star, Clock, ShieldCheck } from 'lucide-react';
+import { Star, Clock, ShieldCheck, ChefHat } from 'lucide-react';
 import { MutfakTipi } from '@/src/veritabani/VeriTipleri';
-import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
+import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import { hijyenGercektenOnayliMi } from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
 
 interface Props {
@@ -12,12 +12,18 @@ export const MutfakKarti: React.FC<Props> = ({ mutfak }) => {
   return (
     <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden hover:shadow-md transition-shadow flex flex-col h-full">
       <div className="h-40 w-full relative overflow-hidden bg-[#1D0A20]">
-        <img
-          src={RESMI_MUTFAK_LOGOSU}
-          alt={mutfak.ad}
-          className="w-full h-full object-cover"
-          loading="lazy"
-        />
+        {mutfak.gorsel_url ? (
+          <img
+            src={gorselUrlGuvenliYap(mutfak.gorsel_url)}
+            alt={mutfak.ad}
+            className="w-full h-full object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-amber-400/50">
+            <ChefHat className="w-10 h-10" />
+          </div>
+        )}
         {hijyenGercektenOnayliMi(mutfak) && (
           <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-emerald-800 text-xs font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-sm">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />

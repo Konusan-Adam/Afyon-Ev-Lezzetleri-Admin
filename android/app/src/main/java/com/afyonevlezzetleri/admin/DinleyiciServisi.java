@@ -1,5 +1,6 @@
 package com.afyonevlezzetleri.admin;
 
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -11,12 +12,14 @@ import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
@@ -26,11 +29,13 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -41,23 +46,28 @@ public class DinleyiciServisi extends Service {
     public static final String EYLEM_DURDUR = "com.afyonevlezzetleri.admin.DURDUR";
     public static final String EYLEM_ZIL_CAL = "com.afyonevlezzetleri.admin.ZIL_CAL";
     public static final String EYLEM_ZIL_SUSTUR = "com.afyonevlezzetleri.admin.ZIL_SUSTUR";
+    public static final String EYLEM_DOZE_KONTROL = "com.afyonevlezzetleri.admin.DOZE_KONTROL";
 
     private static final String DURUM_KANALI_ID = "afyon_servis_durum";
-    private static final String ALARM_KANALI_ID = "afyon_kritik_alarm";
+    private static final String ALARM_KANALI_ID = "afyon_kritik_alarm_v2";
     private static final int SERVIS_BILDIRIM_ID = 1001;
     private static final int ALARM_BILDIRIM_ID = 2002;
+    private static final int DOZE_ALARM_ISTEK_KODU = 4041;
+    private static final long DOZE_KONTROL_ARALIGI_MS = 20_000L;
 
     private static final String FIRESTORE_PROJE = "tfy-smart-fishing-511521";
     private static final String FIRESTORE_VERITABANI = "ai-studio-afyonevlezzetler-373e291d-b34e-4126-ac5e-613533550d71";
-    private static final String FIRESTORE_TABAN_URL =
+    private static final String FIRESTORE_RUN_QUERY_URL =
             "https://firestore.googleapis.com/v1/projects/" + FIRESTORE_PROJE +
-            "/databases/" + FIRESTORE_VERITABANI + "/documents/";
+            "/databases/" + FIRESTORE_VERITABANI + "/documents:runQuery";
 
     private ScheduledExecutorService zamanlayici;
+    private final ExecutorService anlikKontrolHavuzu = Executors.newSingleThreadExecutor();
     private final Set<String> bilinenKimlikler = new HashSet<>();
     private boolean ilkTaramaTamamlandi = false;
     private MediaPlayer aktifOynatici;
     private PowerManager.WakeLock uyanmaKilidi;
+    private PowerManager.WakeLock ekranUyandirmaKilidi;
     private final Handler anaIsParcacigi = new Handler(Looper.getMainLooper());
     private Runnable otomatikSusturmaGorevi;
 
@@ -93,6 +103,7 @@ public class DinleyiciServisi extends Service {
         String eylem = intent != null ? intent.getAction() : EYLEM_BASLAT;
 
         if (EYLEM_DURDUR.equals(eylem)) {
+            dozeKontrolunuIptalEt();
             zilSustur();
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -132,6 +143,7 @@ public class DinleyiciServisi extends Service {
 
         SharedPreferences tercihler = getSharedPreferences(MainActivity.TERCIH_DOSYASI, MODE_PRIVATE);
         if (!tercihler.getBoolean("oturum_aktif", false)) {
+            dozeKontrolunuIptalEt();
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     stopForeground(STOP_FOREGROUND_REMOVE);
@@ -145,6 +157,12 @@ public class DinleyiciServisi extends Service {
         }
 
         dinlemeyiBaslat();
+        dozeKontrolunuPlanla();
+
+        if (EYLEM_DOZE_KONTROL.equals(eylem)) {
+            anlikKontrolHavuzu.execute(this::firestoreKontrolEt);
+        }
+
         return START_STICKY;
     }
 
@@ -156,11 +174,53 @@ public class DinleyiciServisi extends Service {
         zamanlayici.scheduleWithFixedDelay(this::firestoreKontrolEt, 2, 9, TimeUnit.SECONDS);
     }
 
-    private void firestoreKontrolEt() {
+    private PendingIntent dozeKontrolPendingOlustur() {
+        Intent kontrolIntent = new Intent(this, DinleyiciServisi.class);
+        kontrolIntent.setAction(EYLEM_DOZE_KONTROL);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return PendingIntent.getForegroundService(this, DOZE_ALARM_ISTEK_KODU, kontrolIntent, flags);
+        }
+        return PendingIntent.getService(this, DOZE_ALARM_ISTEK_KODU, kontrolIntent, flags);
+    }
+
+    private void dozeKontrolunuPlanla() {
+        try {
+            AlarmManager alarmYoneticisi = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (alarmYoneticisi == null) return;
+            long tetikZamani = SystemClock.elapsedRealtime() + DOZE_KONTROL_ARALIGI_MS;
+            PendingIntent pending = dozeKontrolPendingOlustur();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmYoneticisi.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, tetikZamani, pending);
+            } else {
+                alarmYoneticisi.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, tetikZamani, pending);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void dozeKontrolunuIptalEt() {
+        try {
+            AlarmManager alarmYoneticisi = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (alarmYoneticisi != null) {
+                alarmYoneticisi.cancel(dozeKontrolPendingOlustur());
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private synchronized void firestoreKontrolEt() {
+        PowerManager.WakeLock taramaKilidi = null;
         try {
             SharedPreferences tercihler = getSharedPreferences(MainActivity.TERCIH_DOSYASI, MODE_PRIVATE);
             boolean oturumAktif = tercihler.getBoolean("oturum_aktif", false);
             if (!oturumAktif) return;
+
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                taramaKilidi = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AfyonPatron::TaramaKilidi");
+                taramaKilidi.acquire(10_000L);
+            }
 
             String rol = tercihler.getString("kullanici_rol", "admin");
             String subeId = tercihler.getString("sube_id", "");
@@ -179,17 +239,39 @@ public class DinleyiciServisi extends Service {
                 ilkTaramaTamamlandi = true;
             }
         } catch (Exception ignored) {
+        } finally {
+            if (taramaKilidi != null && taramaKilidi.isHeld()) {
+                try {
+                    taramaKilidi.release();
+                } catch (Exception ignored) {
+                }
+            }
         }
     }
 
     private void koleksiyonuDenetle(String koleksiyonAdi, String kullaniciId, String subeId, String rol) {
         HttpURLConnection baglanti = null;
         try {
-            URL url = new URL(FIRESTORE_TABAN_URL + koleksiyonAdi + "?pageSize=25");
+            URL url = new URL(FIRESTORE_RUN_QUERY_URL);
             baglanti = (HttpURLConnection) url.openConnection();
-            baglanti.setRequestMethod("GET");
+            baglanti.setRequestMethod("POST");
+            baglanti.setDoOutput(true);
             baglanti.setConnectTimeout(6000);
             baglanti.setReadTimeout(6000);
+            baglanti.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+
+            String sorguGovdesi = new JSONObject()
+                    .put("structuredQuery", new JSONObject()
+                            .put("from", new JSONArray().put(new JSONObject().put("collectionId", koleksiyonAdi)))
+                            .put("orderBy", new JSONArray().put(new JSONObject()
+                                    .put("field", new JSONObject().put("fieldPath", "__name__"))
+                                    .put("direction", "DESCENDING")))
+                            .put("limit", 40))
+                    .toString();
+
+            try (OutputStream cikti = baglanti.getOutputStream()) {
+                cikti.write(sorguGovdesi.getBytes(StandardCharsets.UTF_8));
+            }
 
             if (baglanti.getResponseCode() != 200) return;
 
@@ -202,15 +284,22 @@ public class DinleyiciServisi extends Service {
                 }
             }
 
-            JSONObject json = new JSONObject(yanit.toString());
-            JSONArray belgeler = json.optJSONArray("documents");
-            if (belgeler == null) return;
-
-            for (int i = 0; i < belgeler.length(); i++) {
-                JSONObject belge = belgeler.optJSONObject(i);
+            JSONArray sonuclar = new JSONArray(yanit.toString());
+            boolean tetiklendi = false;
+            for (int i = 0; i < sonuclar.length(); i++) {
+                JSONObject satirObj = sonuclar.optJSONObject(i);
+                if (satirObj == null) continue;
+                JSONObject belge = satirObj.optJSONObject("document");
                 if (belge == null) continue;
+
                 String tamAd = belge.optString("name", "");
-                String anahtar = koleksiyonAdi + ":" + tamAd;
+                JSONObject alanlar = belge.optJSONObject("fields");
+                if (alanlar == null || tamAd.isEmpty()) continue;
+
+                String durum = metinAlaniOku(alanlar, "durum").toLowerCase();
+                String anahtar = "siparisler".equals(koleksiyonAdi)
+                        ? (koleksiyonAdi + ":" + tamAd + ":" + durum)
+                        : (koleksiyonAdi + ":" + tamAd);
 
                 if (!ilkTaramaTamamlandi) {
                     bilinenKimlikler.add(anahtar);
@@ -220,10 +309,7 @@ public class DinleyiciServisi extends Service {
                 if (bilinenKimlikler.contains(anahtar)) continue;
                 bilinenKimlikler.add(anahtar);
 
-                JSONObject alanlar = belge.optJSONObject("fields");
-                if (alanlar == null) continue;
-
-                if (!olayRolIcinKritikMi(koleksiyonAdi, alanlar, rol, kullaniciId, subeId)) {
+                if (tetiklendi || !olayRolIcinKritikMi(koleksiyonAdi, alanlar, rol, kullaniciId, subeId)) {
                     continue;
                 }
 
@@ -236,12 +322,11 @@ public class DinleyiciServisi extends Service {
                             : "Afyon Patron Kritik Bildirim";
                 }
                 if (detay.isEmpty()) {
-                    String durum = metinAlaniOku(alanlar, "durum");
                     detay = durum.isEmpty() ? "Panelde yeni bir işlem kaydı oluştu." : "Durum: " + durum;
                 }
 
                 olayiBildirVeCal(baslik, detay, true, 25, false);
-                break;
+                tetiklendi = true;
             }
         } catch (Exception ignored) {
         } finally {
@@ -286,9 +371,29 @@ public class DinleyiciServisi extends Service {
             return;
         }
 
+        ekraniUyandir();
         tamEkranBildirimGoster(baslik, detay);
         alarmSesiniCal(kesintisiz, sureSn);
         titresimCal();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void ekraniUyandir() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm == null || pm.isInteractive()) return;
+            if (ekranUyandirmaKilidi != null && ekranUyandirmaKilidi.isHeld()) {
+                ekranUyandirmaKilidi.release();
+            }
+            ekranUyandirmaKilidi = pm.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                            | PowerManager.ACQUIRE_CAUSES_WAKEUP
+                            | PowerManager.ON_AFTER_RELEASE,
+                    "AfyonPatron::EkranUyandir"
+            );
+            ekranUyandirmaKilidi.acquire(15_000L);
+        } catch (Exception ignored) {
+        }
     }
 
     private void alarmSesiniCal(boolean kesintisiz, int sureSn) {
@@ -312,9 +417,11 @@ public class DinleyiciServisi extends Service {
                         .build();
                 oynatici.setAudioAttributes(nitelikler);
 
+                boolean kaynakAyarlandi = false;
                 File ozelDosya = new File(getFilesDir(), "ozel_zil_sesi.audio");
                 if ("ozel".equals(seciliKimlik) && ozelDosya.exists() && ozelDosya.length() > 0) {
                     oynatici.setDataSource(ozelDosya.getAbsolutePath());
+                    kaynakAyarlandi = true;
                 } else {
                     int rawId = getResources().getIdentifier(seciliKimlik, "raw", getPackageName());
                     if (rawId == 0) {
@@ -323,7 +430,24 @@ public class DinleyiciServisi extends Service {
                     if (rawId != 0) {
                         Uri uri = Uri.parse("android.resource://" + getPackageName() + "/" + rawId);
                         oynatici.setDataSource(this, uri);
+                        kaynakAyarlandi = true;
                     }
+                }
+
+                if (!kaynakAyarlandi) {
+                    Uri sistemAlarmi = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+                    if (sistemAlarmi == null) {
+                        sistemAlarmi = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                    }
+                    if (sistemAlarmi != null) {
+                        oynatici.setDataSource(this, sistemAlarmi);
+                        kaynakAyarlandi = true;
+                    }
+                }
+
+                if (!kaynakAyarlandi) {
+                    oynatici.release();
+                    return;
                 }
 
                 oynatici.setLooping(kesintisiz);
@@ -360,16 +484,28 @@ public class DinleyiciServisi extends Service {
             }
             uyanmaKilidi = null;
         }
+        if (ekranUyandirmaKilidi != null && ekranUyandirmaKilidi.isHeld()) {
+            try {
+                ekranUyandirmaKilidi.release();
+            } catch (Exception ignored) {
+            }
+            ekranUyandirmaKilidi = null;
+        }
     }
 
+    @SuppressWarnings("deprecation")
     private void titresimCal() {
         Vibrator titresim = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         if (titresim == null || !titresim.hasVibrator()) return;
         long[] desen = new long[]{0, 450, 200, 450, 200, 600};
+        AudioAttributes alarmNitelik = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            titresim.vibrate(VibrationEffect.createWaveform(desen, -1));
+            titresim.vibrate(VibrationEffect.createWaveform(desen, -1), alarmNitelik);
         } else {
-            titresim.vibrate(desen, -1);
+            titresim.vibrate(desen, -1, alarmNitelik);
         }
     }
 
@@ -393,6 +529,7 @@ public class DinleyiciServisi extends Service {
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setPriority(Notification.PRIORITY_MAX)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setContentIntent(icerikIntent)
                 .setFullScreenIntent(icerikIntent, true)
@@ -447,17 +584,30 @@ public class DinleyiciServisi extends Service {
                 NotificationManager.IMPORTANCE_HIGH
         );
         alarmKanali.enableVibration(true);
+        alarmKanali.enableLights(true);
+        alarmKanali.setBypassDnd(true);
         alarmKanali.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        alarmKanali.setSound(null, null); // Alarm sesi MediaPlayer uzerinden USAGE_ALARM ile calinir
+
+        Uri alarmSesi = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        if (alarmSesi == null) {
+            alarmSesi = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        }
+        AudioAttributes alarmNitelik = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        alarmKanali.setSound(alarmSesi, alarmNitelik);
         yonetici.createNotificationChannel(alarmKanali);
     }
 
     @Override
     public void onDestroy() {
+        dozeKontrolunuIptalEt();
         zilSustur();
         if (zamanlayici != null) {
             zamanlayici.shutdownNow();
         }
+        anlikKontrolHavuzu.shutdownNow();
         super.onDestroy();
     }
 

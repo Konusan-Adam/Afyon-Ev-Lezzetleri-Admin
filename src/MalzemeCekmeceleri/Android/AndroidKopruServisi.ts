@@ -28,6 +28,9 @@ interface NativeKopruArayuzu {
   zilCal?: (baslik: string, detay: string, kesintisiz: boolean, sureSn: number) => void;
   zilSustur?: () => void;
   pilOptimizasyonuIste?: () => void;
+  pilKisitlamasiDurumu?: () => boolean;
+  tamEkranIzniDurumu?: () => boolean;
+  tamEkranBildirimIzniIste?: () => void;
   uygulamaSurumu?: () => string;
   apkGuncelleIndirVeKur?: (indirmeUrl: string) => void;
 }
@@ -167,6 +170,31 @@ export function pilKisitlamasiniKaldir() {
   const kopru = kopruAl();
   try {
     kopru?.pilOptimizasyonuIste?.();
+  } catch {}
+}
+
+export function pilKisitlamasiMuafMi(): boolean {
+  const kopru = kopruAl();
+  try {
+    return kopru?.pilKisitlamasiDurumu ? Boolean(kopru.pilKisitlamasiDurumu()) : false;
+  } catch {
+    return false;
+  }
+}
+
+export function tamEkranBildirimIzniVarMi(): boolean {
+  const kopru = kopruAl();
+  try {
+    return kopru?.tamEkranIzniDurumu ? Boolean(kopru.tamEkranIzniDurumu()) : true;
+  } catch {
+    return true;
+  }
+}
+
+export function tamEkranBildirimIzniniAc() {
+  const kopru = kopruAl();
+  try {
+    kopru?.tamEkranBildirimIzniIste?.();
   } catch {}
 }
 
