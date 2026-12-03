@@ -32,7 +32,7 @@ export const YonetimSistemBirlesik: React.FC = () => {
         </button>
         <button type="button" onClick={() => setSekme('reklam')}
           className={`px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer ${sekme === 'reklam' ? 'bg-amber-500 text-purple-950 font-black' : 'text-gray-400 hover:text-white'}`}>
-          <Megaphone className="w-3.5 h-3.5" /><span>Reklam & Banner</span>
+          <Megaphone className="w-3.5 h-3.5" /><span>Duyuru & Reklam</span>
         </button>
         <button type="button" onClick={() => setSekme('hukuk')}
           className={`px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer ${sekme === 'hukuk' ? 'bg-amber-500 text-purple-950 font-black' : 'text-gray-400 hover:text-white'}`}>

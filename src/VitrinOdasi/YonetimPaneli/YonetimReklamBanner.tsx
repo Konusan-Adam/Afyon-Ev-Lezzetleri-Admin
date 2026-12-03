@@ -7,6 +7,7 @@ import { TepeSeritAyarKarti } from './ReklamYonetimi/TepeSeritAyarKarti';
 import { KareReklamAyarKarti } from './ReklamYonetimi/KareReklamAyarKarti';
 import { KuponAyarKarti } from './ReklamYonetimi/KuponAyarKarti';
 import { MobilKampanyaAyarKarti } from './ReklamYonetimi/MobilKampanyaAyarKarti';
+import { SistemUyariBandiAyarKarti } from './ReklamYonetimi/SistemUyariBandiAyarKarti';
 import { useKampanyalar } from '@/src/MalzemeCekmeceleri/KampanyaCekmecesi';
 import { belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
@@ -58,6 +59,9 @@ export const YonetimReklamBanner: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* 🚨 Canlı Test & Uyarı Kayan Yazı Şeridi (genel_ayarlar/sistem_uyari_bandi) */}
+      <SistemUyariBandiAyarKarti />
 
       <form onSubmit={kaydet} className="space-y-6">
         {/* 1. Tepe İnce Duyuru Şeridi (3 Slayt) */}

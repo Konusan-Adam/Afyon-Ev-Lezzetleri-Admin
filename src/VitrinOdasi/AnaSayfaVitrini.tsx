@@ -22,6 +22,7 @@ import { type SozlesmeTuru } from '@/src/MalzemeCekmeceleri';
 import { aramaVeFiltreKullan } from '@/src/OrtakHavuz/AramaVeFiltreHafizasi';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { TepeReklamBari } from './ReklamVeDuyuru/TepeReklamBari';
+import { SistemUyariBandi } from './ReklamVeDuyuru/SistemUyariBandi';
 import { OnSiparisSecici } from './Bilesenler/OnSiparisVePorsiyon/OnSiparisSecici';
 import { porsiyonDusur } from '@/src/MalzemeCekmeceleri/OnSiparisVePorsiyon/PorsiyonServisi';
 import { Yemek, Mutfak } from '@/src/veritabani/VeriTipleri';
@@ -120,6 +121,9 @@ export const AnaSayfaVitrini: React.FC = () => {
 
   return (
     <main className="w-full min-h-screen">
+      {/* ⚠️ Canlı Sistem Uyarı & Test Şeridi (genel_ayarlar/sistem_uyari_bandi) */}
+      <SistemUyariBandi />
+
       {/* 🚀 En Üst İnce Reklam & Duyuru Şeridi (Yönetim Panelinden Yönetilir) */}
       <TepeReklamBari />
 
