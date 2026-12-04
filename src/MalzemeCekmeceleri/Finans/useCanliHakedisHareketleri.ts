@@ -5,6 +5,7 @@ import {
   DefterBakiyeOzeti,
   HakedisHareketi,
   HakedisRolTipi,
+  hakedisHareketiNormalizeEt,
   hareketlerdenBakiyeHesapla
 } from './hakedisDefteriTipleri';
 
@@ -21,9 +22,11 @@ export function useCanliHakedisHareketleri(aliciId?: string, rol?: HakedisRolTip
 
     let aktif = true;
     const sirala = (liste: HakedisHareketi[]) =>
-      [...(liste || [])].sort((a, b) =>
-        String(b.olusturma_tarihi || '').localeCompare(String(a.olusturma_tarihi || ''))
-      );
+      [...(liste || [])]
+        .map(hakedisHareketiNormalizeEt)
+        .sort((a, b) =>
+          String(b.olusturma_tarihi || '').localeCompare(String(a.olusturma_tarihi || ''))
+        );
 
     koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri')
       .then((veri) => {

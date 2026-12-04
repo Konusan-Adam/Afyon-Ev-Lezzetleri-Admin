@@ -16,11 +16,12 @@ export const mutfakKomisyonKuraliniBul = (
 };
 
 export const komisyonHesapla = (
-  toplamTutar: number,
+  urunTutari: number,
   ayarlar: KomisyonAyarTipi[],
   mutfakId: string,
   mutfakBilgisi?: MutfakFinansBilgisi
 ) => {
+  const guvenliUrunTutari = Math.max(0, Number(urunTutari || 0));
   const mutfakAyari = ayarlar.find((a) => a.tip === 'mutfak' && a.hedefId === mutfakId && a.aktif_mi);
   const genelAyar = ayarlar.find((a) => a.tip === 'genel' && a.aktif_mi);
 
@@ -31,15 +32,23 @@ export const komisyonHesapla = (
       : undefined) ??
     genelAyar?.oran;
 
-  const platformBedeli = mutfakAyari?.platformSabitUcret ?? genelAyar?.platformSabitUcret ?? 0;
+  const platformBedeli = Math.max(
+    0,
+    Number(mutfakAyari?.platformSabitUcret ?? genelAyar?.platformSabitUcret ?? 0)
+  );
 
   if (oran === undefined && platformBedeli === 0) {
-    return { komisyonOrani: 0, komisyonTutari: 0, platformBedeli: 0, netHakedis: toplamTutar };
+    return {
+      komisyonOrani: 0,
+      komisyonTutari: 0,
+      platformBedeli: 0,
+      netHakedis: Math.round(guvenliUrunTutari * 100) / 100,
+    };
   }
 
   const gecerliOran = Math.max(0, Number(oran || 0));
-  const komisyonTutari = (toplamTutar * gecerliOran) / 100;
-  const netHakedis = toplamTutar - komisyonTutari - platformBedeli;
+  const komisyonTutari = (guvenliUrunTutari * gecerliOran) / 100;
+  const netHakedis = Math.max(0, guvenliUrunTutari - komisyonTutari - platformBedeli);
 
   return {
     komisyonOrani: gecerliOran,

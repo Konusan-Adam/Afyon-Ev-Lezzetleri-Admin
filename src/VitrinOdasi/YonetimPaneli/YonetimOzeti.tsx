@@ -10,7 +10,7 @@ import {
 import { VeritabaniBaglantiPaneli } from './VeritabaniBaglantiPaneli';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
-import { tumSiparisleriGetir } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { tumSiparisleriGetir, siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 
 export const YonetimOzeti: React.FC = () => {
   const [mutfakSayisi, setMutfakSayisi] = useState(0);
@@ -34,7 +34,7 @@ export const YonetimOzeti: React.FC = () => {
         setSonSiparisler(s.slice(0, 4));
         const ciro = s
           .filter((item: any) => item.durum !== 'iptal' && item.durum !== 'iade')
-          .reduce((acc: number, item: any) => acc + (Number(item.toplam_tutar || item.tutar || item.toplamTutar) || 0), 0);
+          .reduce((acc: number, item: any) => acc + siparisUrunTutariBul(item), 0);
         setToplamCiro(Math.round(ciro));
       }).catch(() => {});
     }
@@ -49,7 +49,7 @@ export const YonetimOzeti: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-[#1C0922] border border-amber-500/30 shadow-md">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-amber-300 font-semibold">Bugünkü Toplam Ciro</span>
+            <span className="text-xs text-amber-300 font-semibold">Bugünkü Ürün Cirosu</span>
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-400">
               <DollarSign className="w-4 h-4" />
             </div>
@@ -57,7 +57,7 @@ export const YonetimOzeti: React.FC = () => {
           <div className="text-2xl font-black text-white">{toplamCiro.toLocaleString('tr-TR')} ₺</div>
           <div className="text-[11px] text-emerald-400 flex items-center gap-1 mt-1 font-medium">
             <TrendingUp className="w-3 h-3" />
-            <span>İptaller hariç toplam sipariş cirosu</span>
+            <span>İptaller ve teslimat ücreti hariç ürün cirosu</span>
           </div>
         </div>
 

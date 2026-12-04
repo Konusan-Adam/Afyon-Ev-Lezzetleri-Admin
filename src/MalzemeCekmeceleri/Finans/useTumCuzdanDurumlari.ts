@@ -3,10 +3,11 @@ import { belgeGetir, koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/verita
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
 import { komisyonHesapla, mutfakGirisUcretiBilgisiAl } from '@/src/MalzemeCekmeceleri/komisyonServisi';
-import { tumSiparisleriCanliDinle, tumSiparisleriGetir } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { tumSiparisleriCanliDinle, tumSiparisleriGetir, siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { HakedisLimitAyarlari } from './hakedisLimitServisi';
 import {
   HakedisHareketi,
+  hakedisHareketiNormalizeEt,
   hareketlerdenBakiyeHesapla,
   siparisKuryeUcretiBul
 } from './hakedisDefteriTipleri';
@@ -62,17 +63,22 @@ export function useTumCuzdanDurumlari(
 
   return useMemo(() => {
     const satirlar: CuzdanLimitSatiri[] = [];
+    const normalizeHareketler = hareketler.map(hakedisHareketiNormalizeEt);
     const mutfakDefterSiparisIdler = new Set(
-      hareketler.filter((h) => h.rol === 'mutfak' && h.hareket_tipi === 'siparis_hakedis' && h.siparis_id).map((h) => h.siparis_id)
+      normalizeHareketler
+        .filter((h) => h.rol === 'mutfak' && h.hareket_tipi === 'siparis_hakedis')
+        .flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
     );
     const kuryeDefterSiparisIdler = new Set(
-      hareketler.filter((h) => h.rol === 'kurye' && h.hareket_tipi === 'siparis_hakedis' && h.siparis_id).map((h) => h.siparis_id)
+      normalizeHareketler
+        .filter((h) => h.rol === 'kurye' && h.hareket_tipi === 'siparis_hakedis')
+        .flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
     );
 
     for (const m of mutfaklar) {
       const mId = m.id || m.kimlik;
       const mAd = m.ad || m.mutfak_adi || 'Ev Mutfağı';
-      const defter = hareketlerdenBakiyeHesapla(hareketler, mId, 'mutfak');
+      const defter = hareketlerdenBakiyeHesapla(normalizeHareketler, mId, 'mutfak');
       const kayitsizMutfakSip = siparisler.filter(
         (s) =>
           (s.mutfak_id === mId || s.mutfak_adi === mAd) &&
@@ -80,12 +86,15 @@ export function useTumCuzdanDurumlari(
           !mutfakDefterSiparisIdler.has(s.id) &&
           !mutfakDefterSiparisIdler.has(s.siparis_kodu)
       );
+      const aktifAyarVarMi = Boolean(
+        komisyonAyarlari.find((a) => a.tip === 'mutfak' && a.hedefId === mId && a.aktif_mi) ||
+        komisyonAyarlari.find((a) => a.tip === 'genel' && a.aktif_mi) ||
+        (m.komisyon_orani !== undefined && m.komisyon_orani !== null)
+      );
       const kayitsizHakEdilen = kayitsizMutfakSip.reduce((acc, s) => {
-        const toplam = Number(s.toplam_tutar || s.toplamTutar || 0);
-        const teslimat = Number(s.teslimat_ucreti || s.teslimatUcreti || 0);
-        const tutar = teslimat > 0 && toplam > teslimat ? toplam - teslimat : toplam;
-        const k = komisyonHesapla(tutar, komisyonAyarlari, mId, m);
-        return acc + (k.komisyonOrani > 0 || k.komisyonTutari > 0 || k.platformBedeli > 0 ? k.netHakedis : Math.round(tutar * 0.9));
+        const urunTutari = siparisUrunTutariBul(s);
+        const k = komisyonHesapla(urunTutari, komisyonAyarlari, mId, m);
+        return acc + (aktifAyarVarMi ? k.netHakedis : Math.round(urunTutari * 0.9 * 100) / 100);
       }, 0);
 
       const girisBilgisi = mutfakGirisUcretiBilgisiAl(komisyonAyarlari, mId, m);
@@ -111,7 +120,7 @@ export function useTumCuzdanDurumlari(
     for (const k of kullanicilar.filter((u) => u.rol === 'kurye')) {
       const kId = k.id || k.kimlik;
       const kAd = k.ad_soyad || k.ad || 'Kurye';
-      const defter = hareketlerdenBakiyeHesapla(hareketler, kId, 'kurye');
+      const defter = hareketlerdenBakiyeHesapla(normalizeHareketler, kId, 'kurye');
       const kayitsizKuryeSip = siparisler.filter(
         (s) =>
           (s.kurye_id === kId || s.atananKurye === kAd) &&

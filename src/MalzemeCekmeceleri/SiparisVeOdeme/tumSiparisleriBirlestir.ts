@@ -6,12 +6,13 @@ function siparisAnahtari(s: any): string {
 }
 
 export function siparisUrunTutariBul(siparis: any): number {
+  const teslimat = Math.max(0, Number(siparis?.teslimat_ucreti || siparis?.teslimatUcreti || 0));
   const toplam = Number(siparis?.toplam_tutar || siparis?.toplamTutar || siparis?.tutar || 0);
-  const teslimat = Number(siparis?.teslimat_ucreti || siparis?.teslimatUcreti || 0);
-  if (teslimat > 0 && toplam > teslimat) {
-    return Number((toplam - teslimat).toFixed(2));
+  if (toplam > 0) {
+    return Math.max(0, Number((toplam - teslimat).toFixed(2)));
   }
-  return Math.max(0, Number(toplam.toFixed(2)));
+  const acikUrunTutari = Number(siparis?.urun_tutari || siparis?.ara_toplam || 0);
+  return Math.max(0, Number(acikUrunTutari.toFixed(2)));
 }
 
 export function siparisleriBirlestir(aktifListe: any[], tamamlananListe: any[]): any[] {

@@ -3,10 +3,11 @@ import { belgeGetir, belgeKaydet, koleksiyonGetir } from '@/src/veritabani/Fireb
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
 import { komisyonHesapla } from '@/src/MalzemeCekmeceleri/komisyonServisi';
-import { tumSiparisleriGetir } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { tumSiparisleriGetir, siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import {
   HakedisHareketi,
   belgeIdTemizle,
+  hakedisHareketiNormalizeEt,
   hareketlerdenBakiyeHesapla,
   siparisKuryeUcretiBul
 } from './hakedisDefteriTipleri';
@@ -27,12 +28,7 @@ function mutfakPayiHesapla(
   komisyonAyarlari: KomisyonAyarTipi[],
   mutfak?: any
 ): { brutTutar: number; komisyonOrani: number; komisyonTutari: number; netTutar: number } {
-  const toplamTutar = Number(siparis?.toplam_tutar || siparis?.toplamTutar || siparis?.tutar || 0);
-  const teslimatUcreti = Number(siparis?.teslimat_ucreti || siparis?.teslimatUcreti || 0);
-  const brutTutar =
-    teslimatUcreti > 0 && toplamTutar > teslimatUcreti
-      ? Number((toplamTutar - teslimatUcreti).toFixed(2))
-      : toplamTutar;
+  const brutTutar = siparisUrunTutariBul(siparis);
 
   const mutfakId = String(siparis?.mutfak_id || '');
   const aktifAyar =
@@ -136,10 +132,12 @@ export async function siparisIptalHakedisGeriAl(siparisId: string, gerekce: stri
   const temizId = belgeIdTemizle(siparisId);
   if (!temizId || !canliFirebaseAktifMi()) return 0;
 
-  const hareketler = await koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').catch(() => []);
-  const hedefler = hareketler.filter(
-    (h) => h.hareket_tipi === 'siparis_hakedis' && (h.siparis_id === siparisId || h.siparis_kodu === siparisId)
-  );
+  const hamHareketler = await koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').catch(() => []);
+  const hedefler = hamHareketler
+    .map(hakedisHareketiNormalizeEt)
+    .filter(
+      (h) => h.hareket_tipi === 'siparis_hakedis' && (h.siparis_id === siparisId || h.siparis_kodu === siparisId)
+    );
   if (hedefler.length === 0) return 0;
 
   let yazilan = 0;
@@ -206,7 +204,14 @@ export async function gecmisKayitlariDeftereSenkronizeEt(): Promise<number> {
     koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').catch(() => [])
   ]);
 
-  const mevcutIdler = new Set(mevcutHareketler.map((h) => h.id));
+  const normalizeHareketler = (mevcutHareketler || []).map(hakedisHareketiNormalizeEt);
+  const mevcutIdler = new Set(normalizeHareketler.map((h) => h.id));
+  const mevcutMutfakSipIdler = new Set(
+    normalizeHareketler.filter((h) => h.rol === 'mutfak' && h.hareket_tipi === 'siparis_hakedis').flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
+  );
+  const mevcutKuryeSipIdler = new Set(
+    normalizeHareketler.filter((h) => h.rol === 'kurye' && h.hareket_tipi === 'siparis_hakedis').flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
+  );
   let eklenen = 0;
 
   for (const s of siparisler) {
@@ -214,8 +219,11 @@ export async function gecmisKayitlariDeftereSenkronizeEt(): Promise<number> {
     if (!teslim) continue;
     const temiz = belgeIdTemizle(String(s.id || s.siparis_kodu || ''));
     if (!temiz) continue;
-    const eksikMutfak = s.mutfak_id && !String(s.mutfak_id).startsWith('sube-') && !mevcutIdler.has(`hak_mutfak_${temiz}`);
-    const eksikKurye = s.kurye_id && !mevcutIdler.has(`hak_kurye_${temiz}`);
+    const kod = s.siparis_kodu || s.siparisKodu;
+    const mutfakKayitliMi = mevcutIdler.has(`hak_mutfak_${temiz}`) || mevcutMutfakSipIdler.has(s.id) || (kod && mevcutMutfakSipIdler.has(kod));
+    const kuryeKayitliMi = mevcutIdler.has(`hak_kurye_${temiz}`) || mevcutKuryeSipIdler.has(s.id) || (kod && mevcutKuryeSipIdler.has(kod));
+    const eksikMutfak = s.mutfak_id && !String(s.mutfak_id).startsWith('sube-') && !mutfakKayitliMi;
+    const eksikKurye = s.kurye_id && !kuryeKayitliMi;
     if (eksikMutfak || eksikKurye) {
       const sonuc = await siparisTeslimHakedisKaydet(s);
       if (sonuc.mutfakHakedis > 0 && eksikMutfak) eklenen++;

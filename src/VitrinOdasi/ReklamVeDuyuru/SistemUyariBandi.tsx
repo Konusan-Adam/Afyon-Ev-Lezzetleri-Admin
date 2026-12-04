@@ -20,14 +20,14 @@ export const SistemUyariBandi: React.FC = () => {
           arkaplan: 'bg-gradient-to-r from-red-700 via-rose-600 to-red-800 text-white border-rose-500/80',
           rozet: 'bg-white/20 text-white border-white/30',
           ikon: <Flame className="w-3.5 h-3.5 text-yellow-300 animate-bounce" />,
-          etiket: 'ACİL SİSTEM UYARISI',
+          etiket: 'ACİL SİSTEM BİLDİRİMİ',
         };
       case 'bilgi':
         return {
           arkaplan: 'bg-gradient-to-r from-blue-700 via-sky-600 to-blue-800 text-white border-sky-400/80',
           rozet: 'bg-white/20 text-white border-white/30',
           ikon: <Info className="w-3.5 h-3.5 text-sky-200" />,
-          etiket: 'BİLGİLENDİRME',
+          etiket: 'SİSTEM BİLGİLENDİRMESİ',
         };
       case 'uyari':
       default:

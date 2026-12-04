@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { 
   Heart, 
   ShieldCheck, 
@@ -21,7 +21,21 @@ import {
 import { ozelOzelliklerHafizasiKullan } from '@/src/OrtakHavuz/OzelOzelliklerHafizasi';
 import { aramaVeFiltreKullan } from '@/src/OrtakHavuz/AramaVeFiltreHafizasi';
 import { temaHafizasiKullan } from '@/src/OrtakHavuz/TemaHafizasi';
-import { footerAyariniGetir, FooterAyar } from './footerVeritabani';
+import { useCanliFooterAyarlari } from '@/src/MalzemeCekmeceleri/useCanliFooterAyarlari';
+
+const AVANTAJ_GRID_SINIFI: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+};
+
+const KOLON_GRID_SINIFI: Record<number, string> = {
+  2: 'lg:grid-cols-2',
+  3: 'lg:grid-cols-3',
+  4: 'lg:grid-cols-4',
+  5: 'lg:grid-cols-5',
+};
 
 export const MasaustuAltBilgi: React.FC = () => {
   const { pencereAc } = ozelOzelliklerHafizasiKullan();
@@ -29,23 +43,7 @@ export const MasaustuAltBilgi: React.FC = () => {
   const { tema } = temaHafizasiKullan();
   const acikMi = tema === 'acik';
 
-  const [ayar, setAyar] = useState<FooterAyar>(footerAyariniGetir());
-
-  useEffect(() => {
-    const handleFooterGuncelleme = (e: Event) => {
-      const customEvent = e as CustomEvent<FooterAyar>;
-      if (customEvent.detail) {
-        setAyar(customEvent.detail);
-      } else {
-        setAyar(footerAyariniGetir());
-      }
-    };
-
-    window.addEventListener('afyon_footer_guncellendi', handleFooterGuncelleme);
-    return () => {
-      window.removeEventListener('afyon_footer_guncellendi', handleFooterGuncelleme);
-    };
-  }, []);
+  const { ayar } = useCanliFooterAyarlari();
 
   const kategoriSec = (kategoriSlug?: string, kategoriBaslik?: string) => {
     if (kategoriSlug && kategoriSlug !== '#') {
@@ -96,6 +94,8 @@ export const MasaustuAltBilgi: React.FC = () => {
 
   // Dinamik Kolon Sayısı Hesaplama
   const toplamKolon = 2 + ayar.kolonlar.length + (ayar.ozelHizmetler.ihaleAktif || ayar.ozelHizmetler.abonelikAktif || ayar.ozelHizmetler.kombinAktif || ayar.ozelHizmetler.davetKutusuAktif ? 1 : 0);
+  const avantajKolonSinifi = AVANTAJ_GRID_SINIFI[Math.min(4, Math.max(1, ayar.avantajlar.length))] || 'grid-cols-4';
+  const anaKolonSinifi = KOLON_GRID_SINIFI[Math.min(5, Math.max(2, toplamKolon))] || 'lg:grid-cols-4';
 
   return (
     <footer
@@ -110,7 +110,7 @@ export const MasaustuAltBilgi: React.FC = () => {
         {/* Üst Vurgu Rozetleri (Dinamik 4'lü Avantaj Şeridi) */}
         {ayar.avantajlar.length > 0 && (
           <div
-            className={`grid grid-cols-${Math.min(4, Math.max(1, ayar.avantajlar.length))} gap-4 p-4 rounded-2xl border mb-10 shadow-lg ${
+            className={`grid ${avantajKolonSinifi} gap-4 p-4 rounded-2xl border mb-10 shadow-lg ${
               acikMi
                 ? 'bg-white border-[#E0D0C0]'
                 : 'bg-gradient-to-r from-[#2A0E30] via-[#1D0822] to-[#2A0E30] border-[#521E5C]/60'
@@ -134,7 +134,7 @@ export const MasaustuAltBilgi: React.FC = () => {
         )}
 
         {/* Ana Kolonlu Bilgi Vitrini */}
-        <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-${Math.min(5, Math.max(2, toplamKolon))} gap-8 pb-10 border-b border-[#2D1233]`}>
+        <div className={`grid grid-cols-1 md:grid-cols-2 ${anaKolonSinifi} gap-8 pb-10 border-b border-[#2D1233]`}>
           
           {/* 1. Kolon: Logo & Şirket Bilgisi */}
           <div className="space-y-4">

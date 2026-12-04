@@ -18,6 +18,9 @@ import { paytrTokenOlustur } from '@/src/MalzemeCekmeceleri/Finans/paytrOdemeSer
 import { useCanliPaytrAyarlari } from '@/src/MalzemeCekmeceleri/Finans/paytrAyarServisi';
 import { useCanliOdemeSecenekleri } from '@/src/MalzemeCekmeceleri/Finans/odemeSecenekleriServisi';
 import { PaytrOdemePenceresi } from './PaytrOdemePenceresi';
+import { useCanliSistemUyariBandi } from '@/src/MalzemeCekmeceleri/useCanliSistemUyariBandi';
+import { kacirilanSiparisKaydet } from '@/src/MalzemeCekmeceleri/useCanliKacirilanSiparisler';
+import { AlertTriangle, Flame, Info } from 'lucide-react';
 
 interface OdemeEkraniPenceresiOzellikleri {
   grup?: MutfakSepetGrubu;
@@ -97,6 +100,8 @@ export const OdemeEkraniPenceresi: React.FC<OdemeEkraniPenceresiOzellikleri> = (
   const [kullaniciSecimYapti, setKullaniciSecimYapti] = useState(false);
   const { ayarlar: paytrAyarlari } = useCanliPaytrAyarlari();
   const { secenekler: odemeSecenekleri } = useCanliOdemeSecenekleri();
+  const { ayar: uyariBandi } = useCanliSistemUyariBandi();
+  const [testModuUyariAcik, setTestModuUyariAcik] = useState(false);
 
   useEffect(() => {
     const uygunMap: Record<OdemeTipi, boolean> = {
@@ -224,6 +229,61 @@ export const OdemeEkraniPenceresi: React.FC<OdemeEkraniPenceresiOzellikleri> = (
 
   const siparisiTamamla = async () => {
     setHataMesaji('');
+
+    if (uyariBandi.aktif_mi) {
+      const musteriIsmi = aktifKullanici ? aktifKullanici.ad_soyad : (adSoyad.trim() || 'Misafir Müşteri');
+      const musteriTel = aktifKullanici ? (aktifKullanici.telefon || 'Belirtilmedi') : (telefon.trim() || 'Belirtilmedi');
+      const mahalleBilgisi = gelAlMi
+        ? (seciliGelAlSubesi?.ad || 'Gel-Al Şubesi')
+        : (aktifKullanici ? (seciliAdres?.mahalle || 'Kayıtlı Adres') : (seciliMahalle || 'Afyonkarahisar'));
+
+      let adresMetni = '';
+      if (gelAlMi) {
+        adresMetni = `[GEL AL ŞUBESİ: ${seciliGelAlSubesi?.ad || 'Merkez Şube'}]`;
+      } else if (aktifKullanici && seciliAdres) {
+        adresMetni = `${seciliAdres.mahalle} Mah. ${seciliAdres.cadde_sokak} No:${seciliAdres.bina_no} ${seciliAdres.ilce || 'Merkez'}`;
+      } else {
+        adresMetni = `${seciliMahalle || ''}, ${acikAdres.trim()} ${binaDaireNo.trim()}`.trim();
+      }
+
+      const tumUrunler = aktifGruplar.flatMap((g) =>
+        g.elemanlar.map((e: any) => ({
+          baslik: e.yemek?.baslik || e.baslik || 'Ev Yemeği',
+          adet: Number(e.adet || 1),
+          birim_fiyat: Number(e.birim_fiyat || e.fiyat || 0),
+        }))
+      );
+
+      const araToplamVeTeslimat = aktifGruplar.reduce(
+        (acc, g) => acc + (Number(g.araToplam) || 0) + (gelAlMi ? 0 : (Number(g.teslimatUcreti) || 0)),
+        0
+      );
+      const indirim = kuponBilgisi?.gecerli ? (Number(kuponBilgisi.indirimTutari) || 0) : 0;
+      const hesaplananGenelToplam = Math.max(0, araToplamVeTeslimat - indirim);
+
+      const mutfakIsimleri = aktifGruplar.map((g) => g.mutfak?.ad).filter(Boolean).join(', ') || 'Afyon Ev Mutfağı';
+
+      kacirilanSiparisKaydet({
+        musteri_adi: musteriIsmi,
+        musteri_telefon: musteriTel,
+        mutfak_id: aktifGruplar[0]?.mutfakId || 'genel',
+        mutfak_adi: mutfakIsimleri,
+        sube_adi: gelAlMi ? (seciliGelAlSubesi?.ad || 'Gel-Al') : undefined,
+        urunler: tumUrunler,
+        toplam_tutar: hesaplananGenelToplam,
+        mahalle: mahalleBilgisi,
+        teslimat_adresi: adresMetni || 'Açık adres girilmedi',
+        odeme_yontemi: odemeYontemi,
+        durum: 'yeni',
+        olusturma_tarihi: new Date().toISOString(),
+        not: `Test modu uyarısı: ${uyariBandi.metin || 'Canlı test yayını'}`
+      }).catch((err) => {
+        console.warn('Kaçırılan sipariş kayıt uyarısı:', err);
+      });
+
+      setTestModuUyariAcik(true);
+      return;
+    }
 
     if (aktifGruplar.length === 0) {
       setHataMesaji('Sepetinizde sipariş verilecek ürün bulunmuyor.');
@@ -582,6 +642,37 @@ export const OdemeEkraniPenceresi: React.FC<OdemeEkraniPenceresiOzellikleri> = (
             if (mesaj) setHataMesaji(mesaj);
           }}
         />
+      )}
+
+      {testModuUyariAcik && (
+        <div className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-[#180A1F] border-2 border-amber-500/70 p-6 space-y-4 shadow-2xl text-center">
+            <div className="mx-auto w-12 h-12 rounded-2xl flex items-center justify-center bg-amber-500/20 border border-amber-400/40 text-amber-300">
+              {uyariBandi.vurgu_tipi === 'acil' ? (
+                <Flame className="w-6 h-6 text-rose-400" />
+              ) : uyariBandi.vurgu_tipi === 'bilgi' ? (
+                <Info className="w-6 h-6 text-sky-400" />
+              ) : (
+                <AlertTriangle className="w-6 h-6 text-amber-400" />
+              )}
+            </div>
+            <div className="inline-block px-3 py-1 rounded-full text-[11px] font-black tracking-wide bg-amber-500/15 text-amber-300 border border-amber-500/40">
+              {uyariBandi.vurgu_tipi === 'acil'
+                ? 'ACİL SİSTEM BİLDİRİMİ'
+                : uyariBandi.vurgu_tipi === 'bilgi'
+                ? 'SİSTEM BİLGİLENDİRMESİ'
+                : 'CANLI TEST YAYINI'}
+            </div>
+            <p className="text-sm font-bold text-white leading-relaxed">{uyariBandi.metin}</p>
+            <button
+              type="button"
+              onClick={() => setTestModuUyariAcik(false)}
+              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-purple-950 font-black text-xs cursor-pointer transition-colors"
+            >
+              Anladım
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

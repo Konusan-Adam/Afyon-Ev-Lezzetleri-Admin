@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
-  footerAyariniGetir, 
-  footerAyariniKaydet, 
   FooterAyar, 
   VARSAYILAN_FOOTER_AYARI 
 } from '../MasaustuAltBilgi/footerVeritabani';
+import { useCanliFooterAyarlari } from '@/src/MalzemeCekmeceleri/useCanliFooterAyarlari';
 import { 
   LayoutTemplate, 
   Save, 
   RotateCcw, 
   Check, 
+  AlertTriangle,
   Building2, 
   ShieldCheck, 
   Share2, 
@@ -29,21 +29,44 @@ import { FooterSozlesmeLinkleri } from './FooterYonetimBilesenleri/FooterSozlesm
 type AltSekme = 'tumu' | 'genel' | 'rozetler' | 'sosyal' | 'kolonlar' | 'ozel_hizmetler' | 'iletisim' | 'sozlesmeler';
 
 export const YonetimFooter: React.FC = () => {
-  const [ayar, setAyar] = useState<FooterAyar>(footerAyariniGetir());
+  const { ayar: canliAyar, yukleniyor, footerAyariniFirestoreKaydet } = useCanliFooterAyarlari();
+  const [ayar, setAyar] = useState<FooterAyar>(canliAyar);
+  const [kaydediliyor, setKaydediliyor] = useState<boolean>(false);
   const [basariliMesaji, setBasariliMesaji] = useState<string | null>(null);
+  const [hataMesaji, setHataMesaji] = useState<string | null>(null);
   const [aktifSekme, setAktifSekme] = useState<AltSekme>('tumu');
 
-  const kaydet = () => {
-    footerAyariniKaydet(ayar);
-    setBasariliMesaji('Footer ayarları eksiksiz kaydedildi ve canlı vitrine yansıtıldı!');
-    setTimeout(() => setBasariliMesaji(null), 3500);
+  useEffect(() => {
+    setAyar(canliAyar);
+  }, [canliAyar]);
+
+  const kaydet = async () => {
+    if (kaydediliyor) return;
+    setKaydediliyor(true);
+    setHataMesaji(null);
+    const basarili = await footerAyariniFirestoreKaydet(ayar);
+    setKaydediliyor(false);
+    if (basarili) {
+      setBasariliMesaji('Footer ayarları Firestore veritabanına kaydedildi ve canlı vitrine yansıtıldı!');
+      setTimeout(() => setBasariliMesaji(null), 3500);
+    } else {
+      setHataMesaji('Firestore kaydı sırasında bir hata oluştu. Lütfen bağlantıyı kontrol edip tekrar deneyin.');
+    }
   };
 
-  const varsayilanaDon = () => {
+  const varsayilanaDon = async () => {
+    if (kaydediliyor) return;
+    setKaydediliyor(true);
+    setHataMesaji(null);
     setAyar(VARSAYILAN_FOOTER_AYARI);
-    footerAyariniKaydet(VARSAYILAN_FOOTER_AYARI);
-    setBasariliMesaji('Fabrika ayarlarına dönüldü.');
-    setTimeout(() => setBasariliMesaji(null), 3000);
+    const basarili = await footerAyariniFirestoreKaydet(VARSAYILAN_FOOTER_AYARI);
+    setKaydediliyor(false);
+    if (basarili) {
+      setBasariliMesaji('Fabrika ayarlarına dönüldü ve Firestore güncellendi.');
+      setTimeout(() => setBasariliMesaji(null), 3000);
+    } else {
+      setHataMesaji('Fabrika ayarları Firestore’a kaydedilemedi.');
+    }
   };
 
   return (
@@ -56,14 +79,19 @@ export const YonetimFooter: React.FC = () => {
             <LayoutTemplate className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="font-extrabold text-white text-base flex items-center gap-2">
+            <h3 className="font-extrabold text-white text-base flex items-center gap-2 flex-wrap">
               <span>Footer (Alt Bilgi) Tam Kontrol Masası</span>
               <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-bold">
-                %100 Dinamik
+                {yukleniyor ? 'Firestore Yükleniyor...' : '%100 Canlı Firestore'}
               </span>
             </h3>
             <p className="text-xs text-purple-300">
               Web sitesi altındaki her bir yazıyı, logoyu, 4'lü rozetleri, sosyal medyayı, kolonları ve iletişim hattını yönetin.
+              {canliAyar.guncellenme_tarihi && (
+                <span className="ml-2 text-purple-400">
+                  (Son Kayıt: {new Date(canliAyar.guncellenme_tarihi).toLocaleString('tr-TR')})
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -72,7 +100,8 @@ export const YonetimFooter: React.FC = () => {
           <button
             type="button"
             onClick={varsayilanaDon}
-            className="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900 border border-rose-800 text-rose-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            disabled={kaydediliyor}
+            className="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900 border border-rose-800 text-rose-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Fabrika Ayarları</span>
@@ -81,19 +110,26 @@ export const YonetimFooter: React.FC = () => {
           <button
             type="button"
             onClick={kaydet}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-gray-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-lg shadow-amber-500/20 transition-transform active:scale-95"
+            disabled={kaydediliyor}
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-gray-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-lg shadow-amber-500/20 transition-transform active:scale-95 disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>Değişiklikleri Kaydet</span>
+            <span>{kaydediliyor ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}</span>
           </button>
         </div>
       </div>
 
-      {/* Başarı Mesajı */}
+      {/* Başarı & Hata Mesajları */}
       {basariliMesaji && (
-        <div className="p-4 rounded-xl bg-emerald-950/90 border border-emerald-500/80 text-emerald-300 text-xs font-bold flex items-center gap-2 shadow-xl animate-bounce">
+        <div className="p-4 rounded-xl bg-emerald-950/90 border border-emerald-500/80 text-emerald-300 text-xs font-bold flex items-center gap-2 shadow-xl">
           <Check className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{basariliMesaji}</span>
+        </div>
+      )}
+      {hataMesaji && (
+        <div className="p-4 rounded-xl bg-rose-950/90 border border-rose-500/80 text-rose-300 text-xs font-bold flex items-center gap-2 shadow-xl">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <span>{hataMesaji}</span>
         </div>
       )}
 
@@ -242,10 +278,11 @@ export const YonetimFooter: React.FC = () => {
         <button
           type="button"
           onClick={kaydet}
-          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-gray-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-lg shadow-amber-500/20"
+          disabled={kaydediliyor}
+          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-gray-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-lg shadow-amber-500/20 disabled:opacity-50"
         >
           <Save className="w-4 h-4" />
-          <span>Tüm Değişiklikleri Kaydet</span>
+          <span>{kaydediliyor ? 'Kaydediliyor...' : 'Tüm Değişiklikleri Kaydet'}</span>
         </button>
       </div>
 

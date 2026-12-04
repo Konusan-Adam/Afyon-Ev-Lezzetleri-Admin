@@ -206,5 +206,11 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isValidId(komisyonId);
     }
+
+    // 12. Kaçırılan Siparişler (Test Modu Müşteri Talep ve Sipariş Kayıtları)
+    match /kacirilan_siparisler/{kacirilanId} {
+      allow read: if true;
+      allow write: if isValidId(kacirilanId);
+    }
   }
 }

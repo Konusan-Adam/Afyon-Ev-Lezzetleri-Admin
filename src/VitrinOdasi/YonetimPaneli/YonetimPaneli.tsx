@@ -16,7 +16,8 @@ import {
   MapPin,
   Percent,
   Megaphone,
-  FileCheck2
+  FileCheck2,
+  AlertOctagon
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { PatronBildirimKutusu, type BildirimYonlendirmeHedefi } from './PatronBildirimKutusu';
@@ -25,9 +26,11 @@ import { usePatronBildirimleri } from '@/src/MalzemeCekmeceleri/PatronBildirimSe
 import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHakedisTalepleri';
 import { useCanliMutfakAfisleri } from '@/src/MalzemeCekmeceleri/useCanliMutfakAfisleri';
 import { useCanliCokluMenuler } from '@/src/MalzemeCekmeceleri/useCanliCokluMenuler';
+import { useCanliKacirilanSiparisler } from '@/src/MalzemeCekmeceleri/useCanliKacirilanSiparisler';
 import { YonetimMutfaklar, type MutfakYonlendirmeBilgisi } from './YonetimMutfaklar';
 import { YonetimMutfakAfisleri } from './YonetimMutfaklar/YonetimMutfakAfisleri';
 import { YonetimSiparisBirlesik } from './YonetimSiparisBirlesik';
+import { YonetimKacirilanSiparisler } from './YonetimKacirilanSiparisler';
 import { YonetimKuryeBirlesik } from './YonetimKuryeBirlesik';
 import { YonetimMenuBirlesik, type MenuYonlendirmeBilgisi } from './YonetimMenuBirlesik';
 import { FaturaMerkezi } from './FaturaYonetimi/FaturaMerkezi';
@@ -53,6 +56,7 @@ export const YonetimPaneli: React.FC = () => {
   const { talepler } = useCanliHakedisTalepleri();
   const { bekleyenSayisi: bekleyenAfisSayisi } = useCanliMutfakAfisleri();
   const { bekleyenSayisi: bekleyenCokluMenuSayisi } = useCanliCokluMenuler();
+  const { yeniSayisi: yeniKacirilanSayisi } = useCanliKacirilanSiparisler();
 
   const bekleyenHakedisSayisi = talepler.filter(t => t.durum === 'beklemede').length;
   const [bildirimKutusuAcik, setBildirimKutusuAcik] = useState(false);
@@ -151,6 +155,12 @@ export const YonetimPaneli: React.FC = () => {
       rozet: bekleyenAfisSayisi > 0 ? `${bekleyenAfisSayisi} Bekleyen` : undefined
     },
     { id: 'siparisler', baslik: 'Sipariş & Ciro Takibi', ikon: ShoppingBag },
+    {
+      id: 'kacirilan_siparisler',
+      baslik: 'Kaçırılan Siparişler',
+      ikon: AlertOctagon,
+      rozet: yeniKacirilanSayisi > 0 ? `${yeniKacirilanSayisi} Yeni` : undefined
+    },
     { id: 'kuryeler', baslik: 'Kurye & Rota', ikon: Bike },
     {
       id: 'yemekler',
@@ -173,6 +183,7 @@ export const YonetimPaneli: React.FC = () => {
       case 'mutfaklar': return 'Mutfak Yönetimi, Hakediş & Toplu Ödeme Merkezi';
       case 'mutfak_afisleri': return 'Mutfak Afişleri ve Tepe Vitrin Yönetimi';
       case 'siparisler': return 'Canlı Sipariş Sevk ve Ciro Takip Masası';
+      case 'kacirilan_siparisler': return 'Test Aşamasında Kaçırılan Müşteri Siparişleri ve Sıcak Talepler';
       case 'kuryeler': return 'Kurye Operasyonları, Rota ve KM Fiyatlandırma';
       case 'yemekler': return 'Menü, Kategori ve Varyasyon Yönetimi';
       case 'fatura': return 'Fatura & Gider Pusulası Yönetim Merkezi';
@@ -379,6 +390,7 @@ export const YonetimPaneli: React.FC = () => {
           )}
           {aktifSekme === 'mutfak_afisleri' && <YonetimMutfakAfisleri />}
           {aktifSekme === 'siparisler' && <YonetimSiparisBirlesik />}
+          {aktifSekme === 'kacirilan_siparisler' && <YonetimKacirilanSiparisler />}
           {aktifSekme === 'kuryeler' && <YonetimKuryeBirlesik />}
           {aktifSekme === 'yemekler' && <YonetimMenuBirlesik menuYonlendirme={menuYonlendirme} />}
           {aktifSekme === 'fatura' && <FaturaMerkezi />}

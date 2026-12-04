@@ -82,7 +82,7 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
               </span>
             </div>
             <p className="text-xs text-purple-300 mt-0.5">
-              Müşteri vitrininin en üstünde akan canlı test veya duyuru şeridini buradan anlık kontrol edebilirsiniz.
+              Açık olduğunda müşteri vitrininin en tepesinde kayan şerit görünür ve ödeme ekranı Test Modu kilidine geçer (gerçek sipariş yerine uyarı modalı açılır).
             </p>
           </div>
         </div>
@@ -144,9 +144,9 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
         {/* 1. Toggle Switch: aktif_mi */}
         <div className="flex items-center justify-between bg-[#14061A] p-3.5 rounded-xl border border-purple-900/60">
           <div>
-            <span className="text-xs font-bold text-white block">Uyarı Bandını Yayına Al (Toggle Switch)</span>
+            <span className="text-xs font-bold text-white block">Uyarı Bandı & Test Modu Kilidini Yayına Al (aktif_mi)</span>
             <span className="text-[11px] text-purple-300">
-              Açık olduğunda müşteri ana sayfasının en tepesinde kayan yazı olarak görüntülenir.
+              Açıkken vitrin üstünde bant gösterilir ve ödeme ekranında gerçek sipariş alınmaz; kapatıldığında bant gizlenir ve gerçek sipariş açılır.
             </span>
           </div>
 
@@ -206,7 +206,7 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
               <div className="text-left">
                 <div className="text-white font-extrabold text-[11px]">Uyarı (Turuncu/Amber)</div>
-                <div className="text-[10px] text-gray-400">Canlı Test & Bilgilendirme</div>
+                <div className="text-[10px] text-gray-400">CANLI TEST YAYINI</div>
               </div>
             </button>
 
@@ -222,7 +222,7 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
               <Info className="w-4 h-4 text-blue-400 shrink-0" />
               <div className="text-left">
                 <div className="text-white font-extrabold text-[11px]">Bilgi (Mavi)</div>
-                <div className="text-[10px] text-gray-400">Genel Sistem Duyurusu</div>
+                <div className="text-[10px] text-gray-400">SİSTEM BİLGİLENDİRMESİ</div>
               </div>
             </button>
 
@@ -238,7 +238,7 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
               <Flame className="w-4 h-4 text-red-400 shrink-0" />
               <div className="text-left">
                 <div className="text-white font-extrabold text-[11px]">Acil (Kırmızı)</div>
-                <div className="text-[10px] text-gray-400">Acil Durum / Bakım</div>
+                <div className="text-[10px] text-gray-400">ACİL SİSTEM BİLDİRİMİ</div>
               </div>
             </button>
           </div>

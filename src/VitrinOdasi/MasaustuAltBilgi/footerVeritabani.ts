@@ -69,9 +69,10 @@ export interface FooterAyar {
   iletisim: FooterIletisim;
   telifMetni: string;
   altSozlesmeLinkleri: FooterAltSozlesme[];
+  guncellenme_tarihi?: string;
 }
 
-const FOOTER_DEPO_KEY = 'afyon_footer_ozel_ayarlari_v2';
+export const FOOTER_DEPO_KEY = 'afyon_footer_ozel_ayarlari_v2';
 
 export const VARSAYILAN_FOOTER_AYARI: FooterAyar = {
   sirketUnvani: 'AFYON EV LEZZETLERİ',
@@ -136,35 +137,42 @@ export const VARSAYILAN_FOOTER_AYARI: FooterAyar = {
   ]
 };
 
+export function footerAyarBirlestir(ham?: Partial<FooterAyar> | null): FooterAyar {
+  if (!ham || typeof ham !== 'object') {
+    return VARSAYILAN_FOOTER_AYARI;
+  }
+
+  return {
+    ...VARSAYILAN_FOOTER_AYARI,
+    ...ham,
+    ozelHizmetler: {
+      ...VARSAYILAN_FOOTER_AYARI.ozelHizmetler,
+      ...(ham.ozelHizmetler || {})
+    },
+    iletisim: {
+      ...VARSAYILAN_FOOTER_AYARI.iletisim,
+      ...(ham.iletisim || {})
+    },
+    sosyalMedya: Array.isArray(ham.sosyalMedya)
+      ? ham.sosyalMedya
+      : VARSAYILAN_FOOTER_AYARI.sosyalMedya,
+    avantajlar: Array.isArray(ham.avantajlar)
+      ? ham.avantajlar
+      : VARSAYILAN_FOOTER_AYARI.avantajlar,
+    kolonlar: Array.isArray(ham.kolonlar)
+      ? ham.kolonlar
+      : VARSAYILAN_FOOTER_AYARI.kolonlar,
+    altSozlesmeLinkleri: Array.isArray(ham.altSozlesmeLinkleri)
+      ? ham.altSozlesmeLinkleri
+      : VARSAYILAN_FOOTER_AYARI.altSozlesmeLinkleri
+  };
+}
+
 export function footerAyariniGetir(): FooterAyar {
   try {
     const kayit = localStorage.getItem(FOOTER_DEPO_KEY);
     if (kayit) {
-      const ayr = JSON.parse(kayit);
-      return {
-        ...VARSAYILAN_FOOTER_AYARI,
-        ...ayr,
-        ozelHizmetler: {
-          ...VARSAYILAN_FOOTER_AYARI.ozelHizmetler,
-          ...(ayr.ozelHizmetler || {})
-        },
-        iletisim: {
-          ...VARSAYILAN_FOOTER_AYARI.iletisim,
-          ...(ayr.iletisim || {})
-        },
-        sosyalMedya: ayr.sosyalMedya && ayr.sosyalMedya.length > 0 
-          ? ayr.sosyalMedya 
-          : VARSAYILAN_FOOTER_AYARI.sosyalMedya,
-        avantajlar: ayr.avantajlar && ayr.avantajlar.length > 0 
-          ? ayr.avantajlar 
-          : VARSAYILAN_FOOTER_AYARI.avantajlar,
-        kolonlar: ayr.kolonlar && ayr.kolonlar.length > 0 
-          ? ayr.kolonlar 
-          : VARSAYILAN_FOOTER_AYARI.kolonlar,
-        altSozlesmeLinkleri: ayr.altSozlesmeLinkleri && ayr.altSozlesmeLinkleri.length > 0 
-          ? ayr.altSozlesmeLinkleri 
-          : VARSAYILAN_FOOTER_AYARI.altSozlesmeLinkleri
-      };
+      return footerAyarBirlestir(JSON.parse(kayit));
     }
   } catch {}
   return VARSAYILAN_FOOTER_AYARI;

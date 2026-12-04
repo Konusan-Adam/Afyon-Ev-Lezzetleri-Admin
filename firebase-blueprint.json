@@ -431,6 +431,27 @@
         "red_gerekcesi": { "type": "string", "maxLength": 300 }
       },
       "required": ["id", "mutfak_id"]
+    },
+    "KacirilanSiparis": {
+      "title": "KacirilanSiparis",
+      "description": "Test aşamasında müşterilerin sepette 'Siparişi Onayla'ya basıp uyarıya takıldığı kaçırılan sipariş kayıtları",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "musteri_adi": { "type": "string", "maxLength": 150 },
+        "musteri_telefon": { "type": "string", "maxLength": 50 },
+        "mutfak_id": { "type": "string", "maxLength": 128 },
+        "mutfak_adi": { "type": "string", "maxLength": 200 },
+        "sube_adi": { "type": "string", "maxLength": 150 },
+        "toplam_tutar": { "type": "number" },
+        "mahalle": { "type": "string", "maxLength": 100 },
+        "teslimat_adresi": { "type": "string", "maxLength": 500 },
+        "odeme_yontemi": { "type": "string", "maxLength": 50 },
+        "durum": { "type": "string", "maxLength": 30 },
+        "olusturma_tarihi": { "type": "string", "maxLength": 50 },
+        "not": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "musteri_adi", "musteri_telefon", "toplam_tutar", "durum"]
     }
   },
   "firestore": {
@@ -541,6 +562,10 @@
     "/coklu_menuler/{menuId}": {
       "schema": "CokluMenu",
       "description": "Mutfak çoklu menü paketleri ve yönetici onay kayıtları"
+    },
+    "/kacirilan_siparisler/{kacirilanId}": {
+      "schema": "KacirilanSiparis",
+      "description": "Test aşamasında müşterilerin sepette Siparişi Onayla'ya basıp uyarıya takıldığı sipariş ve talep kayıtları"
     }
   }
 }

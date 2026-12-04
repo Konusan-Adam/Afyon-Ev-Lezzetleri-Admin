@@ -16,6 +16,7 @@ export type PatronBildirimTuru =
   | 'iade_talebi'
   | 'hakedis_talebi'
   | 'yeni_siparis'
+  | 'kacirilan_siparis'
   | 'eksik_belge'
   | 'siparis_durumu'
   | 'genel';
