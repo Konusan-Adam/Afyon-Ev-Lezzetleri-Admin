@@ -35,6 +35,7 @@ interface BekleyenGuncellemeKaydi {
 
 const APK_AYAR_KOLEKSIYONU = 'sistem_ayarlari';
 const APK_AYAR_BELGESI = 'apk_guncelleme';
+const VARSAYILAN_GITHUB_REPO = 'Konusan-Adam/Afyon-Ev-Lezzetleri-Admin';
 const BEKLEYEN_INDIRME_ANAHTARI = 'afyon_apk_bekleyen_guncelleme_v1';
 const KURULU_RELEASE_ANAHTARI = 'afyon_apk_kurulu_release_v1';
 
@@ -191,17 +192,14 @@ export function useApkGuncelleme() {
             const dbRepo = ayarSnap.exists()
               ? githubRepoNormalizeEt(String(ayarSnap.data()?.githubRepo || ''))
               : '';
-            etkinRepo = dbRepo || envRepo;
+            etkinRepo = dbRepo || envRepo || VARSAYILAN_GITHUB_REPO;
           } catch (okumaHatasi) {
             firestoreYetkiHatasiBildir(
               okumaHatasi,
               IslemTipi.GET,
               `${APK_AYAR_KOLEKSIYONU}/${APK_AYAR_BELGESI}`
             );
-            etkinRepo = envRepo;
-            if (!etkinRepo) {
-              setHata('APK güncelleme deposu ayarı Firestore üzerinden okunamadı.');
-            }
+            etkinRepo = envRepo || VARSAYILAN_GITHUB_REPO;
           }
         }
         setGithubRepo(etkinRepo);
@@ -224,33 +222,19 @@ export function useApkGuncelleme() {
             }>;
           };
 
-          let release: GithubRelease | null = null;
-          let sonStatus = 0;
-
-          const ghYanit = await fetch(
-            `https://api.github.com/repos/${etkinRepo}/releases/latest`,
-            {
-              headers: { Accept: 'application/vnd.github+json' },
-              cache: 'no-store',
-            }
-          );
-          sonStatus = ghYanit.status;
-
-          if (ghYanit.ok) {
-            release = (await ghYanit.json()) as GithubRelease;
-          } else if (ghYanit.status === 404) {
-            const listeYanit = await fetch(
-              `https://api.github.com/repos/${etkinRepo}/releases?per_page=5`,
+          const releaseCek = async (repoAdi: string) => {
+            const yanit = await fetch(
+              `https://api.github.com/repos/${repoAdi}/releases?per_page=8`,
               {
                 headers: { Accept: 'application/vnd.github+json' },
                 cache: 'no-store',
               }
             );
-            sonStatus = listeYanit.status;
-            if (listeYanit.ok) {
-              const liste = (await listeYanit.json()) as GithubRelease[];
+            let bulunan: GithubRelease | null = null;
+            if (yanit.ok) {
+              const liste = (await yanit.json()) as GithubRelease[];
               if (Array.isArray(liste)) {
-                release =
+                bulunan =
                   liste.find(
                     (r) =>
                       !r.draft &&
@@ -261,6 +245,23 @@ export function useApkGuncelleme() {
                   null;
               }
             }
+            return { status: yanit.status, release: bulunan };
+          };
+
+          let { status: sonStatus, release } = await releaseCek(etkinRepo);
+
+          if (
+            !zorlaRepo &&
+            (!release || sonStatus === 404) &&
+            etkinRepo.toLowerCase() !== VARSAYILAN_GITHUB_REPO.toLowerCase()
+          ) {
+            const yedekSonuc = await releaseCek(VARSAYILAN_GITHUB_REPO);
+            if (yedekSonuc.release) {
+              etkinRepo = VARSAYILAN_GITHUB_REPO;
+              setGithubRepo(VARSAYILAN_GITHUB_REPO);
+              sonStatus = yedekSonuc.status;
+              release = yedekSonuc.release;
+            }
           }
 
           if (release) {
@@ -269,13 +270,11 @@ export function useApkGuncelleme() {
               a.name?.toLowerCase().endsWith('.apk')
             );
             const apkVarlik =
-              apkVarliklar.find((a) => a.name?.toLowerCase() === 'afyon-admin.apk') ||
               [...apkVarliklar].sort(
                 (a, b) =>
                   (Date.parse(b.updated_at || b.created_at || '') || 0) -
                   (Date.parse(a.updated_at || a.created_at || '') || 0)
-              )[0] ||
-              null;
+              )[0] || null;
 
             const semver = semverAyikla(release.tag_name, release.name);
             const gorunenEtiket =
@@ -472,19 +471,47 @@ export function useApkGuncelleme() {
       ((meta && meta.surumKodu > kuruluSurum.surumKodu) || githubGuncellemeHazir)
   );
 
-  const indirVeKur = useCallback(() => {
-    const hedefUrl =
-      githubIndirmeUrl ||
-      (typeof window !== 'undefined' && meta?.indirmeYolu
-        ? `${window.location.origin}${meta.indirmeYolu}`
-        : '');
+  const yerelIndirmeUrl =
+    !androidIcindeMi && typeof window !== 'undefined' && meta?.indirmeYolu
+      ? `${window.location.origin}${meta.indirmeYolu}`
+      : '';
+
+  const githubDahaYeniMi = (() => {
+    if (!githubIndirmeUrl) return false;
+    if (!meta) return true;
+    const ghSemver = semverAyikla(githubSurumAdi);
+    if (ghSemver && meta.surumAdi) {
+      const fark = surumKarsilastir(ghSemver, meta.surumAdi);
+      if (fark !== 0) return fark > 0;
+    }
+    const ghMs = Date.parse(githubYayinTarihi || '');
+    const yerelMs = Date.parse(meta.olusturmaTarihi || '');
+    if (Number.isFinite(ghMs) && Number.isFinite(yerelMs)) {
+      return ghMs > yerelMs + 60_000;
+    }
+    return false;
+  })();
+
+  const indirilecekUrl = androidIcindeMi
+    ? githubIndirmeUrl || ''
+    : yerelIndirmeUrl && !githubDahaYeniMi
+      ? yerelIndirmeUrl
+      : githubIndirmeUrl || yerelIndirmeUrl;
+
+  const indirilecekSurum =
+    indirilecekUrl === yerelIndirmeUrl && meta?.surumAdi
+      ? meta.surumAdi
+      : githubSurumAdi || meta?.surumAdi || null;
+
+  const indirVeKur = useCallback(async () => {
+    const hedefUrl = indirilecekUrl;
 
     if (!hedefUrl) {
       setHata('İndirilecek APK bağlantısı bulunamadı. Önce GitHub deposunu kaydedin veya APK derleyin.');
       return;
     }
 
-    if (githubReleaseAnahtari && typeof window !== 'undefined') {
+    if (githubReleaseAnahtari && typeof window !== 'undefined' && hedefUrl === githubIndirmeUrl) {
       try {
         const kayit: BekleyenGuncellemeKaydi = {
           releaseAnahtari: githubReleaseAnahtari,
@@ -499,15 +526,76 @@ export function useApkGuncelleme() {
     if (androidIcindeMi) {
       setIndirDurumMesaji('Güncel APK indiriliyor, lütfen birkaç saniye bekleyin...');
       apkGuncelleIndirVeKur(hedefUrl);
-    } else if (typeof window !== 'undefined') {
-      const baglanti = document.createElement('a');
-      baglanti.href = hedefUrl;
-      baglanti.download = meta?.apkDosyaAdi || 'afyon-admin.apk';
-      document.body.appendChild(baglanti);
-      baglanti.click();
-      document.body.removeChild(baglanti);
+      return;
     }
-  }, [androidIcindeMi, githubIndirmeUrl, githubReleaseAnahtari, kuruluSurum?.surumKodu, meta]);
+
+    if (typeof window === 'undefined') return;
+
+    const dosyaAdi = meta?.apkDosyaAdi || 'afyon-admin.apk';
+    if (hedefUrl === yerelIndirmeUrl) {
+      setIndirDurumMesaji(`APK hazırlanıyor (${dosyaAdi})...`);
+      try {
+        const yanit = await fetch(hedefUrl, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        const icerikTipi = (yanit.headers.get('content-type') || '').toLowerCase();
+        if (!yanit.ok || icerikTipi.includes('text/html')) {
+          throw new Error('Sunucu APK dosyası yerine HTML döndürdü.');
+        }
+        const tampon = await yanit.arrayBuffer();
+        const baytlar = new Uint8Array(tampon);
+        if (baytlar.length < 100_000 || baytlar[0] !== 0x50 || baytlar[1] !== 0x4b) {
+          throw new Error('İndirilen dosya geçerli bir APK paketi değil.');
+        }
+        const blobUrl = URL.createObjectURL(
+          new Blob([tampon], { type: 'application/vnd.android.package-archive' })
+        );
+        const baglanti = document.createElement('a');
+        baglanti.href = blobUrl;
+        baglanti.download = dosyaAdi;
+        document.body.appendChild(baglanti);
+        baglanti.click();
+        document.body.removeChild(baglanti);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+        setIndirDurumMesaji(`${dosyaAdi} (${(baytlar.length / (1024 * 1024)).toFixed(2)} MB) indirildi.`);
+        return;
+      } catch (e) {
+        if (githubIndirmeUrl) {
+          setIndirDurumMesaji('GitHub Release üzerinden indirme başlatılıyor...');
+          const baglanti = document.createElement('a');
+          baglanti.href = githubIndirmeUrl;
+          baglanti.download = dosyaAdi;
+          baglanti.target = '_blank';
+          baglanti.rel = 'noopener noreferrer';
+          document.body.appendChild(baglanti);
+          baglanti.click();
+          document.body.removeChild(baglanti);
+          return;
+        }
+        setIndirDurumMesaji(null);
+        setHata(e instanceof Error ? e.message : 'APK indirilemedi.');
+        return;
+      }
+    }
+
+    const baglanti = document.createElement('a');
+    baglanti.href = hedefUrl;
+    baglanti.download = dosyaAdi;
+    baglanti.target = '_blank';
+    baglanti.rel = 'noopener noreferrer';
+    document.body.appendChild(baglanti);
+    baglanti.click();
+    document.body.removeChild(baglanti);
+  }, [
+    androidIcindeMi,
+    githubIndirmeUrl,
+    githubReleaseAnahtari,
+    indirilecekUrl,
+    kuruluSurum?.surumKodu,
+    meta,
+    yerelIndirmeUrl,
+  ]);
 
   return {
     meta,
@@ -515,6 +603,7 @@ export function useApkGuncelleme() {
     androidIcindeMi,
     guncellemeVarMi,
     guncelSurumAdi,
+    indirilecekSurum,
     githubRepo,
     githubIndirmeUrl,
     githubSurumAdi,

@@ -33,6 +33,7 @@ export const MobilApkVeZilMerkezi: React.FC = () => {
     meta,
     kuruluSurum,
     guncellemeVarMi,
+    indirilecekSurum,
     githubRepo,
     githubIndirmeUrl,
     githubSurumAdi,
@@ -224,7 +225,9 @@ export const MobilApkVeZilMerkezi: React.FC = () => {
                 ? guncellemeVarMi && githubSurumAdi
                   ? `Güncellemeyi İndir ve Kur (${surumEtiketiBicimle(githubSurumAdi)})`
                   : 'Uygulamayı Güncelle / Kur'
-                : `${meta?.apkDosyaAdi || 'afyon-admin.apk'} İndir`}
+                : `${meta?.apkDosyaAdi || 'afyon-admin.apk'} İndir${
+                    indirilecekSurum ? ` (${surumEtiketiBicimle(indirilecekSurum)})` : ''
+                  }`}
             </span>
           </button>
         </div>

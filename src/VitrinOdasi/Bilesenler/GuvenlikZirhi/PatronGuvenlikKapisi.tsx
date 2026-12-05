@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, ArrowLeft, AlertCircle, Phone, KeyRound } from 'lucide-react';
+import { Lock, AlertCircle, Phone, KeyRound, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { telefonMaskele } from '@/src/MalzemeCekmeceleri/Dogrulama/telefonDogrulayici';
 import { yonetimYetkisiVarMi } from '@/src/MalzemeCekmeceleri/Kimlik/kullaniciAnahtarYardimcisi';
@@ -14,9 +14,10 @@ interface PatronGuvenlikKapisiProps {
 }
 
 export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({ onYetkilendirildi }) => {
-  const { panelDegistir, oturumKullanicisiniAyarla } = kullaniciHafizasiKullan();
+  const { oturumKullanicisiniAyarla } = kullaniciHafizasiKullan();
   const [telefon, setTelefon] = useState('');
   const [sifre, setSifre] = useState('');
+  const [sifreGorunur, setSifreGorunur] = useState(false);
   const [hataMesaji, setHataMesaji] = useState('');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [sifirlamaModu, setSifirlamaModu] = useState(false);
@@ -33,21 +34,25 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({ onYe
       return;
     }
 
-    sessionStorage.setItem(GUVENLIK_ANAHTARI, `onaylandi_${sonuc.kullanici.rol}_${Date.now()}`);
+    const muhur = `onaylandi_${sonuc.kullanici.rol}_${Date.now()}`;
+    try {
+      sessionStorage.setItem(GUVENLIK_ANAHTARI, muhur);
+      localStorage.setItem(GUVENLIK_ANAHTARI, muhur);
+    } catch {}
     oturumKullanicisiniAyarla(sonuc.kullanici);
     onYetkilendirildi();
   };
 
   return (
     <div className="min-h-screen bg-[#110514] text-white flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-[#1F0A24] border border-[#521E5C] rounded-3xl p-8 shadow-2xl space-y-6">
+      <div className="max-w-md w-full bg-[#1F0A24] border border-[#521E5C] rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
         <div className="text-center space-y-2">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
             <Lock className="w-8 h-8" />
           </div>
-          <h2 className="text-xl font-black text-amber-300">👑 Süper Admin Giriş Kilidi</h2>
+          <h2 className="text-xl font-black text-amber-300">Süper Admin Giriş Kilidi</h2>
           <p className="text-xs text-gray-300">
-            Bu portal yalnızca Süper Admin yetkisine açıktır. Şube müdürü veya diğer roller giriş yapamaz.
+            Afyon Ev Lezzetleri Patron Masası yalnızca yetkili Süper Admin hesabına açıktır.
           </p>
         </div>
 
@@ -61,6 +66,7 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({ onYe
                 <Phone className="w-4 h-4 text-purple-400 absolute left-3 top-3" />
                 <input
                   type="tel"
+                  autoComplete="tel"
                   value={telefon}
                   onChange={(e) => {
                     setHataMesaji('');
@@ -80,16 +86,25 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({ onYe
               <div className="relative">
                 <KeyRound className="w-4 h-4 text-purple-400 absolute left-3 top-3" />
                 <input
-                  type="password"
+                  type={sifreGorunur ? 'text' : 'password'}
+                  autoComplete="current-password"
                   value={sifre}
                   onChange={(e) => {
                     setHataMesaji('');
                     setSifre(e.target.value);
                   }}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#2D0F34] border border-purple-800 text-white text-sm focus:outline-hidden focus:border-amber-400"
+                  className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-[#2D0F34] border border-purple-800 text-white text-sm focus:outline-hidden focus:border-amber-400"
                   required
                 />
+                <button
+                  type="button"
+                  onClick={() => setSifreGorunur((g) => !g)}
+                  className="absolute right-2.5 top-2.5 p-1 text-purple-300 hover:text-amber-300 cursor-pointer"
+                  aria-label={sifreGorunur ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                >
+                  {sifreGorunur ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
@@ -103,7 +118,7 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({ onYe
             <button
               type="submit"
               disabled={yukleniyor || !telefon.trim() || !sifre.trim()}
-              className="w-full py-3.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-purple-950 font-black text-sm rounded-xl transition-all cursor-pointer shadow-lg disabled:opacity-40"
+              className="w-full min-h-[44px] py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-purple-950 font-black text-sm rounded-xl transition-all cursor-pointer shadow-lg disabled:opacity-40"
             >
               {yukleniyor ? 'Doğrulanıyor...' : 'Yönetim Masasına Giriş Yap'}
             </button>
@@ -111,14 +126,10 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({ onYe
         )}
 
         <div className="pt-2 border-t border-purple-950/80 flex justify-between items-center text-xs text-gray-400">
-          <button
-            type="button"
-            onClick={() => panelDegistir('vitrin')}
-            className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Vitrini İncele</span>
-          </button>
+          <span className="flex items-center gap-1.5 text-purple-300/80">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Korumalı Oturum</span>
+          </span>
           {!sifirlamaModu && (
             <button
               type="button"
@@ -136,7 +147,9 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({ onYe
 
 export const patronGirisOnayliMi = (aktifKullanici?: Kullanici | null): boolean => {
   if (typeof window === 'undefined') return false;
-  if (!sessionStorage.getItem(GUVENLIK_ANAHTARI)) return false;
+  const muhur =
+    sessionStorage.getItem(GUVENLIK_ANAHTARI) || localStorage.getItem(GUVENLIK_ANAHTARI);
+  if (!muhur) return false;
   if (aktifKullanici !== undefined) {
     return yonetimYetkisiVarMi(aktifKullanici?.rol);
   }

@@ -49,7 +49,7 @@ import paketBilgisi from '@/package.json';
 type YonetimSekmesi = MobilAnaSekmeKimligi;
 
 export const YonetimPaneli: React.FC = () => {
-  const { cikisYap, panelDegistir } = kullaniciHafizasiKullan();
+  const { cikisYap } = kullaniciHafizasiKullan();
   const gosterilenSurum = uygulamaSurumuGetir()?.surumAdi || paketBilgisi.version;
   const [aktifSekme, setAktifSekme] = useState<YonetimSekmesi>('mutfaklar');
   const [mobilMenuAcik, setMobilMenuAcik] = useState<boolean>(false);
@@ -244,12 +244,14 @@ export const YonetimPaneli: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              setMobilMenuAcik(false);
               cikisYap();
-              panelDegistir('vitrin');
             }}
-            className="hidden sm:flex min-h-[40px] px-2.5 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/50 text-rose-300 text-xs font-bold cursor-pointer items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="flex min-w-[40px] min-h-[40px] px-2.5 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/50 text-rose-300 text-xs font-bold cursor-pointer items-center justify-center gap-1.5 transition-colors whitespace-nowrap active:scale-95"
+            title="Güvenli Çıkış"
+            aria-label="Güvenli Çıkış"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-4 h-4 shrink-0" />
             <span className="text-[11px]">Çıkış</span>
           </button>
           <button
@@ -266,7 +268,7 @@ export const YonetimPaneli: React.FC = () => {
       {/* Kenar Çubuğu (Sidebar - Mobilde tam ekran üstü kaydırılabilir çekmece, masaüstünde sabit sol panel) */}
       <aside className={`w-full lg:w-72 bg-[#14061A] border-r border-[#34113B] flex-col justify-between p-4 lg:p-6 shrink-0 ${
         mobilMenuAcik
-          ? 'flex fixed inset-x-0 top-[61px] bottom-0 z-40 overflow-y-auto pb-24 lg:static lg:inset-auto lg:bottom-auto lg:z-auto lg:overflow-visible lg:pb-6'
+          ? 'flex fixed inset-x-0 top-[61px] bottom-[60px] z-50 overflow-y-auto pb-6 lg:static lg:inset-auto lg:bottom-auto lg:z-auto lg:overflow-visible lg:pb-6'
           : 'hidden lg:flex'
       }`}>
         <div className="space-y-6">
@@ -332,8 +334,11 @@ export const YonetimPaneli: React.FC = () => {
         <div className="pt-3 border-t border-purple-950/80 space-y-1.5">
           <button
             type="button"
-            onClick={cikisYap}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-900/40 text-xs font-bold transition-all cursor-pointer"
+            onClick={() => {
+              setMobilMenuAcik(false);
+              cikisYap();
+            }}
+            className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-900/40 text-xs font-bold transition-all cursor-pointer active:scale-95"
           >
             <LogOut className="w-4 h-4" />
             <span>Güvenli Çıkış</span>

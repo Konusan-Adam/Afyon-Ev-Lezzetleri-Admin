@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   PatronGuvenlikKapisi,
   patronGirisOnayliMi,
@@ -13,6 +13,13 @@ import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 export const PatronKapisi: React.FC = () => {
   const { aktifKullanici } = kullaniciHafizasiKullan();
   const [, setGirisAnahtari] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const oturumDegisti = () => setGirisAnahtari((s) => s + 1);
+    window.addEventListener('afyon_oturum_degisti', oturumDegisti);
+    return () => window.removeEventListener('afyon_oturum_degisti', oturumDegisti);
+  }, []);
 
   if (!patronGirisOnayliMi(aktifKullanici)) {
     return <PatronGuvenlikKapisi onYetkilendirildi={() => setGirisAnahtari((s) => s + 1)} />;

@@ -7,7 +7,7 @@ import { OrtakSepetSaglayici } from './OrtakHavuz/OrtakSepetHafizasi';
 import { TeslimatSaglayici } from './OrtakHavuz/TeslimatHafizasi';
 import { OzelOzelliklerSaglayici } from './OrtakHavuz/OzelOzelliklerHafizasi';
 import { OnSiparisSaglayici } from './OrtakHavuz/OnSiparisHafizasi';
-import { YonetimPaneli } from './VitrinOdasi/YonetimPaneli/YonetimPaneli';
+import { PatronKapisi } from './GirisKapisi/PatronKapisi';
 
 export default function App() {
   return (
@@ -20,7 +20,7 @@ export default function App() {
                 <OzelOzelliklerSaglayici>
                   <OnSiparisSaglayici>
                     <main className="min-h-screen bg-[#0C020E]">
-                      <YonetimPaneli />
+                      <PatronKapisi />
                     </main>
                   </OnSiparisSaglayici>
                 </OzelOzelliklerSaglayici>
