@@ -436,6 +436,8 @@ async function calistir() {
     apkDosyaAdi: kimlikBilgisi.apkDosyaAdi,
     surumKodu: kimlikBilgisi.surumKodu,
     surumAdi: kimlikBilgisi.surumAdi,
+    githubReleaseTag: process.env.VITE_GITHUB_RELEASE_TAG || null,
+    githubReleaseId: process.env.VITE_GITHUB_RELEASE_ID || null,
     minSdk: kimlikBilgisi.minSdk,
     targetSdk: kimlikBilgisi.targetSdk,
     boyutByte: signedApk.length,

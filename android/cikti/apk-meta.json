@@ -3,13 +3,15 @@
   "paketKimligi": "com.afyonevlezzetleri.admin",
   "uygulamaAdi": "Afyon Patron",
   "apkDosyaAdi": "afyon-admin.apk",
-  "surumKodu": 10031,
-  "surumAdi": "1.0.31",
+  "surumKodu": 10032,
+  "surumAdi": "1.0.32",
+  "githubReleaseTag": null,
+  "githubReleaseId": null,
   "minSdk": 24,
   "targetSdk": 34,
-  "boyutByte": 5107534,
-  "boyutMb": 4.87,
-  "sha256": "7f9c154bd4074fe7b4019aa8d6ab6c69fd3ddfc110cbd96ea7faf487d80004aa",
+  "boyutByte": 5182101,
+  "boyutMb": 4.94,
+  "sha256": "1cecffa9e03bbb183b56022d585cd42a3a42225fb44702e707b0594a3adeb77b",
   "imzaliMi": true,
   "imzaAraci": "apk_sign_ts",
   "imzaYontemleri": [
@@ -19,8 +21,8 @@
   ],
   "imzaBlokBoyutu": 3218,
   "derlemeModu": "mevcut-sablon-guncelleme",
-  "webDosyaSayisi": 44,
+  "webDosyaSayisi": 45,
   "gomuluApkSayisi": 0,
   "indirmeYolu": "/api/apk/indir/afyon-admin.apk",
-  "olusturmaTarihi": "2026-12-04T15:18:23.049Z"
+  "olusturmaTarihi": "2026-12-05T19:09:18.547Z"
 }

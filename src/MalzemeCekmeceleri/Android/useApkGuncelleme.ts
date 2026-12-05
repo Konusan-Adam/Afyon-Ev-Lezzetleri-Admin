@@ -60,26 +60,32 @@ export function githubRepoNormalizeEt(girdi: string): string {
 function semverAyikla(...kaynaklar: Array<string | undefined | null>): string | null {
   for (const kaynak of kaynaklar) {
     if (!kaynak) continue;
-    const eslesme = kaynak.match(/v?(\d+\.\d+\.\d+)/i);
+    const eslesme = kaynak.match(/(?:^|[^0-9.])v?(\d+\.\d+\.\d+)(?:[^0-9.]|$)/i);
     if (eslesme?.[1]) return eslesme[1];
   }
   return null;
 }
 
-function etiketSirasiAyikla(metin?: string | null): number | null {
+function sayiVektoruAyikla(metin?: string | null): number[] | null {
   if (!metin) return null;
-  const eslesme = metin.trim().match(/(?:^|[^0-9])(\d+)$/);
-  return eslesme ? parseInt(eslesme[1], 10) : null;
+  const eslesmeler = metin.match(/\d+/g);
+  if (!eslesmeler || eslesmeler.length === 0) return null;
+  return eslesmeler.map((n) => parseInt(n, 10));
+}
+
+function vektorKarsilastir(a: number[], b: number[]): number {
+  const enUzun = Math.max(a.length, b.length);
+  for (let i = 0; i < enUzun; i++) {
+    const fark = (a[i] || 0) - (b[i] || 0);
+    if (fark !== 0) return fark;
+  }
+  return 0;
 }
 
 function surumKarsilastir(yeni: string, mevcut: string): number {
   const a = yeni.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
   const b = mevcut.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const fark = (a[i] || 0) - (b[i] || 0);
-    if (fark !== 0) return fark;
-  }
-  return 0;
+  return vektorKarsilastir(a, b);
 }
 
 export function surumEtiketiBicimle(etiket: string): string {
@@ -201,6 +207,26 @@ export function useApkGuncelleme() {
         setGithubRepo(etkinRepo);
 
         if (etkinRepo) {
+          type GithubRelease = {
+            id?: number;
+            draft?: boolean;
+            tag_name?: string;
+            name?: string;
+            body?: string;
+            published_at?: string;
+            created_at?: string;
+            assets?: Array<{
+              id?: number;
+              name?: string;
+              browser_download_url?: string;
+              updated_at?: string;
+              created_at?: string;
+            }>;
+          };
+
+          let release: GithubRelease | null = null;
+          let sonStatus = 0;
+
           const ghYanit = await fetch(
             `https://api.github.com/repos/${etkinRepo}/releases/latest`,
             {
@@ -208,65 +234,124 @@ export function useApkGuncelleme() {
               cache: 'no-store',
             }
           );
+          sonStatus = ghYanit.status;
 
           if (ghYanit.ok) {
-            const release = (await ghYanit.json()) as {
-              id?: number;
-              tag_name?: string;
-              name?: string;
-              body?: string;
-              published_at?: string;
-              assets?: Array<{
-                name?: string;
-                browser_download_url?: string;
-                updated_at?: string;
-              }>;
-            };
+            release = (await ghYanit.json()) as GithubRelease;
+          } else if (ghYanit.status === 404) {
+            const listeYanit = await fetch(
+              `https://api.github.com/repos/${etkinRepo}/releases?per_page=5`,
+              {
+                headers: { Accept: 'application/vnd.github+json' },
+                cache: 'no-store',
+              }
+            );
+            sonStatus = listeYanit.status;
+            if (listeYanit.ok) {
+              const liste = (await listeYanit.json()) as GithubRelease[];
+              if (Array.isArray(liste)) {
+                release =
+                  liste.find(
+                    (r) =>
+                      !r.draft &&
+                      Array.isArray(r.assets) &&
+                      r.assets.some((a) => a.name?.toLowerCase().endsWith('.apk'))
+                  ) ||
+                  liste.find((r) => !r.draft) ||
+                  null;
+              }
+            }
+          }
+
+          if (release) {
             const varliklar = Array.isArray(release.assets) ? release.assets : [];
+            const apkVarliklar = varliklar.filter((a) =>
+              a.name?.toLowerCase().endsWith('.apk')
+            );
             const apkVarlik =
-              varliklar.find((a) => a.name?.toLowerCase() === 'afyon-admin.apk') ||
-              varliklar.find((a) => a.name?.toLowerCase().endsWith('.apk')) ||
+              apkVarliklar.find((a) => a.name?.toLowerCase() === 'afyon-admin.apk') ||
+              [...apkVarliklar].sort(
+                (a, b) =>
+                  (Date.parse(b.updated_at || b.created_at || '') || 0) -
+                  (Date.parse(a.updated_at || a.created_at || '') || 0)
+              )[0] ||
               null;
 
-            const semver = semverAyikla(release.tag_name, release.name, release.body);
+            const semver = semverAyikla(release.tag_name, release.name);
             const gorunenEtiket =
-              semver || (release.tag_name ? release.tag_name.replace(/^v/i, '') : null);
+              semver ||
+              release.tag_name?.trim() ||
+              release.name?.trim() ||
+              (apkVarlik ? 'Güncel' : null);
 
             if (apkVarlik?.browser_download_url && gorunenEtiket) {
-              const yayinTarihi = apkVarlik.updated_at || release.published_at || '';
-              const releaseAnahtari = `${release.id || release.tag_name}:${yayinTarihi}`;
+              const yayinTarihi =
+                apkVarlik.updated_at ||
+                release.published_at ||
+                apkVarlik.created_at ||
+                release.created_at ||
+                '';
+              const releaseAnahtari = `${release.id || release.tag_name}:${apkVarlik.id || ''}:${yayinTarihi}`;
               const kuruluAnahtar = kuruluReleaseAnahtariniOku(kuruluSurum?.surumKodu);
 
-              let yeniMi = false;
+              const yayinMs = Date.parse(yayinTarihi);
+              const derlemeMs = Date.parse(DERLEME_ZAMANI);
+              const varlikSonradanYuklendi =
+                Number.isFinite(yayinMs) &&
+                Number.isFinite(derlemeMs) &&
+                yayinMs > derlemeMs + 300_000;
+
               const ayniCiReleaseMi =
-                (envReleaseId && release.id && envReleaseId === String(release.id)) ||
-                (envReleaseTag &&
-                  release.tag_name &&
-                  envReleaseTag.toLowerCase() === release.tag_name.toLowerCase());
+                !varlikSonradanYuklendi &&
+                Boolean(
+                  (envReleaseId && release.id && envReleaseId === String(release.id)) ||
+                    (envReleaseTag &&
+                      release.tag_name &&
+                      envReleaseTag.trim().toLowerCase() ===
+                        release.tag_name.trim().toLowerCase())
+                );
+
+              let yeniMi = false;
 
               if (!ayniCiReleaseMi && kuruluAnahtar !== releaseAnahtari) {
                 if (semver && kuruluSurum?.surumAdi) {
-                  yeniMi = surumKarsilastir(semver, kuruluSurum.surumAdi) > 0;
-                } else if (envReleaseTag && release.tag_name) {
-                  const uzakSira = etiketSirasiAyikla(release.tag_name);
-                  const kuruluSira = etiketSirasiAyikla(envReleaseTag);
-                  if (uzakSira !== null && kuruluSira !== null) {
-                    yeniMi = uzakSira > kuruluSira;
+                  const semverFark = surumKarsilastir(semver, kuruluSurum.surumAdi);
+                  if (semverFark > 0) {
+                    yeniMi = true;
+                  } else if (semverFark === 0) {
+                    yeniMi =
+                      Number.isFinite(yayinMs) && Number.isFinite(derlemeMs)
+                        ? yayinMs > derlemeMs + 30_000
+                        : Boolean(envReleaseId && release.id && envReleaseId !== String(release.id));
                   } else {
-                    const yayinMs = Date.parse(yayinTarihi);
-                    const derlemeMs = Date.parse(DERLEME_ZAMANI);
+                    yeniMi = false;
+                  }
+                } else if (envReleaseTag && release.tag_name) {
+                  const uzakVektor = sayiVektoruAyikla(release.tag_name);
+                  const kuruluVektor = sayiVektoruAyikla(envReleaseTag);
+                  if (uzakVektor && kuruluVektor) {
+                    const vektorFark = vektorKarsilastir(uzakVektor, kuruluVektor);
+                    if (vektorFark > 0) {
+                      yeniMi = true;
+                    } else if (vektorFark < 0) {
+                      yeniMi = false;
+                    } else {
+                      yeniMi =
+                        Number.isFinite(yayinMs) && Number.isFinite(derlemeMs)
+                          ? yayinMs > derlemeMs + 30_000
+                          : true;
+                    }
+                  } else {
                     yeniMi =
                       Number.isFinite(yayinMs) && Number.isFinite(derlemeMs)
                         ? yayinMs > derlemeMs - 60_000
                         : true;
                   }
                 } else {
-                  const yayinMs = Date.parse(yayinTarihi);
-                  const derlemeMs = Date.parse(DERLEME_ZAMANI);
                   yeniMi =
                     Number.isFinite(yayinMs) && Number.isFinite(derlemeMs)
                       ? yayinMs > derlemeMs + 15_000
-                      : false;
+                      : !Number.isFinite(derlemeMs);
                 }
               }
 
@@ -289,12 +374,12 @@ export function useApkGuncelleme() {
             setGithubYayinTarihi(null);
             setGithubReleaseAnahtari(null);
             setGithubGuncellemeHazir(false);
-            if (ghYanit.status === 404) {
+            if (sonStatus === 404) {
               setHata('GitHub deposunda henüz yayınlanmış (Release) APK bulunamadı.');
-            } else if (ghYanit.status === 403) {
+            } else if (sonStatus === 403) {
               setHata('GitHub API istek sınırına ulaşıldı. Bir süre sonra tekrar deneyin.');
             } else {
-              setHata(`GitHub sürüm kontrolü başarısız (HTTP ${ghYanit.status}).`);
+              setHata(`GitHub sürüm kontrolü başarısız (HTTP ${sonStatus}).`);
             }
           }
         } else {
