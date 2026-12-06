@@ -2,10 +2,6 @@ export function ibanTemizle(iban: string): string {
   return (iban || '').replace(/\s+/g, '').toUpperCase();
 }
 
-export function ibanFormatla(iban: string): string {
-  const temiz = ibanTemizle(iban);
-  return temiz.replace(/(.{4})/g, '$1 ').trim();
-}
 
 export function ibanGecerliMi(iban: string): { gecerli: boolean; hata?: string } {
   const temiz = ibanTemizle(iban);

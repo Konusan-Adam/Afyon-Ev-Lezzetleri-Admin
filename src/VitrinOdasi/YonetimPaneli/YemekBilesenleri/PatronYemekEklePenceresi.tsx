@@ -4,8 +4,9 @@ import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { type Yemek, type Mutfak } from '@/src/veritabani/VeriTipleri';
-import { type SecenekGrubu, porsiyonBelirle } from '@/src/MalzemeCekmeceleri';
-import { YemekSecenekDuzenleyici } from '@/src/VitrinOdasi/Bilesenler';
+import { type SecenekGrubu } from '@/src/MalzemeCekmeceleri/UrunSecenekleri/UrunSecenekleriTipleri';
+import { porsiyonBelirle } from '@/src/MalzemeCekmeceleri/OnSiparisVePorsiyon/PorsiyonServisi';
+import { YemekSecenekDuzenleyici } from '@/src/VitrinOdasi/Bilesenler/UrunSecenekleri/YemekSecenekDuzenleyici';
 import { YemekGorselSecici } from '@/src/VitrinOdasi/MutfakPaneli/YemekGorselSecici';
 
 interface PatronYemekEklePenceresiOzellikleri {

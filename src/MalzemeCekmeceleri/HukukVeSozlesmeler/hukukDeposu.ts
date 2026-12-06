@@ -1,11 +1,10 @@
-import { HukukiSozlesme, HukukiOnayLogu, CerezTercihleri, SozlesmeTuru } from './tipler';
+import { HukukiSozlesme, HukukiOnayLogu, SozlesmeTuru } from './tipler';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonGetir, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { hukukiDelilDamgalaVeKaydet } from './hukukiDelilServisi';
 
 const YEREL_SOZLESMELER_ANAHTARI = 'afyon_hukuki_sozlesmeler_v3';
 const YEREL_LOGLAR_ANAHTARI = 'afyon_hukuki_onay_loglari_v2';
-const YEREL_CEREZ_ANAHTARI = 'afyon_cerez_tercihleri_v1';
 const SILINEN_SOZLESMELER_ANAHTARI = 'afyon_silinen_sozlesmeler_v1';
 
 export const VARSAYILAN_SOZLESMELER: Record<string, HukukiSozlesme> = {
@@ -124,6 +123,21 @@ MADDE 3 - CAYMA HAKKI İSTİSNASI
     konum: 'genel',
     silinebilirMi: false,
     icerik: `Afyon Ev Lezzetleri olarak sitemizde güvenli bir alışveriş deneyimi sunmak amacıyla zorunlu ve analitik çerezler kullanmaktayız.`
+  },
+  iptal_iade_kosullari: {
+    tur: 'iptal_iade_kosullari',
+    baslik: 'Sipariş İptal, İade ve Değişim Şartları',
+    kisaBaslik: 'İptal ve İade Şartları',
+    versiyon: '1.0.0',
+    guncellenmeTarihi: '2026-10-19',
+    zorunluMu: true,
+    konum: 'siparis',
+    silinebilirMi: false,
+    icerik: `MADDE 1 - SİPARİŞ İPTALİ
+Mutfak tarafından henüz hazırlanmaya başlanmamış (Onay Bekleyen) siparişler müşteri tarafından cezasız iptal edilebilir. Hazırlığa başlanmış siparişlerde gıda zayiatı nedeniyle ücret iadesi yapılmaz.
+
+MADDE 2 - TESLİMAT HATASI VE İADE
+Gelen siparişte dökülme, soğuk/yanık ürün veya eksik teslimat tespit edildiğinde anlık görsel kanıt ile bildirim yapılmalı; onay durumunda telafi veya ücret iadesi sağlanır.`
   }
 };
 
@@ -336,30 +350,4 @@ export const hukukiLogKaydet = (logVerisi: Omit<HukukiOnayLogu, 'kimlik' | 'tari
   }
 
   return yeniLog;
-};
-
-export const cerezTercihleriniGetir = (): CerezTercihleri | null => {
-  try {
-    const kayitli = localStorage.getItem(YEREL_CEREZ_ANAHTARI);
-    if (kayitli) {
-      return JSON.parse(kayitli);
-    }
-  } catch (e) {
-    console.warn('Çerez tercihleri okunamadı:', e);
-  }
-  return null;
-};
-
-export const cerezTercihleriniKaydet = (tercihler: CerezTercihleri): void => {
-  try {
-    localStorage.setItem(YEREL_CEREZ_ANAHTARI, JSON.stringify(tercihler));
-    hukukiLogKaydet({
-      sozlesmeTuru: 'cerez_politikasi',
-      sozlesmeVersiyonu: '1.0.0',
-      islemTuru: 'cerez_onayi',
-      onaylandiMi: tercihler.onaylandi
-    });
-  } catch (e) {
-    console.error('Çerez tercihleri kaydedilemedi:', e);
-  }
 };

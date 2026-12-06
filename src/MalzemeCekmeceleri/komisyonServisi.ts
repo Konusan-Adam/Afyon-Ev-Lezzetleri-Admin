@@ -6,14 +6,6 @@ export interface MutfakFinansBilgisi {
   giris_ucreti_durumu?: GirisUcretiDurumu | string;
 }
 
-export const mutfakKomisyonKuraliniBul = (
-  ayarlar: KomisyonAyarTipi[],
-  mutfakId: string
-): KomisyonAyarTipi | undefined => {
-  const mutfakAyari = ayarlar.find((a) => a.tip === 'mutfak' && a.hedefId === mutfakId && a.aktif_mi);
-  const genelAyar = ayarlar.find((a) => a.tip === 'genel' && a.aktif_mi);
-  return mutfakAyari || genelAyar;
-};
 
 export const komisyonHesapla = (
   urunTutari: number,

@@ -11,7 +11,6 @@ import { hakedistenFaturaKes } from './Finans/otomatikFaturaUretici';
 import { talepOdemeHareketiKaydet } from './Finans/hakedisDefteriServisi';
 import { hukukiDelilDamgalaVeKaydet } from './HukukVeSozlesmeler/hukukiDelilServisi';
 
-export const BASLANGIC_HAKEDIS_TALEPLERI: HakedisCekimTalebi[] = [];
 
 export function useCanliHakedisTalepleri() {
   const [talepler, setTalepler] = useState<HakedisCekimTalebi[]>([]);

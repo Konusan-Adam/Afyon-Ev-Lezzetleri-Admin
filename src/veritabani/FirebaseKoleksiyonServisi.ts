@@ -3,8 +3,7 @@ import {
   getDocs, 
   getDoc,
   doc, 
-  setDoc, 
-  addDoc,
+  setDoc,
   deleteDoc,
   onSnapshot
 } from 'firebase/firestore';
@@ -135,21 +134,5 @@ export async function belgeSil(koleksiyonAdi: string, belgeId: string): Promise<
       console.error(`Firebase ${koleksiyonAdi} silme hatası:`, hata);
     }
     return false;
-  }
-}
-
-export async function belgeEkle(koleksiyonAdi: string, veri: any): Promise<string | null> {
-  const temizVeri = tanimsizAlanlariTemizle(veri);
-  try {
-    const kolRef = collection(firebaseVeritabani, koleksiyonAdi);
-    const docRef = await addDoc(kolRef, temizVeri);
-    return docRef.id;
-  } catch (hata) {
-    if (yetkiHatasiMi(hata)) {
-      firestoreYetkiHatasiBildir(hata, IslemTipi.CREATE, koleksiyonAdi);
-    } else {
-      console.error(`Firebase ${koleksiyonAdi} ekleme hatası:`, hata);
-    }
-    return null;
   }
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Users, Search, Wallet, Phone, Mail, Plus, Trash2, Edit3, Check, ShieldAlert, CheckCircle2 } from 'lucide-react';
-import { TestMusteri } from '@/src/veritabani/CanliVeriYardimcisi';
+import { TestMusteri } from '@/src/veritabani/GercekVeriYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 

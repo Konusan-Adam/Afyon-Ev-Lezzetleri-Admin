@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Flame, Sparkles } from 'lucide-react';
-import { KareReklamOgesi } from '@/src/veritabani/CanliVeriYardimcisi';
+import { KareReklamOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { GorselDosyaYukleyici } from './GorselDosyaYukleyici';
 
 interface KareReklamAyarKartiProps {

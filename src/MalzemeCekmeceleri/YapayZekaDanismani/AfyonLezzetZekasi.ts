@@ -5,7 +5,7 @@
 
 import { YemekTipi } from '@/src/veritabani/VeriTipleri';
 import { dinamikEsnafCevabiUret, DinamikCevapSonucu } from './DinamikEsnafMantigi';
-import { suAnkiZamanDilimi } from '@/src/MalzemeCekmeceleri';
+import { suAnkiZamanDilimi } from './ZamanDilimiYardimcisi';
 
 export { dinamikEsnafCevabiUret };
 export type { DinamikCevapSonucu };

@@ -1,29 +1,26 @@
 import React, { useState } from 'react';
 import { FooterAyar, FooterKolon, FooterBaglanti } from '../../MasaustuAltBilgi/footerVeritabani';
-import { Link as LinkIcon, Plus, Trash2, ArrowRight } from 'lucide-react';
+import { Link as LinkIcon, Plus, Trash2, Globe, ExternalLink, Edit3, Check } from 'lucide-react';
+import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
 
 interface Props {
   ayar: FooterAyar;
   guncelle: (yeniAyar: FooterAyar) => void;
 }
 
-const KATEGORI_SECENEKLERI = [
-  { slug: 'Bükme & Hamur', ad: 'Bükme & Hamur' },
-  { slug: 'Yöresel Ev Yemekleri', ad: 'Yöresel Ev Yemekleri' },
-  { slug: 'Mantı & Sarma', ad: 'Mantı & Sarma' },
-  { slug: 'Tatlılar', ad: 'Tatlılar' },
-  { slug: 'Çorbalar', ad: 'Çorbalar' },
-  { slug: 'Tüm Menü', ad: 'Tüm Menü' },
-  { slug: '#', ad: 'Özel / Bağlantısız' }
-];
-
 export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
+  const { kategoriler } = kategorileriGetir();
   const [yeniKolonBaslik, setYeniKolonBaslik] = useState('');
   const [yeniKolonRenk, setYeniKolonRenk] = useState('#FFB703');
 
   // Link ekleme state
   const [linkBasliklari, setLinkBasliklari] = useState<{ [kolonId: string]: string }>({});
+  const [linkAdresleri, setLinkAdresleri] = useState<{ [kolonId: string]: string }>({});
   const [linkKategorileri, setLinkKategorileri] = useState<{ [kolonId: string]: string }>({});
+  const [linkYeniSekme, setLinkYeniSekme] = useState<{ [kolonId: string]: boolean }>({});
+
+  // Açık düzenleme satırları
+  const [duzenlenenLinkId, setDuzenlenenLinkId] = useState<string | null>(null);
 
   const kolonSil = (id: string) => {
     const kopyalar = ayar.kolonlar.filter((k) => k.id !== id);
@@ -43,15 +40,19 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
   };
 
   const linkEkle = (kolonIndex: number, kolonId: string) => {
-    const baslik = linkBasliklari[kolonId] || '';
-    if (!baslik.trim()) return;
-    const kategori = linkKategorileri[kolonId] || 'Bükme & Hamur';
+    const baslik = (linkBasliklari[kolonId] || '').trim();
+    if (!baslik) return;
+    const kategori = linkKategorileri[kolonId] || (kategoriler[0]?.ad || 'Tüm Menü');
+    const hamLink = (linkAdresleri[kolonId] || '').trim();
+    const hedefLink = hamLink || (kategori ? `/kategori/${encodeURIComponent(kategori)}` : '#');
+    const yeniSekme = Boolean(linkYeniSekme[kolonId]);
 
     const yeniLink: FooterBaglanti = {
-      id: 'bg-' + Date.now(),
-      baslik: baslik.trim(),
-      link: '#',
-      kategoriSlug: kategori
+      id: 'bg-' + Date.now() + '-' + Math.random().toString(36).substring(2, 5),
+      baslik,
+      link: hedefLink,
+      kategoriSlug: kategori,
+      yeniSekmedeAc: yeniSekme
     };
 
     const kopyalar = [...ayar.kolonlar];
@@ -59,6 +60,17 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
     guncelle({ ...ayar, kolonlar: kopyalar });
 
     setLinkBasliklari({ ...linkBasliklari, [kolonId]: '' });
+    setLinkAdresleri({ ...linkAdresleri, [kolonId]: '' });
+    setLinkYeniSekme({ ...linkYeniSekme, [kolonId]: false });
+  };
+
+  const linkGuncelle = (kolonIndex: number, linkIndex: number, guncel: Partial<FooterBaglanti>) => {
+    const kopyalar = [...ayar.kolonlar];
+    kopyalar[kolonIndex].baglantilar[linkIndex] = {
+      ...kopyalar[kolonIndex].baglantilar[linkIndex],
+      ...guncel
+    };
+    guncelle({ ...ayar, kolonlar: kopyalar });
   };
 
   const linkSil = (kolonIndex: number, linkIndex: number) => {
@@ -70,10 +82,15 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
   return (
     <div className="p-5 rounded-2xl bg-[#180A1F] border border-[#3E1646] space-y-4">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-purple-950 pb-2">
-        <h4 className="font-bold text-white text-sm flex items-center gap-2">
-          <LinkIcon className="w-4 h-4 text-amber-400" />
-          <span>Footer Dinamik Kolonları & Link Yönetimi</span>
-        </h4>
+        <div>
+          <h4 className="font-bold text-white text-sm flex items-center gap-2">
+            <LinkIcon className="w-4 h-4 text-amber-400" />
+            <span>Footer Dinamik Kolonları & Link Yönetimi</span>
+          </h4>
+          <p className="text-[11px] text-purple-300 mt-0.5">
+            Her link için başlık, web adresi (URL), yönlendirme kategorisi ve yeni sekme ayarını tanımlayın.
+          </p>
+        </div>
         
         {/* Yeni Kolon Ekle */}
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -81,14 +98,14 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
             type="color"
             value={yeniKolonRenk}
             onChange={(e) => setYeniKolonRenk(e.target.value)}
-            className="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-0"
+            className="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-0 shrink-0"
             title="Nokta Rengi"
           />
           <input
             type="text"
             value={yeniKolonBaslik}
             onChange={(e) => setYeniKolonBaslik(e.target.value)}
-            placeholder="Yeni Kolon Adı"
+            placeholder="Yeni Kolon Adı (Örn: MEŞHUR LEZZETLER)"
             className="bg-[#120614] border border-purple-900 rounded-xl px-3 py-1.5 text-xs text-white"
           />
           <button
@@ -102,7 +119,7 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {ayar.kolonlar.map((kolon, kolonIndex) => (
           <div key={kolon.id} className="p-4 rounded-xl bg-[#120614] border border-purple-900/60 space-y-3">
             <div className="flex items-center justify-between border-b border-purple-950 pb-2 gap-2">
@@ -130,66 +147,181 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
                 />
               </div>
 
+              <span className="text-[10px] text-purple-300 font-bold bg-purple-950/80 px-2 py-0.5 rounded">
+                {kolon.baglantilar.length} Link
+              </span>
+
               <button
                 type="button"
                 onClick={() => kolonSil(kolon.id)}
-                className="text-rose-400 hover:text-rose-300 text-xs flex items-center gap-1 cursor-pointer shrink-0"
+                className="text-rose-400 hover:text-rose-300 text-xs flex items-center gap-1 cursor-pointer shrink-0 ml-1"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Sil</span>
+                <span>Kolonu Sil</span>
               </button>
             </div>
 
             {/* Link Listesi */}
-            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-              {kolon.baglantilar.map((link, linkIndex) => (
-                <div key={link.id || linkIndex} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#1E0E22] text-xs">
-                  <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                    <ArrowRight className="w-3 h-3 text-purple-400 shrink-0" />
-                    <span className="text-white font-medium truncate">{link.baslik}</span>
-                    {link.kategoriSlug && (
-                      <span className="text-[10px] text-amber-400/80 bg-amber-500/10 px-1.5 py-0.2 rounded truncate">
-                        {link.kategoriSlug}
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => linkSil(kolonIndex, linkIndex)}
-                    className="text-rose-400 hover:text-rose-300 p-1 cursor-pointer"
-                    title="Linki Sil"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {kolon.baglantilar.length === 0 ? (
+                <div className="p-3 text-center text-xs text-gray-500 border border-dashed border-purple-900/40 rounded-lg">
+                  Bu kolona henüz link eklenmemiş. Aşağıdaki formu kullanarak ekleyebilirsiniz.
                 </div>
-              ))}
+              ) : (
+                kolon.baglantilar.map((link, linkIndex) => {
+                  const linkId = link.id || `bg-${linkIndex}`;
+                  const acikMi = duzenlenenLinkId === linkId;
+
+                  return (
+                    <div key={linkId} className="p-2.5 rounded-lg bg-[#1E0E22] border border-purple-950 text-xs space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                          <Globe className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span className="text-white font-bold truncate">{link.baslik}</span>
+                          <span className="text-[10px] text-purple-300 font-mono bg-black/40 px-1.5 py-0.5 rounded truncate max-w-[150px]">
+                            {link.link || '#'}
+                          </span>
+                          {link.kategoriSlug && link.kategoriSlug !== '#' && (
+                            <span className="text-[10px] text-amber-300/80 bg-amber-500/10 px-1.5 py-0.2 rounded truncate">
+                              {link.kategoriSlug}
+                            </span>
+                          )}
+                          {link.yeniSekmedeAc && (
+                            <span title="Yeni sekmede açılır">
+                              <ExternalLink className="w-3 h-3 text-emerald-400 shrink-0" />
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setDuzenlenenLinkId(acikMi ? null : linkId)}
+                            className="p-1 text-purple-300 hover:text-white cursor-pointer"
+                            title="Linki Düzenle"
+                          >
+                            {acikMi ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Edit3 className="w-3.5 h-3.5" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => linkSil(kolonIndex, linkIndex)}
+                            className="text-rose-400 hover:text-rose-300 p-1 cursor-pointer"
+                            title="Linki Sil"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Genişletilmiş Düzenleme Alanı */}
+                      {acikMi && (
+                        <div className="pt-2 border-t border-purple-900/60 grid grid-cols-1 sm:grid-cols-2 gap-2 animate-fadeIn bg-black/20 p-2 rounded-lg">
+                          <div>
+                            <label className="block text-[10px] text-gray-400 mb-0.5">Link Başlığı</label>
+                            <input
+                              type="text"
+                              value={link.baslik}
+                              onChange={(e) => linkGuncelle(kolonIndex, linkIndex, { baslik: e.target.value })}
+                              className="w-full bg-[#120614] border border-purple-900 rounded px-2 py-1 text-xs text-white"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] text-gray-400 mb-0.5">Hedef URL / Web Linki</label>
+                            <input
+                              type="text"
+                              value={link.link}
+                              placeholder="https://... veya /kategori/..."
+                              onChange={(e) => linkGuncelle(kolonIndex, linkIndex, { link: e.target.value })}
+                              className="w-full bg-[#120614] border border-purple-900 rounded px-2 py-1 text-xs text-amber-300 font-mono"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] text-gray-400 mb-0.5">Kategori Eşleştirmesi</label>
+                            <select
+                              value={link.kategoriSlug || '#'}
+                              onChange={(e) => linkGuncelle(kolonIndex, linkIndex, { kategoriSlug: e.target.value })}
+                              className="w-full bg-[#120614] border border-purple-900 rounded px-2 py-1 text-xs text-purple-300"
+                            >
+                              <option value="#">Özel / Bağımsız Link</option>
+                              {kategoriler.map((kat) => (
+                                <option key={kat.id || kat.ad} value={kat.ad}>{kat.ad}</option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="flex items-center gap-2 pt-4">
+                            <label className="flex items-center gap-1.5 text-[11px] text-purple-200 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(link.yeniSekmedeAc)}
+                                onChange={(e) => linkGuncelle(kolonIndex, linkIndex, { yeniSekmedeAc: e.target.checked })}
+                                className="rounded text-amber-500 focus:ring-0"
+                              />
+                              <span>Yeni sekmede aç (target="_blank")</span>
+                            </label>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
 
             {/* Yeni Link Ekle Formu */}
-            <div className="pt-2 border-t border-purple-950 flex flex-col sm:flex-row items-center gap-2">
-              <input
-                type="text"
-                placeholder="Link Başlığı (Örn: Bükme)"
-                value={linkBasliklari[kolon.id] || ''}
-                onChange={(e) => setLinkBasliklari({ ...linkBasliklari, [kolon.id]: e.target.value })}
-                className="flex-1 w-full sm:w-auto bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1.5 text-xs text-white"
-              />
-              <select
-                value={linkKategorileri[kolon.id] || 'Bükme & Hamur'}
-                onChange={(e) => setLinkKategorileri({ ...linkKategorileri, [kolon.id]: e.target.value })}
-                className="w-full sm:w-auto bg-[#1E0E22] border border-purple-900 rounded-lg px-2 py-1.5 text-xs text-purple-300"
-              >
-                {KATEGORI_SECENEKLERI.map((kat) => (
-                  <option key={kat.slug} value={kat.slug}>{kat.ad}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => linkEkle(kolonIndex, kolon.id)}
-                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-purple-950 hover:bg-purple-800 text-purple-200 font-bold text-xs cursor-pointer shrink-0"
-              >
-                Ekle
-              </button>
+            <div className="pt-2 border-t border-purple-950 space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  placeholder="Link Başlığı (Örn: Haşhaşlı Bükme)"
+                  value={linkBasliklari[kolon.id] || ''}
+                  onChange={(e) => setLinkBasliklari({ ...linkBasliklari, [kolon.id]: e.target.value })}
+                  className="bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Hedef URL (Örn: /kategori/bukme veya https://...)"
+                  value={linkAdresleri[kolon.id] || ''}
+                  onChange={(e) => setLinkAdresleri({ ...linkAdresleri, [kolon.id]: e.target.value })}
+                  className="bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-2 justify-between">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <select
+                    value={linkKategorileri[kolon.id] || (kategoriler[0]?.ad || '#')}
+                    onChange={(e) => setLinkKategorileri({ ...linkKategorileri, [kolon.id]: e.target.value })}
+                    className="flex-1 sm:flex-initial bg-[#1E0E22] border border-purple-900 rounded-lg px-2 py-1.5 text-xs text-purple-300"
+                  >
+                    <option value="#">Özel / Bağımsız Link</option>
+                    {kategoriler.map((kat) => (
+                      <option key={kat.id || kat.ad} value={kat.ad}>{kat.ad}</option>
+                    ))}
+                  </select>
+
+                  <label className="flex items-center gap-1.5 text-[11px] text-purple-300 cursor-pointer whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(linkYeniSekme[kolon.id])}
+                      onChange={(e) => setLinkYeniSekme({ ...linkYeniSekme, [kolon.id]: e.target.checked })}
+                      className="rounded text-amber-500 focus:ring-0"
+                    />
+                    <span>Yeni sekme</span>
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => linkEkle(kolonIndex, kolon.id)}
+                  className="w-full sm:w-auto px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 font-extrabold text-xs cursor-pointer flex items-center justify-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Link Ekle</span>
+                </button>
+              </div>
             </div>
           </div>
         ))}
@@ -197,3 +329,4 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
     </div>
   );
 };
+

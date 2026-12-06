@@ -168,13 +168,14 @@ export function useApkGuncelleme() {
           typeof window !== 'undefined' &&
           window.location.hostname !== 'appassets.androidplatform.net';
 
+        let yerelMetaVeri: ApkMetaBilgisi | null = null;
         if (yereldeSunucuVarMi) {
           try {
             const yerelYanit = await fetch('/api/apk/meta', { cache: 'no-store' });
             const icerikTipi = yerelYanit.headers.get('content-type') || '';
             if (yerelYanit.ok && icerikTipi.includes('application/json')) {
-              const veri = (await yerelYanit.json()) as ApkMetaBilgisi;
-              setMeta(veri);
+              yerelMetaVeri = (await yerelYanit.json()) as ApkMetaBilgisi;
+              setMeta(yerelMetaVeri);
             } else {
               setMeta(null);
             }
@@ -185,20 +186,57 @@ export function useApkGuncelleme() {
           setMeta(null);
         }
 
+        let surumHaritasi: Record<string, number> = {};
         let etkinRepo = zorlaRepo ? githubRepoNormalizeEt(zorlaRepo) : '';
-        if (!etkinRepo) {
-          try {
-            const ayarSnap = await getDoc(doc(db, APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI));
-            const dbRepo = ayarSnap.exists()
-              ? githubRepoNormalizeEt(String(ayarSnap.data()?.githubRepo || ''))
+        try {
+          const ayarSnap = await getDoc(doc(db, APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI));
+          const ayarVeri = ayarSnap.exists() ? ayarSnap.data() : undefined;
+          const hamHarita = ayarVeri?.surumHaritasi;
+          if (hamHarita && typeof hamHarita === 'object') {
+            for (const [k, v] of Object.entries(hamHarita as Record<string, unknown>)) {
+              if (typeof v === 'number' && Number.isFinite(v)) {
+                surumHaritasi[k.toLowerCase()] = v;
+              }
+            }
+          }
+
+          if (!etkinRepo) {
+            const dbRepo = ayarVeri
+              ? githubRepoNormalizeEt(String(ayarVeri.githubRepo || ''))
               : '';
             etkinRepo = dbRepo || envRepo || VARSAYILAN_GITHUB_REPO;
-          } catch (okumaHatasi) {
-            firestoreYetkiHatasiBildir(
-              okumaHatasi,
-              IslemTipi.GET,
-              `${APK_AYAR_KOLEKSIYONU}/${APK_AYAR_BELGESI}`
-            );
+          }
+
+          // Sunucuda yeni bir APK derlendiyse sha256 -> surumKodu eslesmesini bir kez kaydet (en fazla 10 kayit)
+          const yerelSha = yerelMetaVeri?.sha256?.trim().toLowerCase();
+          if (
+            yerelSha &&
+            typeof yerelMetaVeri?.surumKodu === 'number' &&
+            surumHaritasi[yerelSha] !== yerelMetaVeri.surumKodu
+          ) {
+            const guncelHaritaEntries = Object.entries({
+              ...surumHaritasi,
+              [yerelSha]: yerelMetaVeri.surumKodu,
+            })
+              .sort(([, a], [, b]) => b - a)
+              .slice(0, 10);
+            surumHaritasi = Object.fromEntries(guncelHaritaEntries);
+            void setDoc(
+              doc(db, APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI),
+              {
+                surumHaritasi,
+                guncellemeTarihi: new Date().toISOString(),
+              },
+              { merge: true }
+            ).catch(() => {});
+          }
+        } catch (okumaHatasi) {
+          firestoreYetkiHatasiBildir(
+            okumaHatasi,
+            IslemTipi.GET,
+            `${APK_AYAR_KOLEKSIYONU}/${APK_AYAR_BELGESI}`
+          );
+          if (!etkinRepo) {
             etkinRepo = envRepo || VARSAYILAN_GITHUB_REPO;
           }
         }
@@ -216,6 +254,8 @@ export function useApkGuncelleme() {
             assets?: Array<{
               id?: number;
               name?: string;
+              size?: number;
+              digest?: string | null;
               browser_download_url?: string;
               updated_at?: string;
               created_at?: string;
@@ -290,7 +330,11 @@ export function useApkGuncelleme() {
                 apkVarlik.created_at ||
                 release.created_at ||
                 '';
-              const releaseAnahtari = `${release.id || release.tag_name}:${apkVarlik.id || ''}:${yayinTarihi}`;
+              const uzakSha256 = String(apkVarlik.digest || '')
+                .replace(/^sha256:/i, '')
+                .trim()
+                .toLowerCase();
+              const releaseAnahtari = `${release.id || release.tag_name}:${apkVarlik.id || ''}:${uzakSha256 || yayinTarihi}`;
               const kuruluAnahtar = kuruluReleaseAnahtariniOku(kuruluSurum?.surumKodu);
 
               const yayinMs = Date.parse(yayinTarihi);
@@ -310,9 +354,23 @@ export function useApkGuncelleme() {
                         release.tag_name.trim().toLowerCase())
                 );
 
+              const uzakSurumKodu = uzakSha256 ? surumHaritasi[uzakSha256] : undefined;
+              const kuruluShaEslesiyorMu = Boolean(
+                uzakSha256 &&
+                  kuruluSurum?.apkSha256 &&
+                  uzakSha256 === kuruluSurum.apkSha256.trim().toLowerCase()
+              );
+
               let yeniMi = false;
 
-              if (!ayniCiReleaseMi && kuruluAnahtar !== releaseAnahtari) {
+              if (kuruluShaEslesiyorMu) {
+                yeniMi = false;
+              } else if (
+                typeof uzakSurumKodu === 'number' &&
+                typeof kuruluSurum?.surumKodu === 'number'
+              ) {
+                yeniMi = uzakSurumKodu > kuruluSurum.surumKodu;
+              } else if (!ayniCiReleaseMi && kuruluAnahtar !== releaseAnahtari) {
                 if (semver && kuruluSurum?.surumAdi) {
                   const semverFark = surumKarsilastir(semver, kuruluSurum.surumAdi);
                   if (semverFark > 0) {
@@ -448,6 +506,9 @@ export function useApkGuncelleme() {
           { merge: true }
         );
         await simdiKontrolEt(norm);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('afyon_apk_repo_guncellendi'));
+        }
         return true;
       } catch (e) {
         firestoreYetkiHatasiBildir(
@@ -608,6 +669,7 @@ export function useApkGuncelleme() {
     githubIndirmeUrl,
     githubSurumAdi,
     githubYayinTarihi,
+    githubReleaseAnahtari,
     kontrolEdiliyor,
     kaydediliyor,
     indirDurumMesaji,

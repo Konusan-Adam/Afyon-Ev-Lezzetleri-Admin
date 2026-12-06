@@ -6,7 +6,6 @@ import {
   koleksiyonGetir,
   koleksiyonuCanliDinle
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
-import { patronBildirimiEkle } from './PatronBildirimServisi';
 
 export type KacirilanSiparisDurumu = 'yeni' | 'incelendi' | 'donus_yapildi';
 
@@ -52,61 +51,6 @@ export const yerelKacirilanSiparisleriKaydet = (liste: KacirilanSiparis[]) => {
   } catch {}
 };
 
-/**
- * Test modunda sepette onay butonuna basan müşterinin kaçırılan sipariş talebini kaydeder
- * ve patron paneline anında sesli bildirim fırlatır.
- */
-export const kacirilanSiparisKaydet = async (
-  veri: Omit<KacirilanSiparis, 'id' | 'olusturma_tarihi' | 'durum'> &
-    Partial<Pick<KacirilanSiparis, 'durum' | 'olusturma_tarihi'>>
-): Promise<string> => {
-  const yeniId = `kacirilan_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-  const kayit: KacirilanSiparis = {
-    ...veri,
-    id: yeniId,
-    durum: veri.durum || 'yeni',
-    olusturma_tarihi: veri.olusturma_tarihi || new Date().toISOString()
-  };
-
-  // Yerel depoyu güncelle
-  const mevcut = yerelKacirilanSiparisleriGetir();
-  mevcut.unshift(kayit);
-  yerelKacirilanSiparisleriKaydet(mevcut);
-
-  // Canlı Firestore'a kaydet
-  if (canliFirebaseAktifMi()) {
-    try {
-      await belgeKaydet('kacirilan_siparisler', kayit.id, kayit);
-    } catch (hata) {
-      console.warn('Kaçırılan sipariş Firestore kayıt uyarısı:', hata);
-    }
-  }
-
-  // Patron bildirimini tetikle
-  try {
-    const urunOzet = (kayit.urunler || [])
-      .map((u) => `${u.adet}x ${u.baslik}`)
-      .slice(0, 3)
-      .join(', ');
-    const detayMetni = `${kayit.musteri_adi} (${kayit.musteri_telefon}) • ₺${kayit.toplam_tutar.toFixed(2)} • ${urunOzet || 'Ürünler'}`;
-
-    patronBildirimiEkle(
-      'kacirilan_siparis',
-      '⚠️ Kaçırılan Müşteri Siparişi (Test Aşaması)',
-      detayMetni,
-      kayit.id,
-      { hedefSekme: 'kacirilan_siparisler' }
-    );
-  } catch (err) {
-    console.warn('Patron bildirim tetikleme hatası:', err);
-  }
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('afyon_kacirilan_siparis_guncellendi', { detail: kayit }));
-  }
-
-  return yeniId;
-};
 
 /**
  * Kaçırılan sipariş talebinin durumunu günceller ('yeni' | 'incelendi' | 'donus_yapildi')

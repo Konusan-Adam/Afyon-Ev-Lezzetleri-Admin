@@ -24,11 +24,6 @@ export function varyasyonSablonlariniGetir(): VaryasyonSablonu[] {
   return [];
 }
 
-export function kategoriIcinSablonBul(kategoriAdi: string): VaryasyonSablonu | undefined {
-  const sablonlar = varyasyonSablonlariniGetir();
-  const kat = (kategoriAdi || '').toLowerCase();
-  return sablonlar.find((s) => s.kategori.toLowerCase() === kat || kat.includes(s.kategori.toLowerCase()));
-}
 
 export function sablonKaydet(sablon: VaryasyonSablonu): void {
   const mevcut = varyasyonSablonlariniGetir();

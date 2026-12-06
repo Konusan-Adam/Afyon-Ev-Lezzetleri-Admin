@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Layers, Plus, Trash2, Edit3, Check, Sparkles, AlertCircle } from 'lucide-react';
-import { 
-  varyasyonSablonlariniGetir, 
-  sablonKaydet, 
-  sablonSil, 
+import {
+  varyasyonSablonlariniGetir,
+  sablonKaydet,
+  sablonSil,
   type VaryasyonSablonu,
-  type SecenekGrubu
-} from '@/src/MalzemeCekmeceleri';
+} from '@/src/MalzemeCekmeceleri/UrunSecenekleri/SecenekSablonDeposu';
+import { type SecenekGrubu } from '@/src/MalzemeCekmeceleri/UrunSecenekleri/UrunSecenekleriTipleri';
 import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
 
 export const YonetimVaryasyonlar: React.FC = () => {

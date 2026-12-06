@@ -4,7 +4,6 @@ import { GelAlSubesi } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi, firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonGetir, koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
-export const BASLANGIC_GEL_AL_SUBELERI: GelAlSubesi[] = [];
 
 async function subeyeBagliStoklariSil(subeId: string): Promise<void> {
   const temizSubeId = String(subeId || '').trim();

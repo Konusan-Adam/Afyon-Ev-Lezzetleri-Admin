@@ -3,7 +3,7 @@ import { Bike, Phone, ShieldCheck, Award, Wallet, Plus, Trash2, Edit3, CheckCirc
 import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHakedisTalepleri';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
 import { hareketlerdenBakiyeHesapla } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriTipleri';
-import { TestKurye, HakedisCekimTalebi } from '@/src/veritabani/CanliVeriYardimcisi';
+import { TestKurye, HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonGetir, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';

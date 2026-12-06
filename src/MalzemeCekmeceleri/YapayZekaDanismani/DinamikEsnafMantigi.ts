@@ -1,6 +1,6 @@
 import { YemekTipi } from '@/src/veritabani/VeriTipleri';
 import { OneriSecenek } from './LezzetDanismaniTipleri';
-import { suAnkiZamanDilimi } from '@/src/MalzemeCekmeceleri';
+import { suAnkiZamanDilimi } from './ZamanDilimiYardimcisi';
 
 export interface DinamikCevapSonucu {
   cevapMetni: string;

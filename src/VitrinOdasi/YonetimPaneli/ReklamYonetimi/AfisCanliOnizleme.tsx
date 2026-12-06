@@ -1,6 +1,6 @@
 import React from 'react';
 import { Eye, Sparkles, ArrowRight } from 'lucide-react';
-import { AnaAfisAyari } from '@/src/veritabani/CanliVeriYardimcisi';
+import { AnaAfisAyari } from '@/src/veritabani/GercekVeriYardimcisi';
 
 interface AfisCanliOnizlemeProps {
   ayar: AnaAfisAyari;

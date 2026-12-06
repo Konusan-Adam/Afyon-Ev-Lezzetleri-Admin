@@ -12,6 +12,8 @@ export interface AndroidSurumBilgisi {
   surumKodu: number;
   surumAdi: string;
   rol: string;
+  apkSha256?: string;
+  apkBoyutByte?: number;
 }
 
 interface NativeKopruArayuzu {

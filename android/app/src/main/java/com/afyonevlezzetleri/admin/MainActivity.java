@@ -29,10 +29,12 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -337,6 +339,29 @@ public class MainActivity extends Activity {
             }
         }
 
+        private String kuruluApkSha256Hesapla() {
+            try {
+                String kaynakYol = getApplicationInfo().sourceDir;
+                if (kaynakYol == null || kaynakYol.isEmpty()) return "";
+                MessageDigest ozet = MessageDigest.getInstance("SHA-256");
+                try (FileInputStream akis = new FileInputStream(kaynakYol)) {
+                    byte[] tampon = new byte[16384];
+                    int okunan;
+                    while ((okunan = akis.read(tampon)) != -1) {
+                        ozet.update(tampon, 0, okunan);
+                    }
+                }
+                byte[] baytlar = ozet.digest();
+                StringBuilder hex = new StringBuilder(baytlar.length * 2);
+                for (byte b : baytlar) {
+                    hex.append(String.format("%02x", b & 0xff));
+                }
+                return hex.toString();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
         @JavascriptInterface
         public String uygulamaSurumu() {
             try {
@@ -348,6 +373,14 @@ public class MainActivity extends Activity {
                         : bilgi.versionCode);
                 json.put("surumAdi", bilgi.versionName != null ? bilgi.versionName : "1.0.0");
                 json.put("rol", "admin");
+                String sha256 = kuruluApkSha256Hesapla();
+                if (!sha256.isEmpty()) {
+                    json.put("apkSha256", sha256);
+                }
+                String kaynakYol = getApplicationInfo().sourceDir;
+                if (kaynakYol != null && !kaynakYol.isEmpty()) {
+                    json.put("apkBoyutByte", new File(kaynakYol).length());
+                }
                 return json.toString();
             } catch (Exception e) {
                 return "{\"paketKimligi\":\"com.afyonevlezzetleri.admin\",\"surumKodu\":1,\"surumAdi\":\"1.0.0\",\"rol\":\"admin\"}";

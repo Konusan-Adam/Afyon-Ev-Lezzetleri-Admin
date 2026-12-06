@@ -118,44 +118,6 @@ export function degerlendirmeleriGetir(): SiparisDegerlendirmesi[] {
   return yerelDegerlendirmeler.filter(d => !silinenler.includes(d.kimlik));
 }
 
-export function mutfakDegerlendirmeleriniGetir(mutfakId: string): SiparisDegerlendirmesi[] {
-  const tumu = degerlendirmeleriGetir();
-  return tumu.filter((d) => !d.mutfak_id || d.mutfak_id === mutfakId || mutfakId === 'tumu');
-}
-
-export function siparisDegerlendirildiMi(siparisKimligi: string): boolean {
-  const tumu = degerlendirmeleriGetir();
-  return tumu.some((d) => d.siparis_kimligi === siparisKimligi);
-}
-
-export function degerlendirmeKaydet(
-  yeniDegerlendirme: Omit<SiparisDegerlendirmesi, 'kimlik' | 'tarih'>
-): SiparisDegerlendirmesi {
-  const tumu = degerlendirmeleriGetir();
-  const olusturulan: SiparisDegerlendirmesi = {
-    ...yeniDegerlendirme,
-    kimlik: `deg-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-    tarih: 'Az önce'
-  };
-
-  const guncel = [olusturulan, ...tumu];
-  yerelDegerlendirmeler = guncel;
-  try {
-    localStorage.setItem(DEPOLAMA_ANAHTARI, JSON.stringify(guncel));
-  } catch {
-    // Depolama hatası toleransı
-  }
-
-  // Canlı Firebase varsa veritabanına yaz
-  if (canliFirebaseAktifMi()) {
-    belgeKaydet('degerlendirmeler', olusturulan.kimlik, {
-      ...olusturulan,
-      olusturma_tarihi: new Date().toISOString()
-    }).catch(err => console.warn('Firebase değerlendirme kaydetme hatası:', err));
-  }
-
-  return olusturulan;
-}
 
 export async function degerlendirmeOnayGuncelle(kimlik: string, onayliMi: boolean): Promise<boolean> {
   yerelDegerlendirmeler = yerelDegerlendirmeler.map(d => d.kimlik === kimlik ? { ...d, onayli_mi: onayliMi } : d);

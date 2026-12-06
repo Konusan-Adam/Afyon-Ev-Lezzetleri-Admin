@@ -3,7 +3,6 @@ import { AnaAfisOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonGetir, koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
-export const VARSAYILAN_MOBIL_KAMPANYALAR: AnaAfisOgesi[] = [];
 
 export const useKampanyalar = () => {
   const [kampanyalar, setKampanyalar] = useState<AnaAfisOgesi[]>([]);

@@ -1,15 +1,51 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { DownloadCloud, X } from 'lucide-react';
 import {
   surumEtiketiBicimle,
   useApkGuncelleme,
 } from '@/src/MalzemeCekmeceleri/Android/useApkGuncelleme';
 
+const KAPATILAN_UYARI_ANAHTARI = 'afyon_apk_uyari_kapatildi_v1';
+
 export const ApkGuncellemeUyarisi: React.FC = () => {
-  const { guncellemeVarMi, guncelSurumAdi, kuruluSurum, indirVeKur } = useApkGuncelleme();
-  const [gizlendi, setGizlendi] = React.useState(false);
+  const {
+    guncellemeVarMi,
+    guncelSurumAdi,
+    githubReleaseAnahtari,
+    kuruluSurum,
+    indirVeKur,
+    simdiKontrolEt,
+  } = useApkGuncelleme();
+
+  const [kapatilanAnahtar, setKapatilanAnahtar] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    try {
+      return localStorage.getItem(KAPATILAN_UYARI_ANAHTARI) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const yenile = () => void simdiKontrolEt();
+    window.addEventListener('afyon_apk_repo_guncellendi', yenile);
+    return () => window.removeEventListener('afyon_apk_repo_guncellendi', yenile);
+  }, [simdiKontrolEt]);
+
+  const aktifAnahtar = githubReleaseAnahtari || guncelSurumAdi || '';
+  const gizlendi = Boolean(aktifAnahtar && kapatilanAnahtar === aktifAnahtar);
 
   if (!guncellemeVarMi || gizlendi) return null;
+
+  const uyariyiKapat = () => {
+    if (aktifAnahtar && typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(KAPATILAN_UYARI_ANAHTARI, aktifAnahtar);
+      } catch {}
+    }
+    setKapatilanAnahtar(aktifAnahtar || '__kapatildi__');
+  };
 
   return (
     <div className="mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 to-purple-900/40 border border-amber-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -33,7 +69,7 @@ export const ApkGuncellemeUyarisi: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => setGizlendi(true)}
+          onClick={uyariyiKapat}
           aria-label="Uyarıyı kapat"
           className="min-w-[36px] min-h-[36px] rounded-xl bg-purple-950/70 text-gray-300 hover:text-white flex items-center justify-center cursor-pointer"
         >

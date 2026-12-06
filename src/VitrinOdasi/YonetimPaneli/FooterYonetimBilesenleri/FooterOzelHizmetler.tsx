@@ -68,7 +68,15 @@ export const FooterOzelHizmetler: React.FC<Props> = ({ ayar, guncelle }) => {
             type="text"
             value={ozel.ihaleMetni}
             onChange={(e) => guncelleOzel({ ihaleMetni: e.target.value })}
+            placeholder="Başlık Metni"
             className="w-full bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1.5 text-white"
+          />
+          <input
+            type="text"
+            value={ozel.ihaleLinki || ''}
+            onChange={(e) => guncelleOzel({ ihaleLinki: e.target.value })}
+            placeholder="Tıklama Linki (Örn: #ihale veya https://...)"
+            className="w-full bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1 text-[11px] text-amber-300 font-mono"
           />
         </div>
 
@@ -90,7 +98,15 @@ export const FooterOzelHizmetler: React.FC<Props> = ({ ayar, guncelle }) => {
             type="text"
             value={ozel.abonelikMetni}
             onChange={(e) => guncelleOzel({ abonelikMetni: e.target.value })}
+            placeholder="Başlık Metni"
             className="w-full bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1.5 text-white"
+          />
+          <input
+            type="text"
+            value={ozel.abonelikLinki || ''}
+            onChange={(e) => guncelleOzel({ abonelikLinki: e.target.value })}
+            placeholder="Tıklama Linki (Örn: #abonelik veya /abonelik)"
+            className="w-full bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1 text-[11px] text-amber-300 font-mono"
           />
         </div>
 
@@ -112,7 +128,15 @@ export const FooterOzelHizmetler: React.FC<Props> = ({ ayar, guncelle }) => {
             type="text"
             value={ozel.kombinMetni}
             onChange={(e) => guncelleOzel({ kombinMetni: e.target.value })}
+            placeholder="Başlık Metni"
             className="w-full bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1.5 text-white"
+          />
+          <input
+            type="text"
+            value={ozel.kombinLinki || ''}
+            onChange={(e) => guncelleOzel({ kombinLinki: e.target.value })}
+            placeholder="Tıklama Linki (Örn: #kombin veya /kombin)"
+            className="w-full bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1 text-[11px] text-amber-300 font-mono"
           />
         </div>
 
@@ -146,6 +170,13 @@ export const FooterOzelHizmetler: React.FC<Props> = ({ ayar, guncelle }) => {
             onChange={(e) => guncelleOzel({ davetKutusuAltMetin: e.target.value })}
             placeholder="Alt Açıklama (Dükkanınızı açın, kazanın.)"
             className="w-full bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1.5 text-purple-300 text-[11px]"
+          />
+          <input
+            type="text"
+            value={ozel.davetKutusuLinki || ''}
+            onChange={(e) => guncelleOzel({ davetKutusuLinki: e.target.value })}
+            placeholder="Yönlendirme Linki (Örn: /asci-basvuru veya https://...)"
+            className="w-full bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1 text-[11px] text-amber-300 font-mono"
           />
         </div>
       </div>

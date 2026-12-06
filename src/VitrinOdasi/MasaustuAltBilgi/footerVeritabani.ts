@@ -11,6 +11,7 @@ export interface FooterBaglanti {
   baslik: string;
   link: string;
   kategoriSlug?: string;
+  yeniSekmedeAc?: boolean;
 }
 
 export interface FooterKolon {
@@ -32,13 +33,17 @@ export interface FooterOzelHizmetler {
   noktaRengi: string;
   ihaleAktif: boolean;
   ihaleMetni: string;
+  ihaleLinki?: string;
   abonelikAktif: boolean;
   abonelikMetni: string;
+  abonelikLinki?: string;
   kombinAktif: boolean;
   kombinMetni: string;
+  kombinLinki?: string;
   davetKutusuAktif: boolean;
   davetKutusuBaslik: string;
   davetKutusuAltMetin: string;
+  davetKutusuLinki?: string;
 }
 
 export interface FooterIletisim {
@@ -112,13 +117,17 @@ export const VARSAYILAN_FOOTER_AYARI: FooterAyar = {
     noktaRengi: '#A855F7',
     ihaleAktif: true,
     ihaleMetni: 'Özel Menü İhalesi (Toplu Davetler)',
+    ihaleLinki: '#',
     abonelikAktif: true,
     abonelikMetni: 'Haftalık / Aylık Ev Yemeği Aboneliği',
+    abonelikLinki: '#',
     kombinAktif: true,
     kombinMetni: 'Akıllı Hızlı Yemek Kombini',
+    kombinLinki: '#',
     davetKutusuAktif: true,
     davetKutusuBaslik: 'Ev Aşçısı mısınız?',
-    davetKutusuAltMetin: 'Dükkanınızı açın, kazanın.'
+    davetKutusuAltMetin: 'Dükkanınızı açın, kazanın.',
+    davetKutusuLinki: '#'
   },
   iletisim: {
     baslik: 'İLETİŞİM & SİPARİŞ HATTI',
@@ -131,9 +140,12 @@ export const VARSAYILAN_FOOTER_AYARI: FooterAyar = {
   },
   telifMetni: '© 2026 Afyon Ev Lezzetleri A.Ş. • Tüm Hakları Saklıdır.',
   altSozlesmeLinkleri: [
-    { id: 'soz-1', baslik: 'Kullanım Koşulları', tur: 'kullanim_kosullari' },
-    { id: 'soz-2', baslik: 'Gizlilik & KVKK', tur: 'kvkk_aydinlatma' },
-    { id: 'soz-3', baslik: 'Aşçı Hijyen Sözleşmesi', tur: 'hijyen_sozlesmesi' }
+    { id: 'soz-1', baslik: 'Kullanıcı Sözleşmesi', tur: 'kullanici_sozlesmesi' },
+    { id: 'soz-2', baslik: 'Gizlilik & KVKK Aydınlatma', tur: 'kvkk_aydinlatma' },
+    { id: 'soz-3', baslik: 'Aşçı Hijyen & İş Ortaklığı', tur: 'mutfak_kayit_sozlesmesi' },
+    { id: 'soz-4', baslik: 'Mesafeli Satış Sözleşmesi', tur: 'mesafeli_satis' },
+    { id: 'soz-5', baslik: 'Çerez Politikası', tur: 'cerez_politikasi' },
+    { id: 'soz-6', baslik: 'İptal ve İade Şartları', tur: 'iptal_iade_kosullari' }
   ]
 };
 
@@ -163,7 +175,13 @@ export function footerAyarBirlestir(ham?: Partial<FooterAyar> | null): FooterAya
       ? ham.kolonlar
       : VARSAYILAN_FOOTER_AYARI.kolonlar,
     altSozlesmeLinkleri: Array.isArray(ham.altSozlesmeLinkleri)
-      ? ham.altSozlesmeLinkleri
+      ? ham.altSozlesmeLinkleri.map((soz) => {
+          let guncelTur = soz.tur;
+          if (soz.tur === 'kullanim_kosullari') guncelTur = 'kullanici_sozlesmesi';
+          else if (soz.tur === 'hijyen_sozlesmesi') guncelTur = 'mutfak_kayit_sozlesmesi';
+          else if (soz.tur === 'iptal_iade') guncelTur = 'iptal_iade_kosullari';
+          return { ...soz, tur: guncelTur };
+        })
       : VARSAYILAN_FOOTER_AYARI.altSozlesmeLinkleri
   };
 }

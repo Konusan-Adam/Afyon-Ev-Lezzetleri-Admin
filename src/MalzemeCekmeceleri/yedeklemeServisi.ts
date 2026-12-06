@@ -84,16 +84,6 @@ export const yedeklemeAyarlariniKaydet = (ayarlar: YedeklemeAyarlari): void => {
   }
 };
 
-export const otomatikYedeklemeGerekiyorMu = (ayarlar: YedeklemeAyarlari): boolean => {
-  if (!ayarlar.otomatikYedekleme || !ayarlar.hedefUrl || !ayarlar.hedefUrl.startsWith('http')) return false;
-  if (!ayarlar.sonYedeklemeZamaniDamgasi) return true;
-  const gecenSureMs = Date.now() - ayarlar.sonYedeklemeZamaniDamgasi;
-  const periyot = ayarlar.otomatikPeriyot || 'gunluk';
-  if (periyot === 'saatlik') return gecenSureMs >= 1000 * 60 * 60;
-  if (periyot === 'gunluk') return gecenSureMs >= 1000 * 60 * 60 * 24;
-  if (periyot === 'haftalik') return gecenSureMs >= 1000 * 60 * 60 * 24 * 7;
-  return false;
-};
 
 export const tumVeritabaniPaketiniOlustur = async () => {
   const paket: Record<string, any[]> = {};

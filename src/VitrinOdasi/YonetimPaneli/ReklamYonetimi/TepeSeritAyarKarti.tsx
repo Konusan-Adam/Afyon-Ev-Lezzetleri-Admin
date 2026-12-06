@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChefHat, Sparkles } from 'lucide-react';
-import { TepeBantOgesi } from '@/src/veritabani/CanliVeriYardimcisi';
+import { TepeBantOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
 
 interface TepeSeritAyarKartiProps {
   liste: TepeBantOgesi[];

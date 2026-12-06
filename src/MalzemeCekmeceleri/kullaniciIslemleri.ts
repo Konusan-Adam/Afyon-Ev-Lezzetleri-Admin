@@ -1,12 +1,7 @@
 import { Kullanici, KullaniciRolu } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { belgeGetir, belgeKaydet, koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
-import {
-  testKullaniciDogrula,
-  testKullaniciEkle,
-  TestKullaniciKaydi,
-} from '@/src/veritabani/CanliVeriYardimcisi';
-import { telefonGecerliMi } from '@/src/MalzemeCekmeceleri';
+import { telefonGecerliMi } from '@/src/MalzemeCekmeceleri/Dogrulama/telefonDogrulayici';
 import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import {
   kullaniciBelgeIdOlustur,
@@ -84,8 +79,6 @@ export async function veritabaninaKullaniciKaydet(
     askida_mi: false,
     olusturma_tarihi: new Date().toISOString(),
   };
-
-  testKullaniciEkle(kullaniciKaydi as unknown as TestKullaniciKaydi);
 
   if (yeniKullanici.rol === 'musteri') {
     patronBildirimiEkle('yeni_musteri', 'Yeni Müşteri Kaydı', `${kullaniciKaydi.ad_soyad} (${kullaniciKaydi.telefon}) sisteme üye oldu.`);
@@ -182,5 +175,5 @@ export async function veritabanindanKullaniciGirisYaptir(
     }
   }
 
-  return testKullaniciDogrula(standartTelefon, girilenSifre);
+  return null;
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Megaphone, Sparkles } from 'lucide-react';
-import { AnaAfisOgesi } from '@/src/veritabani/CanliVeriYardimcisi';
+import { AnaAfisOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { GorselDosyaYukleyici } from './GorselDosyaYukleyici';
 import { AfisCanliOnizleme } from './AfisCanliOnizleme';
 

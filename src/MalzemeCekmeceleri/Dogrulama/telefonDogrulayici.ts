@@ -218,13 +218,3 @@ export const telefonGecerliMi = (telefon: string): { gecerli: boolean; hata?: st
 
   return { gecerli: true };
 };
-
-/**
- * Veritabanına kaydederken standart '05XXXXXXXXX' formatına çevirir.
- */
-export const telefonuStandartlastir = (telefon: string): string => {
-  let rakamlar = telefonRakamlariniAyikla(telefon);
-  if (rakamlar.startsWith('90')) rakamlar = rakamlar.substring(2);
-  if (!rakamlar.startsWith('0')) rakamlar = '0' + rakamlar;
-  return rakamlar;
-};

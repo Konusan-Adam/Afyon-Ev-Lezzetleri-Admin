@@ -19,58 +19,6 @@ export function yerelSiparisleriGetir(): TestSiparis[] {
   return [];
 }
 
-// Yerel depoya yeni sipariş kaydet / güncelle
-export function yerelSiparisKaydet(siparis: TestSiparis) {
-  try {
-    const mevcutlar = yerelSiparisleriGetir();
-    const index = mevcutlar.findIndex(s => s.id === siparis.id || s.siparis_kodu === siparis.siparis_kodu);
-    if (index >= 0) {
-      mevcutlar[index] = { ...mevcutlar[index], ...siparis };
-    } else {
-      mevcutlar.unshift(siparis);
-    }
-    localStorage.setItem(SIPARIS_YEREL_DEPO_ANAHTARI, JSON.stringify(mevcutlar));
-  } catch {
-    // Depolama hatası toleransı
-  }
-}
-
-// Tüm yerel depolama anahtarlarında sipariş durumunu güncelle
-export function yerelSiparisDurumGuncelle(siparisKimligi: string, yeniDurum: string, durumAciklamasi?: string) {
-  try {
-    const anahtarlar = [
-      SIPARIS_YEREL_DEPO_ANAHTARI,
-      'afyon_aktif_siparisler_v1',
-      'afyon_misafir_siparisleri_v1'
-    ];
-    anahtarlar.forEach(anahtar => {
-      const kayit = localStorage.getItem(anahtar);
-      if (kayit) {
-        const liste = JSON.parse(kayit);
-        if (Array.isArray(liste)) {
-          const guncel = liste.map((s: any) => {
-            if (s.id === siparisKimligi || s.kimlik === siparisKimligi || s.siparis_kodu === siparisKimligi || s.siparisKodu === siparisKimligi) {
-              return {
-                ...s,
-                durum: yeniDurum,
-                durum_aciklamasi: durumAciklamasi || (yeniDurum === 'iptal' ? 'Sipariş İptal Edildi.' : s.durum_aciklamasi),
-                durumAciklamasi: durumAciklamasi || (yeniDurum === 'iptal' ? 'Sipariş İptal Edildi.' : s.durumAciklamasi)
-              };
-            }
-            return s;
-          });
-          localStorage.setItem(anahtar, JSON.stringify(guncel));
-        }
-      }
-    });
-  } catch {}
-}
-
-// Aktif misafir sipariş sayısını getir
-export function aktifMisafirSiparisSayisiGetir(): number {
-  const tumu = yerelSiparisleriGetir();
-  return tumu.filter(s => s.durum !== 'iptal' && s.durum !== 'teslim_edildi').length;
-}
 
 export function useMusteriSiparisleri(musteriId?: string, musteriTelefon?: string) {
   const [siparisler, setSiparisler] = useState<TestSiparis[]>([]);
