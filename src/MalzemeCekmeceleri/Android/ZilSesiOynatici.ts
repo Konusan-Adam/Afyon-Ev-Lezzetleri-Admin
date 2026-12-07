@@ -36,18 +36,52 @@ export const HAZIR_ZIL_SECENEKLERI: HazirZilSecenegi[] = [
 
 let aktifAudioBaglami: AudioContext | null = null;
 let aktifHtmlOynatici: HTMLAudioElement | null = null;
+let sessizTamponOynatildi = false;
 
-function sesBaglamiAl(): AudioContext | null {
+export function sesMotorunuUyandir(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!aktifAudioBaglami) {
-    aktifAudioBaglami = new AudioCtx();
-  }
-  if (aktifAudioBaglami.state === 'suspended') {
-    aktifAudioBaglami.resume().catch(() => {});
-  }
+
+  try {
+    if (!aktifAudioBaglami) {
+      aktifAudioBaglami = new AudioCtx();
+    }
+    if (aktifAudioBaglami.state === 'suspended') {
+      aktifAudioBaglami.resume().catch(() => {});
+    }
+
+    // Tarayıcı ve WebView ses kanalını kilitlemek için 1 defalık sessiz tampon çal
+    if (!sessizTamponOynatildi && aktifAudioBaglami.state === 'running') {
+      sessizTamponOynatildi = true;
+      const buffer = aktifAudioBaglami.createBuffer(1, 1, aktifAudioBaglami.sampleRate);
+      const source = aktifAudioBaglami.createBufferSource();
+      source.buffer = buffer;
+      source.connect(aktifAudioBaglami.destination);
+      source.start(0);
+    }
+  } catch {}
+
   return aktifAudioBaglami;
+}
+
+export function sesMotoruCalisiyorMu(): boolean {
+  return Boolean(aktifAudioBaglami && aktifAudioBaglami.state === 'running');
+}
+
+// Kullanıcının ekrandaki ilk dokunuş/tıklama/tuş hareketinde ses kilidini aç
+if (typeof window !== 'undefined') {
+  const kilidiAc = () => {
+    sesMotorunuUyandir();
+  };
+  window.addEventListener('pointerdown', kilidiAc, { passive: true });
+  window.addEventListener('touchstart', kilidiAc, { passive: true });
+  window.addEventListener('click', kilidiAc, { passive: true });
+  window.addEventListener('keydown', kilidiAc, { passive: true });
+}
+
+function sesBaglamiAl(): AudioContext | null {
+  return sesMotorunuUyandir();
 }
 
 function notaCal(

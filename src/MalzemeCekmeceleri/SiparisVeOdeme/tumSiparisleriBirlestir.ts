@@ -19,13 +19,18 @@ export function siparisleriBirlestir(aktifListe: any[], tamamlananListe: any[]):
   const harita = new Map<string, any>();
   for (const s of aktifListe || []) {
     const anahtar = siparisAnahtari(s);
-    if (anahtar) harita.set(anahtar, s);
+    if (anahtar) {
+      harita.set(anahtar, { ...s, _kaynakKoleksiyonlar: ['siparisler'] });
+    }
   }
   for (const s of tamamlananListe || []) {
     const anahtar = siparisAnahtari(s);
     if (!anahtar) continue;
     const mevcut = harita.get(anahtar);
-    harita.set(anahtar, mevcut ? { ...mevcut, ...s } : s);
+    const kaynaklar = mevcut?._kaynakKoleksiyonlar
+      ? Array.from(new Set([...mevcut._kaynakKoleksiyonlar, 'tamamlanan_siparisler']))
+      : ['tamamlanan_siparisler'];
+    harita.set(anahtar, { ...(mevcut || {}), ...s, _kaynakKoleksiyonlar: kaynaklar });
   }
   return Array.from(harita.values()).sort((a, b) => {
     const tA = String(a?.olusturma_tarihi || a?.teslim_tarihi || '');

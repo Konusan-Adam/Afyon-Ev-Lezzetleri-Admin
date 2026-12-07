@@ -147,7 +147,8 @@ export async function sunucuyaGorselYukle(
   // 2. YÖNTEM: Yerel Express Köprüsü (/api/gorsel-yukle) (Geliştirme ortamı için)
   if (base64Verisi) {
     try {
-      const kopruYaniti = await fetch('/api/gorsel-yukle', {
+      const { yetkiliFetch } = await import('@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi');
+      const kopruYaniti = await yetkiliFetch('/api/gorsel-yukle', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { Layers, Plus, Trash2, Edit3, Check, Sparkles, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Layers, Plus, Trash2, Edit3, Check, Sparkles, AlertCircle, X } from 'lucide-react';
 import {
   varyasyonSablonlariniGetir,
+  varyasyonSablonlariniCanliDinle,
   sablonKaydet,
   sablonSil,
   type VaryasyonSablonu,
@@ -18,6 +19,14 @@ export const YonetimVaryasyonlar: React.FC = () => {
   const [kategori, setKategori] = useState(kategoriler[1]?.ad || 'Hamur İşleri & Bükme');
   const [aciklama, setAciklama] = useState('');
   const [secenekGruplari, setSecenekGruplari] = useState<SecenekGrubu[]>([]);
+  const [islemHatasi, setIslemHatasi] = useState<string | null>(null);
+
+  useEffect(() => {
+    const durdur = varyasyonSablonlariniCanliDinle((canliListe) => {
+      setSablonlar(canliListe);
+    });
+    return () => durdur();
+  }, []);
 
   const listeyiYenile = () => {
     setSablonlar([...varyasyonSablonlariniGetir()]);
@@ -52,9 +61,10 @@ export const YonetimVaryasyonlar: React.FC = () => {
     ]);
   };
 
-  const kaydet = (e: React.FormEvent) => {
+  const kaydet = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!baslik.trim()) return;
+    setIslemHatasi(null);
 
     const id = secilenSablon?.kimlik || secilenSablon?.id || `sablon_${Date.now()}`;
     const kaydedilecek: VaryasyonSablonu = {
@@ -68,16 +78,26 @@ export const YonetimVaryasyonlar: React.FC = () => {
       secenekler: []
     };
 
-    sablonKaydet(kaydedilecek);
+    const basarili = await sablonKaydet(kaydedilecek);
     listeyiYenile();
+    if (!basarili) {
+      setIslemHatasi('Varyasyon şablonu buluta kaydedilemedi. Lütfen tekrar deneyin.');
+      return;
+    }
     setSecilenSablon(null);
     setYeniMod(false);
   };
 
-  const sil = (kimlik: string) => {
-    sablonSil(kimlik);
+  const sil = async (kimlik: string) => {
+    if (!kimlik) return;
+    setIslemHatasi(null);
+    const basarili = await sablonSil(kimlik);
     listeyiYenile();
-    if (secilenSablon?.kimlik === kimlik) {
+    if (!basarili) {
+      setIslemHatasi('Varyasyon şablonu buluttan silinemedi. Lütfen tekrar deneyin.');
+      return;
+    }
+    if ((secilenSablon?.kimlik || secilenSablon?.id) === kimlik) {
       setSecilenSablon(null);
       setYeniMod(false);
     }
@@ -107,6 +127,15 @@ export const YonetimVaryasyonlar: React.FC = () => {
           <Plus className="w-4 h-4" /> Yeni Şablon Ekle
         </button>
       </div>
+
+      {islemHatasi && (
+        <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-500/60 text-rose-200 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{islemHatasi}</span>
+          <button type="button" onClick={() => setIslemHatasi(null)} className="text-rose-300 hover:text-white cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Ana Gövde: Liste ve Form */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">

@@ -1,4 +1,10 @@
 import { SecenekGrubu } from './UrunSecenekleriTipleri';
+import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import {
+  koleksiyonuCanliDinle,
+  belgeKaydet,
+  belgeSil,
+} from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 export interface VaryasyonSablonu {
   id?: string;
@@ -11,6 +17,15 @@ export interface VaryasyonSablonu {
 }
 
 const SABLON_DEPO_ANAHTARI = 'afyon_ev_lezzetleri_varyasyon_sablonlari_v1';
+const KOLEKSIYON_ADI = 'varyasyon_sablonlari';
+
+function yerelSablonlariYaz(liste: VaryasyonSablonu[]) {
+  try {
+    localStorage.setItem(SABLON_DEPO_ANAHTARI, JSON.stringify(liste));
+  } catch {
+    // Depolama hatası durumunda tolerans
+  }
+}
 
 export function varyasyonSablonlariniGetir(): VaryasyonSablonu[] {
   try {
@@ -24,30 +39,62 @@ export function varyasyonSablonlariniGetir(): VaryasyonSablonu[] {
   return [];
 }
 
+export function varyasyonSablonlariniCanliDinle(
+  geriCagirim: (sablonlar: VaryasyonSablonu[]) => void
+): () => void {
+  if (!canliFirebaseAktifMi()) {
+    geriCagirim(varyasyonSablonlariniGetir());
+    return () => {};
+  }
 
-export function sablonKaydet(sablon: VaryasyonSablonu): void {
+  return koleksiyonuCanliDinle<VaryasyonSablonu>(KOLEKSIYON_ADI, (liste) => {
+    const normalizeListe = (liste || []).map((s) => ({
+      ...s,
+      id: s.id || s.kimlik,
+      kimlik: s.kimlik || s.id,
+      secenek_gruplari: Array.isArray(s.secenek_gruplari) ? s.secenek_gruplari : [],
+    }));
+    yerelSablonlariYaz(normalizeListe);
+    geriCagirim(normalizeListe);
+  });
+}
+
+export async function sablonKaydet(sablon: VaryasyonSablonu): Promise<boolean> {
+  const kimlik = String(sablon.kimlik || sablon.id || `sablon_${Date.now()}`);
+  const temizSablon: VaryasyonSablonu = {
+    ...sablon,
+    id: kimlik,
+    kimlik,
+  };
+
   const mevcut = varyasyonSablonlariniGetir();
-  const index = mevcut.findIndex((s) => (s.kimlik || s.id) === (sablon.kimlik || sablon.id));
+  const index = mevcut.findIndex((s) => (s.kimlik || s.id) === kimlik);
   let guncel: VaryasyonSablonu[];
   if (index >= 0) {
     guncel = [...mevcut];
-    guncel[index] = sablon;
+    guncel[index] = temizSablon;
   } else {
-    guncel = [sablon, ...mevcut];
+    guncel = [temizSablon, ...mevcut];
   }
-  try {
-    localStorage.setItem(SABLON_DEPO_ANAHTARI, JSON.stringify(guncel));
-  } catch {
-    // Depo hatası
+  yerelSablonlariYaz(guncel);
+
+  if (canliFirebaseAktifMi()) {
+    return await belgeKaydet(KOLEKSIYON_ADI, kimlik, {
+      ...temizSablon,
+      guncellenme_tarihi: new Date().toISOString(),
+    });
   }
+  return true;
 }
 
-export function sablonSil(sablonKimlik: string): void {
+export async function sablonSil(sablonKimlik: string): Promise<boolean> {
   const mevcut = varyasyonSablonlariniGetir();
   const guncel = mevcut.filter((s) => (s.kimlik || s.id) !== sablonKimlik);
-  try {
-    localStorage.setItem(SABLON_DEPO_ANAHTARI, JSON.stringify(guncel));
-  } catch {
-    // Depo hatası
+  yerelSablonlariYaz(guncel);
+
+  if (canliFirebaseAktifMi() && sablonKimlik) {
+    return await belgeSil(KOLEKSIYON_ADI, sablonKimlik);
   }
+  return true;
 }
+

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { belgeGetir, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { apiUrlOlustur, yetkiliFetch } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 
 export interface PaytrOperasyonAyarlari {
   onlineOdemeAktif: boolean;
@@ -51,7 +52,7 @@ export function useCanliPaytrAyarlari() {
 
 export async function paytrSunucuHazirlikGetir(): Promise<{ yapilandirildi: boolean; testModu: boolean }> {
   try {
-    const yanit = await fetch('/api/paytr/hazirlik');
+    const yanit = await fetch(apiUrlOlustur('/api/paytr/hazirlik'));
     return await yanit.json();
   } catch {
     return { yapilandirildi: false, testModu: true };
@@ -64,7 +65,7 @@ export async function paytrBaglantiTestEt(testModu: boolean): Promise<{
   mesaj: string;
 }> {
   try {
-    const yanit = await fetch('/api/paytr/test', {
+    const yanit = await yetkiliFetch('/api/paytr/test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

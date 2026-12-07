@@ -35,27 +35,11 @@ export interface PatronBildirimi {
 
 const YEREL_PATRON_BILDIRIMLERI_KEY = 'afyon_patron_canli_bildirimler_v1';
 
-// Web Audio API Paylaşımlı Ses Motoru
-let paylasimliAudioContext: AudioContext | null = null;
+import { sesMotorunuUyandir } from './Android/ZilSesiOynatici';
 
 export const sesMotorunuBaslat = () => {
-  if (typeof window === 'undefined') return;
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!paylasimliAudioContext && AudioContextClass) {
-      paylasimliAudioContext = new AudioContextClass();
-    }
-    if (paylasimliAudioContext && paylasimliAudioContext.state === 'suspended') {
-      paylasimliAudioContext.resume();
-    }
-  } catch {}
+  sesMotorunuUyandir();
 };
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('click', sesMotorunuBaslat, { once: false });
-  window.addEventListener('keydown', sesMotorunuBaslat, { once: false });
-  window.addEventListener('touchstart', sesMotorunuBaslat, { once: false });
-}
 
 import { aktifZilSesiniCal } from './Android/AndroidKopruServisi';
 

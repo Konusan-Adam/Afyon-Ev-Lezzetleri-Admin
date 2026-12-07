@@ -9,6 +9,8 @@ import {
   yedekDosyasindanGeriYukle,
   YedeklemeAyarlari 
 } from '@/src/MalzemeCekmeceleri/yedeklemeServisi';
+import { kritikIslemOtpGerekliMi } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
+import { OtpDogrulamaModali } from '../Bilesenler/GuvenlikZirhi/OtpDogrulamaModali';
 
 export const YonetimYedeklemeMerkezi: React.FC = () => {
   const [ayarlar, setAyarlar] = useState<YedeklemeAyarlari>(yedeklemeAyarlariniGetir());
@@ -21,6 +23,7 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
   const [mesaj, setMesaj] = useState<{ tip: 'basarili' | 'hata'; metin: string } | null>(null);
   const [istatistik, setIstatistik] = useState<Record<string, number> | null>(null);
   const [engelliTablolar, setEngelliTablolar] = useState<string[]>([]);
+  const [bekleyenGeriYuklemePaketi, setBekleyenGeriYuklemePaketi] = useState<any>(null);
 
   useEffect(() => {
     let aktif = true;
@@ -260,9 +263,17 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
                   onChange={async (e) => {
                     const dosya = e.target.files?.[0];
                     if (!dosya) return;
-                    setYukleniyor(true);
                     try {
                       const icerik = JSON.parse(await dosya.text());
+                      if (!icerik?.veriPaketi || typeof icerik.veriPaketi !== 'object') {
+                        mesajGoster('hata', 'Seçilen dosya geçerli bir yedek paketi değil.');
+                        return;
+                      }
+                      if (kritikIslemOtpGerekliMi()) {
+                        setBekleyenGeriYuklemePaketi(icerik);
+                        return;
+                      }
+                      setYukleniyor(true);
                       const sonuc = await yedekDosyasindanGeriYukle(icerik);
                       const paket = await tumVeritabaniPaketiniOlustur();
                       setIstatistik(paket.kayitIstatistikleri);
@@ -334,6 +345,25 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
         </div>
 
       </div>
+      <OtpDogrulamaModali
+        acikMi={Boolean(bekleyenGeriYuklemePaketi)}
+        baslik="Veritabanı Geri Yükleme OTP Onayı"
+        aciklama="Seçilen JSON yedek dosyasını canlı veritabanına geri yüklemek kritik bir işlemdir. Devam etmek için 6 haneli Authenticator kodunu giriniz."
+        onKapat={() => setBekleyenGeriYuklemePaketi(null)}
+        onOnaylandi={async () => {
+          if (!bekleyenGeriYuklemePaketi) return;
+          setYukleniyor(true);
+          try {
+            const sonuc = await yedekDosyasindanGeriYukle(bekleyenGeriYuklemePaketi);
+            const paket = await tumVeritabaniPaketiniOlustur();
+            setIstatistik(paket.kayitIstatistikleri);
+            mesajGoster('basarili', `${sonuc.yuklenenKoleksiyon} tablodan ${sonuc.yuklenenKayit} kayıt geri yüklendi.`);
+          } finally {
+            setBekleyenGeriYuklemePaketi(null);
+            setYukleniyor(false);
+          }
+        }}
+      />
     </div>
   );
 };

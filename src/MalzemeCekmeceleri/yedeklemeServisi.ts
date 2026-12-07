@@ -133,6 +133,9 @@ export const yedekDosyasindanGeriYukle = async (
     if (!Array.isArray(kaynak[kol])) continue;
     yuklenenKoleksiyon++;
     for (const kayit of kaynak[kol]) {
+      if (kol === 'kullanicilar' && ['super_admin', 'admin', 'yonetici'].includes(kayit?.rol)) {
+        continue;
+      }
       const temizId = String(kayit?.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
       if (!temizId) continue;
       const basarili = await belgeKaydet(kol, temizId, kayit);
@@ -156,8 +159,10 @@ export const bulutaYedekGonder = async (hedefUrl: string, apiKey?: string): Prom
     });
   };
 
+  const { yetkiliFetch } = await import('@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi');
+
   try {
-    const yanit = await fetch('/api/arsivle', {
+    const yanit = await yetkiliFetch('/api/arsivle', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ hedefUrl: hedefUrl.trim(), apiKey: apiKey?.trim() || '', veriPaketi })

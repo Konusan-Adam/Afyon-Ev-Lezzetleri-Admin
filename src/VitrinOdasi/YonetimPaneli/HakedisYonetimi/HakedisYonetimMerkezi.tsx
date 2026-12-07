@@ -17,6 +17,8 @@ import { HakedisLimitAyarKutusu } from './HakedisLimitAyarKutusu';
 import { HakedisBakiyeLimitListesi } from './HakedisBakiyeLimitListesi';
 import { HakedisHareketDefteriTablosu } from './HakedisHareketDefteriTablosu';
 import { TedarikciHakedisListesi } from './TedarikciHakedisListesi';
+import { kritikIslemOtpGerekliMi } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
+import { OtpDogrulamaModali } from '../../Bilesenler/GuvenlikZirhi/OtpDogrulamaModali';
 
 export const HakedisYonetimMerkezi: React.FC = () => {
   const { talepler, talepDurumGuncelle, topluTalepOde } = useCanliHakedisTalepleri();
@@ -32,6 +34,10 @@ export const HakedisYonetimMerkezi: React.FC = () => {
   const [seciliTekil, setSeciliTekil] = useState<HakedisCekimTalebi | null>(null);
   const [topluModalAcik, setTopluModalAcik] = useState(false);
   const [bilgiMesaji, setBilgiMesaji] = useState('');
+  const [bekleyenOtpIslem, setBekleyenOtpIslem] = useState<{
+    aciklama: string;
+    islem: () => Promise<void>;
+  } | null>(null);
   const aktifPartiNo = useMemo(() => partiNumarasiUret(), [seciliIdler.length]);
 
   const filtrelenmis = talepler.filter(t =>
@@ -43,6 +49,14 @@ export const HakedisYonetimMerkezi: React.FC = () => {
   const seciliTutar = seciliTalepler.reduce((acc, t) => acc + t.tutar, 0);
   const hataliSecimSayisi = seciliTalepler.filter(t => !ibanGecerliMi(t.iban).gecerli || !tcknVknGecerliMi(t.tckn_vkn || '').gecerli).length;
   const bildirimVer = (mesaj: string) => { setBilgiMesaji(mesaj); setTimeout(() => setBilgiMesaji(''), 5000); };
+
+  const kritikOdemeCalistir = async (aciklama: string, islem: () => Promise<void>) => {
+    if (kritikIslemOtpGerekliMi()) {
+      setBekleyenOtpIslem({ aciklama, islem });
+      return;
+    }
+    await islem();
+  };
 
   return (
     <div className="space-y-5 animate-fadeIn">
@@ -162,13 +176,39 @@ export const HakedisYonetimMerkezi: React.FC = () => {
           talep={seciliTekil}
           onKapat={() => setSeciliTekil(null)}
           onOnayla={async (id, not) => {
-            const ok = await talepDurumGuncelle(id, 'odendi', not, true);
-            bildirimVer(ok ? 'Ödeme onaylandı ve Gider Pusulası Fatura Merkezi’ne işlendi.' : 'Ödeme Firestore’a kaydedilemedi.');
+            await kritikOdemeCalistir(
+              `${seciliTekil.mutfak_adi || seciliTekil.kurye_adi || 'Alıcı'} için ${seciliTekil.tutar.toLocaleString('tr-TR')} ₺ hakediş ödemesini onaylamak üzeresiniz.`,
+              async () => {
+                const ok = await talepDurumGuncelle(id, 'odendi', not, true);
+                bildirimVer(ok ? 'Ödeme onaylandı ve Gider Pusulası Fatura Merkezi’ne işlendi.' : 'Ödeme Firestore’a kaydedilemedi.');
+              }
+            );
           }}
         />
       )}
       <TopluOdemeOnayModali acikMi={topluModalAcik} partiNo={aktifPartiNo} seciliSayisi={seciliTalepler.length} seciliTutar={seciliTutar} onKapat={() => setTopluModalAcik(false)}
-        onOnayla={async (not, pusulaKes) => { const n = await topluTalepOde(seciliIdler, aktifPartiNo, not, pusulaKes); setSeciliIdler([]); bildirimVer(`${n} hakediş ödendi olarak işaretlendi (${aktifPartiNo}).`); }} />
+        onOnayla={async (not, pusulaKes) => {
+          const hedefler = [...seciliIdler];
+          await kritikOdemeCalistir(
+            `${hedefler.length} adet hakediş talebi (${seciliTutar.toLocaleString('tr-TR')} ₺) için toplu ödeme onayı vermek üzeresiniz.`,
+            async () => {
+              const n = await topluTalepOde(hedefler, aktifPartiNo, not, pusulaKes);
+              setSeciliIdler([]);
+              bildirimVer(`${n} hakediş ödendi olarak işaretlendi (${aktifPartiNo}).`);
+            }
+          );
+        }} />
+      <OtpDogrulamaModali
+        acikMi={Boolean(bekleyenOtpIslem)}
+        baslik="Finansal Ödeme OTP Onayı"
+        aciklama={bekleyenOtpIslem?.aciklama || ''}
+        onKapat={() => setBekleyenOtpIslem(null)}
+        onOnaylandi={async () => {
+          if (bekleyenOtpIslem) {
+            await bekleyenOtpIslem.islem();
+          }
+        }}
+      />
     </div>
   );
 };

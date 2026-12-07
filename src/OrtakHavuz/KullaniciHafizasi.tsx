@@ -9,7 +9,15 @@ import { yonetimYetkisiVarMi } from '@/src/MalzemeCekmeceleri/Kimlik/kullaniciAn
 import { superAdminHesabiniSenkronizeEt } from '@/src/MalzemeCekmeceleri/Kimlik/superAdminSenkronizasyonu';
 import { androidOturumunuSenkronizeEt } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
 
+import { yonetimJetonunuTemizle } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
+
 export type PanelTipi = 'vitrin' | 'patron' | 'musteri' | 'mutfak' | 'kurye';
+
+function oturumVerisiniTemizle(kullanici: Kullanici | null): Kullanici | null {
+  if (!kullanici) return null;
+  const { sifre: _atilanSifre, ...temiz } = kullanici as Kullanici & { sifre?: string };
+  return temiz as Kullanici;
+}
 
 interface KullaniciHafizaTipi {
   aktifKullanici: Kullanici | null;
@@ -48,7 +56,7 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
   const [aktifKullanici, setAktifKullanici] = useState<Kullanici | null>(() => {
     try {
       const kayitliOturum = localStorage.getItem('afyon_oturum_kullanici');
-      return kayitliOturum ? JSON.parse(kayitliOturum) : null;
+      return kayitliOturum ? oturumVerisiniTemizle(JSON.parse(kayitliOturum)) : null;
     } catch {
       return null;
     }
@@ -80,9 +88,10 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Oturum değiştikçe localStorage ve Android arka plan servisini güncelle
   useEffect(() => {
-    if (aktifKullanici) {
-      localStorage.setItem('afyon_oturum_kullanici', JSON.stringify(aktifKullanici));
-      androidOturumunuSenkronizeEt(aktifKullanici);
+    const temiz = oturumVerisiniTemizle(aktifKullanici);
+    if (temiz) {
+      localStorage.setItem('afyon_oturum_kullanici', JSON.stringify(temiz));
+      androidOturumunuSenkronizeEt(temiz);
     } else {
       localStorage.removeItem('afyon_oturum_kullanici');
       androidOturumunuSenkronizeEt(null);
@@ -125,11 +134,12 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const oturumKullanicisiniAyarla = (kullanici: Kullanici) => {
-    setAktifKullanici(kullanici);
+    const temiz = oturumVerisiniTemizle(kullanici) || kullanici;
+    setAktifKullanici(temiz);
     setPencereAcik(false);
-    roleGorePaneleYonlendir(kullanici);
+    roleGorePaneleYonlendir(temiz);
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('afyon_oturum_degisti', { detail: { aktifKullanici: kullanici } }));
+      window.dispatchEvent(new CustomEvent('afyon_oturum_degisti', { detail: { aktifKullanici: temiz } }));
     }
   };
 
@@ -167,6 +177,7 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const cikisYap = () => {
+    yonetimJetonunuTemizle();
     setAktifKullanici(null);
     localStorage.removeItem('afyon_oturum_kullanici');
     localStorage.removeItem('afyon_patron_guvenlik_muhru');

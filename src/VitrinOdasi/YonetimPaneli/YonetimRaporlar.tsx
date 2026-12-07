@@ -4,7 +4,7 @@ import { useMusteriSiparisleri } from '@/src/MalzemeCekmeceleri/useMusteriSipari
 import { useKomisyonYonetimi } from '@/src/MalzemeCekmeceleri/useKomisyonYonetimi';
 import { siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
-import { koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 export const YonetimRaporlar: React.FC = () => {
   const { siparisler } = useMusteriSiparisleri();
@@ -13,16 +13,15 @@ export const YonetimRaporlar: React.FC = () => {
   const [mutfakHaritasi, setMutfakHaritasi] = useState<Record<string, any>>({});
 
   useEffect(() => {
-    koleksiyonGetir<any>('mutfaklar')
-      .then((liste) => {
-        const harita: Record<string, any> = {};
-        for (const m of liste) {
-          const id = String(m.id || m.kimlik || '');
-          if (id) harita[id] = m;
-        }
-        setMutfakHaritasi(harita);
-      })
-      .catch(() => {});
+    const durdur = koleksiyonuCanliDinle<any>('mutfaklar', (liste) => {
+      const harita: Record<string, any> = {};
+      for (const m of liste || []) {
+        const id = String(m.id || m.kimlik || '');
+        if (id) harita[id] = m;
+      }
+      setMutfakHaritasi(harita);
+    });
+    return () => durdur();
   }, []);
 
   const rapor = useMemo(() => {

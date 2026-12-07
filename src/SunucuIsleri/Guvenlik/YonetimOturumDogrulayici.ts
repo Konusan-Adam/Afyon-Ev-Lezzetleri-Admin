@@ -1,0 +1,170 @@
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import type { Request, Response, NextFunction } from 'express';
+
+const GECICI_OTURUM_ANAHTARI = crypto.randomBytes(32);
+
+export interface YonetimOturumBilgisi {
+  telefon: string;
+  rol: 'super_admin';
+  totpDogrulandiMi: boolean;
+  olusturmaZamani: number;
+  sonGecerlilik: number;
+}
+
+export function sunucuOturumAnahtariAl(): Buffer | string {
+  const envAnahtar = (
+    process.env.YONETIM_OTURUM_ANAHTARI ||
+    process.env.ZAMAN_DAMGASI_GIZLI_ANAHTARI ||
+    ''
+  ).trim();
+  return envAnahtar || GECICI_OTURUM_ANAHTARI;
+}
+
+export function yonetimJetonuOlustur(
+  bilgi: Omit<YonetimOturumBilgisi, 'olusturmaZamani' | 'sonGecerlilik'>,
+  gecerlilikMs = 8 * 60 * 60 * 1000
+): string {
+  const simdi = Date.now();
+  const yuk: YonetimOturumBilgisi = {
+    ...bilgi,
+    olusturmaZamani: simdi,
+    sonGecerlilik: simdi + gecerlilikMs,
+  };
+  const veriB64 = Buffer.from(JSON.stringify(yuk), 'utf8').toString('base64url');
+  const imza = crypto
+    .createHmac('sha256', sunucuOturumAnahtariAl())
+    .update(veriB64, 'utf8')
+    .digest('base64url');
+  return `${veriB64}.${imza}`;
+}
+
+export function yonetimJetonuDogrula(jeton?: string | null): YonetimOturumBilgisi | null {
+  if (!jeton || typeof jeton !== 'string') return null;
+  const parcalar = jeton.trim().split('.');
+  if (parcalar.length !== 2) return null;
+
+  const [veriB64, gelenImza] = parcalar;
+  if (!veriB64 || !gelenImza) return null;
+
+  const beklenenImza = crypto
+    .createHmac('sha256', sunucuOturumAnahtariAl())
+    .update(veriB64, 'utf8')
+    .digest('base64url');
+
+  const a = Buffer.from(beklenenImza, 'utf8');
+  const b = Buffer.from(gelenImza, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return null;
+  }
+
+  try {
+    const cozulmus = JSON.parse(Buffer.from(veriB64, 'base64url').toString('utf8')) as YonetimOturumBilgisi;
+    if (!cozulmus || cozulmus.rol !== 'super_admin' || Date.now() > Number(cozulmus.sonGecerlilik || 0)) {
+      return null;
+    }
+    return cozulmus;
+  } catch {
+    return null;
+  }
+}
+
+export function bearerJetonCikar(req: Request): string | null {
+  const yetkiBasligi = req.headers.authorization;
+  if (typeof yetkiBasligi === 'string' && yetkiBasligi.startsWith('Bearer ')) {
+    return yetkiBasligi.slice(7).trim();
+  }
+  return null;
+}
+
+export function yonetimYetkisiGerekli(req: Request, res: Response, next: NextFunction) {
+  const jeton = bearerJetonCikar(req);
+  const oturum = yonetimJetonuDogrula(jeton);
+  if (!oturum) {
+    return res.status(401).json({
+      basarili: false,
+      mesaj: 'Yetkisiz işlem: Geçerli bir Süper Admin oturumu gereklidir.',
+    });
+  }
+  (req as any).yonetimOturum = oturum;
+  return next();
+}
+
+function ipOzelVeyaYerelMi(ip: string): boolean {
+  const temiz = ip.replace(/^::ffff:/i, '').trim().toLowerCase();
+  if (!temiz) return true;
+  if (temiz === '::1' || temiz === '::' || temiz.startsWith('fe80:') || temiz.startsWith('fc') || temiz.startsWith('fd')) {
+    return true;
+  }
+
+  const ipv4Mi = net.isIPv4(temiz);
+  if (!ipv4Mi) return net.isIPv6(temiz) ? false : true;
+
+  const oktetler = temiz.split('.').map(Number);
+  if (oktetler.length !== 4 || oktetler.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b] = oktetler;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
+export async function guvenliHedefUrlDogrula(
+  hamUrl: string,
+  varsayilanIzinliler: string[] = ['yedek.pazarafyon.com.tr']
+): Promise<{ gecerli: boolean; url?: URL; hata?: string }> {
+  let urlNesnesi: URL;
+  try {
+    urlNesnesi = new URL(hamUrl);
+  } catch {
+    return { gecerli: false, hata: 'Geçersiz URL biçimi.' };
+  }
+
+  if (urlNesnesi.protocol !== 'https:') {
+    return { gecerli: false, hata: 'Güvenlik gereği yalnızca HTTPS hedeflerine izin verilir.' };
+  }
+  if (urlNesnesi.username || urlNesnesi.password) {
+    return { gecerli: false, hata: 'URL içinde kullanıcı adı veya şifre bulunamaz.' };
+  }
+
+  const alanAdi = urlNesnesi.hostname.toLowerCase();
+  if (
+    !alanAdi ||
+    alanAdi === 'localhost' ||
+    alanAdi.endsWith('.local') ||
+    alanAdi.endsWith('.internal') ||
+    ipOzelVeyaYerelMi(alanAdi)
+  ) {
+    return { gecerli: false, hata: 'Yerel veya özel ağ adreslerine sunucu isteği atılamaz.' };
+  }
+
+  const envIzinli = (process.env.ARSIV_IZINLI_ALAN_ADLARI || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const izinliListe = Array.from(new Set([...varsayilanIzinliler.map((s) => s.toLowerCase()), ...envIzinli]));
+
+  const alanAdinaIzinliMi = izinliListe.some((izinli) => alanAdi === izinli);
+  if (!alanAdinaIzinliMi) {
+    return {
+      gecerli: false,
+      hata: `Hedef alan adı (${alanAdi}) izinli arşiv sunucuları listesinde değil.`,
+    };
+  }
+
+  try {
+    const kayitlar = await dns.lookup(alanAdi, { all: true });
+    if (!kayitlar.length || kayitlar.some((k) => ipOzelVeyaYerelMi(k.address))) {
+      return { gecerli: false, hata: 'Hedef alan adı güvenli olmayan bir IP adresine çözümlendi.' };
+    }
+  } catch {
+    return { gecerli: false, hata: 'Hedef sunucu alan adı DNS üzerinden doğrulanamadı.' };
+  }
+
+  return { gecerli: true, url: urlNesnesi };
+}

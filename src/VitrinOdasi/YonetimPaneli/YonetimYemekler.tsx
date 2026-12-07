@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { UtensilsCrossed, Plus, Search, Tag, Trash2, Edit3, Check, X, Store, Sparkles, Clock, CheckCircle2, XCircle, Layers } from 'lucide-react';
 import { Yemek, Mutfak } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
 import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import { PatronYemekEklePenceresi } from './YemekBilesenleri/PatronYemekEklePenceresi';
@@ -24,51 +24,41 @@ export const YonetimYemekler: React.FC = () => {
   const { kategoriler } = kategorileriGetir();
 
   useEffect(() => {
-    let aktif = true;
-    let abonelikDurdur = () => {};
+    if (!canliFirebaseAktifMi()) return;
 
-    async function yukle() {
-      if (canliFirebaseAktifMi()) {
-        try {
-          const [fbYemekler, fbMutfaklar] = await Promise.all([
-            koleksiyonGetir<Yemek>('yemekler'),
-            koleksiyonGetir<Mutfak>('mutfaklar'),
-          ]);
-          if (aktif && fbYemekler) {
-            setYemekler(fbYemekler);
-          }
-          if (aktif && fbMutfaklar) {
-            setMutfaklar(fbMutfaklar);
-          }
-        } catch (err) {
-          console.warn('Firebase veri çekme hatası:', err);
-        }
-
-        if (aktif) {
-          abonelikDurdur = koleksiyonuCanliDinle<Yemek>('yemekler', (guncelYemekler) => {
-            if (aktif && guncelYemekler) {
-              setYemekler(guncelYemekler);
-            }
-          });
-        }
+    const yemekDurdur = koleksiyonuCanliDinle<Yemek>('yemekler', (guncelYemekler) => {
+      if (guncelYemekler) {
+        setYemekler(guncelYemekler);
       }
-    }
-    yukle();
+    });
+
+    const mutfakDurdur = koleksiyonuCanliDinle<Mutfak>('mutfaklar', (guncelMutfaklar) => {
+      if (guncelMutfaklar) {
+        setMutfaklar(guncelMutfaklar);
+      }
+    });
 
     return () => {
-      aktif = false;
-      abonelikDurdur();
+      yemekDurdur();
+      mutfakDurdur();
     };
   }, []);
 
   const yemekSilOnayla = async () => {
     if (!silinecekYemek) return;
     const hedefId = silinecekYemek.id;
+    const oncekiYemekler = yemekler;
+    setIslemHatasi(null);
     setSiliniyorMu(true);
     try {
       setYemekler((onceki) => onceki.filter((y) => y.id !== hedefId));
       if (canliFirebaseAktifMi()) {
-        await belgeSil('yemekler', hedefId);
+        const basarili = await belgeSil('yemekler', hedefId);
+        if (!basarili) {
+          setYemekler(oncekiYemekler);
+          setIslemHatasi(`"${silinecekYemek.baslik}" veritabanından silinemedi.`);
+          return;
+        }
       }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('afyon_yemekler_guncellendi'));
@@ -76,6 +66,8 @@ export const YonetimYemekler: React.FC = () => {
       setSilinecekYemek(null);
     } catch (hata) {
       console.warn('Yemek silinirken hata oluştu:', hata);
+      setYemekler(oncekiYemekler);
+      setIslemHatasi(`"${silinecekYemek.baslik}" silinirken bir hata oluştu.`);
     } finally {
       setSiliniyorMu(false);
     }
@@ -128,7 +120,10 @@ export const YonetimYemekler: React.FC = () => {
   };
 
   const yemekOnayDurumDegistir = async (id: string, onay: boolean) => {
+    const hedef = yemekler.find((y) => y.id === id);
+    const oncekiYemekler = yemekler;
     const durum = onay ? 'onaylandi' : 'reddedildi';
+    setIslemHatasi(null);
     setYemekler((onceki) =>
       onceki.map((y) => {
         if (y.id === id) {
@@ -139,13 +134,21 @@ export const YonetimYemekler: React.FC = () => {
     );
 
     if (canliFirebaseAktifMi()) {
-      try {
-        await belgeKaydet('yemekler', id, {
-          onayli_mi: onay,
-          onay_durumu: durum,
-        });
-      } catch (err) {
-        console.warn('Yemek onay durumu kaydetme hatası:', err);
+      const veri: Record<string, unknown> = {
+        onayli_mi: onay,
+        onay_durumu: durum,
+      };
+      if (hedef && typeof hedef.fiyat !== 'number') {
+        const sayisalFiyat = Number(hedef.fiyat);
+        if (Number.isFinite(sayisalFiyat) && sayisalFiyat > 0) {
+          veri.fiyat = sayisalFiyat;
+        }
+      }
+      const basarili = await belgeKaydet('yemekler', id, veri);
+      if (!basarili) {
+        setYemekler(oncekiYemekler);
+        setIslemHatasi('Yemek onay durumu kaydedilemedi.');
+        return;
       }
     }
 

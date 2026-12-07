@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { ShoppingBag, Clock, CheckCircle2, Bike, AlertCircle, RefreshCw, XCircle, UserCheck } from 'lucide-react';
+import { ShoppingBag, Clock, CheckCircle2, Bike, XCircle, X } from 'lucide-react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { tumSiparisleriCanliDinle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import { siparistenOtomatikBelgeKes, siparistenIadeBelgesiKes } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
@@ -9,6 +9,7 @@ import { siparisTeslimHakedisKaydet, siparisIptalHakedisGeriAl } from '@/src/Mal
 
 interface YonetimSiparis {
   id: string;
+  kaynakKoleksiyonlar: string[];
   musteri: string;
   telefon: string;
   mutfak: string;
@@ -34,15 +35,17 @@ export const YonetimSiparisler: React.FC = () => {
   const [kuryeler, setKuryeler] = useState<{ id: string; ad_soyad: string; telefon: string; arac_tipi?: string }[]>([]);
   const [iptalModalSiparis, setIptalModalSiparis] = useState<YonetimSiparis | null>(null);
   const [adminIptalGerekcesi, setAdminIptalGerekcesi] = useState('Yönetici / Sevk masası tarafından iptal edildi.');
+  const [islemHatasi, setIslemHatasi] = useState<string | null>(null);
 
   useEffect(() => {
     let aktif = true;
+    let kuryeDurdur = () => {};
 
-    // 1. Canlı kuryeleri çek (Yalnızca veritabanındaki gerçek kuryeler)
+    // 1. Canlı kuryeleri dinle (Yalnızca veritabanındaki gerçek kuryeler)
     if (canliFirebaseAktifMi()) {
-      koleksiyonGetir<any>('kullanicilar').then((kullanicilar) => {
+      kuryeDurdur = koleksiyonuCanliDinle<any>('kullanicilar', (kullanicilar) => {
         if (!aktif) return;
-        const kuryeList = kullanicilar
+        const kuryeList = (kullanicilar || [])
           .filter((k) => k.rol === 'kurye')
           .map((k) => ({
             id: k.id || k.kimlik,
@@ -51,7 +54,7 @@ export const YonetimSiparisler: React.FC = () => {
             arac_tipi: k.arac_tipi || 'Motosiklet'
           }));
         setKuryeler(kuryeList);
-      }).catch(() => {});
+      });
     }
 
     // 2. Canlı siparişleri dinle (aktif siparisler + tamamlanan_siparisler)
@@ -75,6 +78,10 @@ export const YonetimSiparisler: React.FC = () => {
 
         return {
           id: s.id,
+          kaynakKoleksiyonlar:
+            Array.isArray(s._kaynakKoleksiyonlar) && s._kaynakKoleksiyonlar.length > 0
+              ? s._kaynakKoleksiyonlar
+              : ['siparisler'],
           musteri: s.musteri_adi || s.musteri || 'Müşteri',
           telefon: s.musteri_telefon || s.telefon || '',
           mutfak: s.mutfak_adi || s.mutfak || 'Ev Mutfağı',
@@ -100,6 +107,7 @@ export const YonetimSiparisler: React.FC = () => {
 
     return () => {
       aktif = false;
+      kuryeDurdur();
       abonelikDurdur();
     };
   }, []);
@@ -118,23 +126,40 @@ export const YonetimSiparisler: React.FC = () => {
 
     const temizGerekce = (iptalGerekcesi || 'Yönetim tarafından sipariş iptal edildi').trim();
     const durumAciklama = yeniDurum === 'iptal' ? `İptal Edildi (Yönetim): ${temizGerekce}` : metinMap[yeniDurum];
+    const hedefSiparis = siparisler.find((s) => s.id === id);
+    const hedefKoleksiyonlar =
+      hedefSiparis?.kaynakKoleksiyonlar && hedefSiparis.kaynakKoleksiyonlar.length > 0
+        ? hedefSiparis.kaynakKoleksiyonlar
+        : ['siparisler'];
+    const oncekiSiparisler = siparisler;
 
+    setIslemHatasi(null);
     setSiparisler5(siparisler.map(s => s.id === id ? { ...s, durum: yeniDurum, durumMetni: durumAciklama } : s));
 
     try {
-      await belgeKaydet('siparisler', id, {
-        durum: yeniDurum === 'kuryede' ? 'yolda' : yeniDurum,
-        ...(yeniDurum === 'iptal'
-          ? {
-              asama: 'iptal',
-              iptal_kaynagi: 'admin',
-              iptal_gerekcesi: temizGerekce,
-            }
-          : {}),
-        durum_aciklamasi: durumAciklama,
-        durumAciklamasi: durumAciklama,
-        guncellenme_tarihi: new Date().toISOString()
-      });
+      const sonuclar = await Promise.all(
+        hedefKoleksiyonlar.map((koleksiyonAdi) =>
+          belgeKaydet(koleksiyonAdi, id, {
+            durum: yeniDurum === 'kuryede' ? 'yolda' : yeniDurum,
+            ...(yeniDurum === 'iptal'
+              ? {
+                  asama: 'iptal',
+                  iptal_kaynagi: 'admin',
+                  iptal_gerekcesi: temizGerekce,
+                }
+              : { asama: yeniDurum }),
+            durum_aciklamasi: durumAciklama,
+            durumAciklamasi: durumAciklama,
+            guncellenme_tarihi: new Date().toISOString()
+          })
+        )
+      );
+
+      if (sonuclar.some((basarili) => !basarili)) {
+        setSiparisler5(oncekiSiparisler);
+        setIslemHatasi(`#${id} siparişi veritabanında güncellenemedi.`);
+        return;
+      }
 
       // 🔔 Durum Bildirimi Ekle
       patronBildirimiEkle(
@@ -145,18 +170,17 @@ export const YonetimSiparisler: React.FC = () => {
       );
 
       if (yeniDurum === 'teslim_edildi') {
-        const hedef = siparisler.find(s => s.id === id);
-        if (hedef) {
+        if (hedefSiparis) {
           const teslimVerisi = {
-            id: hedef.id,
-            siparis_kodu: hedef.id,
-            musteri_adi: hedef.musteri,
-            mutfak_id: hedef.mutfakId,
-            mutfak_adi: hedef.mutfak,
-            kurye_id: hedef.kuryeId,
-            kurye_adi: hedef.atananKurye,
-            teslimat_ucreti: hedef.teslimatUcreti,
-            toplam_tutar: hedef.tutar,
+            id: hedefSiparis.id,
+            siparis_kodu: hedefSiparis.id,
+            musteri_adi: hedefSiparis.musteri,
+            mutfak_id: hedefSiparis.mutfakId,
+            mutfak_adi: hedefSiparis.mutfak,
+            kurye_id: hedefSiparis.kuryeId,
+            kurye_adi: hedefSiparis.atananKurye,
+            teslimat_ucreti: hedefSiparis.teslimatUcreti,
+            toplam_tutar: hedefSiparis.tutar,
             durum: 'teslim_edildi'
           };
           siparistenOtomatikBelgeKes(teslimVerisi).catch(() => {});
@@ -168,6 +192,8 @@ export const YonetimSiparisler: React.FC = () => {
       }
     } catch (hata) {
       console.warn('Sipariş durum güncelleme hatası:', hata);
+      setSiparisler5(oncekiSiparisler);
+      setIslemHatasi(`#${id} sipariş durumu güncellenirken beklenmeyen bir hata oluştu.`);
     }
   };
 
@@ -177,7 +203,13 @@ export const YonetimSiparisler: React.FC = () => {
     const kuryeTelefon = secilenKurye?.telefon || '';
     const hedefSiparis = siparisler.find((s) => s.id === siparisId);
     const guncelDakika = Number(tahminiDakika || hedefSiparis?.kuryeTahminiDakika || 15);
+    const hedefKoleksiyonlar =
+      hedefSiparis?.kaynakKoleksiyonlar && hedefSiparis.kaynakKoleksiyonlar.length > 0
+        ? hedefSiparis.kaynakKoleksiyonlar
+        : ['siparisler'];
+    const oncekiSiparisler = siparisler;
 
+    setIslemHatasi(null);
     setSiparisler5(
       siparisler.map((s) =>
         s.id === siparisId
@@ -193,24 +225,39 @@ export const YonetimSiparisler: React.FC = () => {
     );
 
     try {
-      await belgeKaydet('siparisler', siparisId, {
-        ...(kuryeAdi
-          ? {
-              ...(kuryeId ? { kurye_id: kuryeId } : {}),
-              kurye_adi: kuryeAdi,
-              kurye_telefon: kuryeTelefon,
-              kurye_tahmini_dakika: guncelDakika,
-              atananKurye: kuryeAdi,
-            }
-          : {
-              kurye_id: null,
-              kurye_adi: '',
-              kurye_telefon: '',
-              kurye_tahmini_dakika: null,
-              atananKurye: '',
-            }),
-        guncellenme_tarihi: new Date().toISOString()
-      });
+      const durumMetniAlan = hedefSiparis?.durum === 'kuryede'
+        ? 'yolda'
+        : hedefSiparis?.durum || 'hazirlaniyor';
+
+      const sonuclar = await Promise.all(
+        hedefKoleksiyonlar.map((koleksiyonAdi) =>
+          belgeKaydet(koleksiyonAdi, siparisId, {
+            durum: durumMetniAlan,
+            ...(kuryeAdi
+              ? {
+                  ...(kuryeId ? { kurye_id: kuryeId } : {}),
+                  kurye_adi: kuryeAdi,
+                  kurye_telefon: kuryeTelefon,
+                  kurye_tahmini_dakika: guncelDakika,
+                  atananKurye: kuryeAdi,
+                }
+              : {
+                  kurye_id: null,
+                  kurye_adi: '',
+                  kurye_telefon: '',
+                  kurye_tahmini_dakika: null,
+                  atananKurye: '',
+                }),
+            guncellenme_tarihi: new Date().toISOString()
+          })
+        )
+      );
+
+      if (sonuclar.some((basarili) => !basarili)) {
+        setSiparisler5(oncekiSiparisler);
+        setIslemHatasi(`#${siparisId} için kurye ataması kaydedilemedi.`);
+        return;
+      }
 
       if (kuryeAdi) {
         // 🔔 Kurye Atama Bildirimi
@@ -223,6 +270,8 @@ export const YonetimSiparisler: React.FC = () => {
       }
     } catch (hata) {
       console.warn('Kurye atama hatası:', hata);
+      setSiparisler5(oncekiSiparisler);
+      setIslemHatasi(`#${siparisId} için kurye ataması yapılırken hata oluştu.`);
     }
   };
 
@@ -239,6 +288,15 @@ export const YonetimSiparisler: React.FC = () => {
           Tam Yetkili Sevk Masası (%100 Canlı)
         </span>
       </div>
+
+      {islemHatasi && (
+        <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-500/60 text-rose-200 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{islemHatasi}</span>
+          <button type="button" onClick={() => setIslemHatasi(null)} className="text-rose-300 hover:text-white cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Sipariş Listesi Kartları */}
       <div className="grid grid-cols-1 gap-3.5">

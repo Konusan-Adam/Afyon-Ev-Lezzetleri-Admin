@@ -1,14 +1,20 @@
 import React, { useState } from 'react';
-import { Phone, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Phone, Lock, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
 import { telefonMaskele } from '@/src/MalzemeCekmeceleri/Dogrulama/telefonDogrulayici';
 import { yonetimSifreSifirla } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
 
 interface YonetimSifreSifirlamaFormuProps {
+  totpAktifMi: boolean;
   onGeriDon: () => void;
 }
 
-export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProps> = ({ onGeriDon }) => {
+export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProps> = ({
+  totpAktifMi,
+  onGeriDon,
+}) => {
   const [telefon, setTelefon] = useState('');
+  const [mevcutSifre, setMevcutSifre] = useState('');
+  const [totpVeyaKurtarmaKodu, setTotpVeyaKurtarmaKodu] = useState('');
   const [yeniSifre, setYeniSifre] = useState('');
   const [hataMesaji, setHataMesaji] = useState('');
   const [basariMesaji, setBasariMesaji] = useState('');
@@ -19,20 +25,35 @@ export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProp
     setHataMesaji('');
     setBasariMesaji('');
     setYukleniyor(true);
-    const sonuc = await yonetimSifreSifirla(telefon, 'super_admin', yeniSifre);
+
+    const temizKod = totpVeyaKurtarmaKodu.trim();
+    const altiHaneliMi = /^\d{6}$/.test(temizKod);
+
+    const sonuc = await yonetimSifreSifirla({
+      telefon,
+      yeniSifre,
+      mevcutSifre: totpAktifMi ? undefined : mevcutSifre,
+      totpKodu: totpAktifMi && altiHaneliMi ? temizKod : undefined,
+      kurtarmaKodu: totpAktifMi && !altiHaneliMi ? temizKod : undefined,
+    });
+
     setYukleniyor(false);
     if (!sonuc.basarili) {
       setHataMesaji(sonuc.hata || 'Şifre sıfırlanamadı.');
       return;
     }
     setBasariMesaji('Süper Admin şifresi güncellendi. Yeni şifre ile giriş yapabilirsiniz.');
+    setMevcutSifre('');
+    setTotpVeyaKurtarmaKodu('');
     setYeniSifre('');
   };
 
   return (
     <form onSubmit={gonder} className="space-y-4">
       <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] font-bold text-center">
-        Süper Admin (telefon_numarasi + super_admin) Şifre Sıfırlama
+        {totpAktifMi
+          ? 'Authenticator (OTP) ile Şifre Sıfırlama'
+          : 'Mevcut Şifre ile Şifre Güncelleme'}
       </div>
 
       <div>
@@ -51,6 +72,40 @@ export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProp
         </div>
       </div>
 
+      {totpAktifMi ? (
+        <div>
+          <label className="block text-xs font-bold text-gray-300 mb-1.5">
+            6 Haneli OTP veya Kurtarma Kodu
+          </label>
+          <div className="relative">
+            <KeyRound className="w-4 h-4 text-purple-400 absolute left-3 top-3" />
+            <input
+              type="text"
+              value={totpVeyaKurtarmaKodu}
+              onChange={(e) => setTotpVeyaKurtarmaKodu(e.target.value)}
+              placeholder="6 haneli kod veya kurtarma kodu"
+              required
+              className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#2D0F34] border border-purple-800 text-white font-mono text-sm focus:outline-hidden focus:border-amber-400"
+            />
+          </div>
+        </div>
+      ) : (
+        <div>
+          <label className="block text-xs font-bold text-gray-300 mb-1.5">Mevcut Yönetici Şifresi</label>
+          <div className="relative">
+            <KeyRound className="w-4 h-4 text-purple-400 absolute left-3 top-3" />
+            <input
+              type="password"
+              value={mevcutSifre}
+              onChange={(e) => setMevcutSifre(e.target.value)}
+              placeholder="Mevcut şifreniz"
+              required
+              className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#2D0F34] border border-purple-800 text-white text-sm focus:outline-hidden focus:border-amber-400"
+            />
+          </div>
+        </div>
+      )}
+
       <div>
         <label className="block text-xs font-bold text-gray-300 mb-1.5">Yeni Şifre</label>
         <div className="relative">
@@ -59,7 +114,7 @@ export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProp
             type="password"
             value={yeniSifre}
             onChange={(e) => setYeniSifre(e.target.value)}
-            placeholder="En az 4 karakter"
+            placeholder="En az 8 karakter"
             required
             className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#2D0F34] border border-purple-800 text-white text-sm focus:outline-hidden focus:border-amber-400"
           />

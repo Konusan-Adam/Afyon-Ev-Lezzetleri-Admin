@@ -452,6 +452,70 @@
         "not": { "type": "string", "maxLength": 500 }
       },
       "required": ["id", "musteri_adi", "musteri_telefon", "toplam_tutar", "durum"]
+    },
+    "VaryasyonSablonu": {
+      "title": "VaryasyonSablonu",
+      "description": "Ürün porsiyon ve ekstra seçenek şablonları",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "kimlik": { "type": "string", "maxLength": 128 },
+        "baslik": { "type": "string", "maxLength": 150 },
+        "kategori": { "type": "string", "maxLength": 100 },
+        "aciklama": { "type": "string", "maxLength": 500 },
+        "guncelleme_tarihi": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "baslik", "kategori"]
+    },
+    "MisafirKullanici": {
+      "title": "MisafirKullanici",
+      "description": "Kayıtsız misafir sipariş oturum profili",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ad_soyad": { "type": "string", "maxLength": 100 },
+        "telefon": { "type": "string", "maxLength": 30 }
+      },
+      "required": ["id"]
+    },
+    "OrtakSepet": {
+      "title": "OrtakSepet",
+      "description": "Grup siparişi ortak sepet oturumu",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "durum": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id"]
+    },
+    "OrtakSepetElemani": {
+      "title": "OrtakSepetElemani",
+      "description": "Ortak sepet ürün kalemleri",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sepet_id": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id"]
+    },
+    "OrtakSepetKatilimcisi": {
+      "title": "OrtakSepetKatilimcisi",
+      "description": "Ortak sepete katılan kullanıcılar",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sepet_id": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id"]
+    },
+    "Ayar": {
+      "title": "Ayar",
+      "description": "Genel ana vitrin ayar kayıtları",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id"]
     }
   },
   "firestore": {
@@ -495,6 +559,10 @@
       "schema": "ReklamAyar",
       "description": "Reklam ve banner vitrin ayarları"
     },
+    "/ayarlar/{ayarId}": {
+      "schema": "Ayar",
+      "description": "Vitrin ve uygulama ayarları"
+    },
     "/sistem_ayarlari/{ayarId}": {
       "schema": "SistemAyar",
       "description": "Kupon ve mutfak teslimat ayarları"
@@ -519,9 +587,25 @@
       "schema": "SepetElemani",
       "description": "Sepet öğeleri"
     },
+    "/ortak_sepetler/{sepetId}": {
+      "schema": "OrtakSepet",
+      "description": "Ortak grup sepetleri"
+    },
+    "/ortak_sepet_elemanlari/{elemanId}": {
+      "schema": "OrtakSepetElemani",
+      "description": "Ortak grup sepeti elemanları"
+    },
+    "/ortak_sepet_katilimcilari/{katilimciId}": {
+      "schema": "OrtakSepetKatilimcisi",
+      "description": "Ortak grup sepeti katılımcıları"
+    },
     "/musteri_adresleri/{adresId}": {
       "schema": "MusteriAdresi",
       "description": "Müşteri teslimat adresleri"
+    },
+    "/misafir_kullanicilar/{misafirId}": {
+      "schema": "MisafirKullanici",
+      "description": "Misafir kullanıcı kayıtları"
     },
     "/faturalar/{faturaId}": {
       "schema": "Fatura",
@@ -566,6 +650,10 @@
     "/kacirilan_siparisler/{kacirilanId}": {
       "schema": "KacirilanSiparis",
       "description": "Test aşamasında müşterilerin sepette Siparişi Onayla'ya basıp uyarıya takıldığı sipariş ve talep kayıtları"
+    },
+    "/varyasyon_sablonlari/{sablonId}": {
+      "schema": "VaryasyonSablonu",
+      "description": "Ürün porsiyon ve seçenek şablonları"
     }
   }
 }

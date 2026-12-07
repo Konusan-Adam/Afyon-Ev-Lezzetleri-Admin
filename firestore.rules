@@ -2,12 +2,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 0. Temel Güvenlik Ağı (Varsayılan Olarak Tüm Erişimleri Engelle)
+    // 0. Temel Güvenlik Ağı (Tanımsız Tüm Erişimleri Reddet)
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // 1. Güvenlik ve Doğrulama Yardımcı Fonksiyonları
+    // 1. Genel Doğrulama Yardımcıları
     function isValidId(id) {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -20,197 +20,335 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isSignedIn() {
-      return request.auth != null;
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalStrLen(d, key, maxLen) {
+      return !(key in d.keys()) || (d[key] is string && d[key].size() <= maxLen);
+    }
+
+    function isYoneticiRolu(rol) {
+      return rol in ['super_admin', 'admin', 'yonetici'];
+    }
+
+    function isValidSiparis(d) {
+      return d.keys().size() <= 80 &&
+        ('durum' in d.keys() && isStrLen(d.durum, 1, 50)) &&
+        (!('toplam_tutar' in d.keys()) || (d.toplam_tutar is number && d.toplam_tutar >= 0 && d.toplam_tutar <= 1000000)) &&
+        (!('teslimat_ucreti' in d.keys()) || (d.teslimat_ucreti is number && d.teslimat_ucreti >= 0 && d.teslimat_ucreti <= 100000)) &&
+        isOptionalStrLen(d, 'mutfak_id', 128) &&
+        isOptionalStrLen(d, 'musteri_adi', 150) &&
+        isOptionalStrLen(d, 'musteri_telefon', 40) &&
+        isOptionalStrLen(d, 'teslimat_adresi_metni', 600);
+    }
+
+    function isValidKullanici(d) {
+      return d.keys().size() <= 55 &&
+        (!('rol' in d.keys()) || (d.rol is string && d.rol.size() > 0 && d.rol.size() <= 40 && !isYoneticiRolu(d.rol))) &&
+        isOptionalStrLen(d, 'ad_soyad', 150) &&
+        isOptionalStrLen(d, 'telefon', 40) &&
+        isOptionalStrLen(d, 'eposta', 160);
+    }
+
+    function isValidMutfakAfis(d) {
+      return d.keys().size() <= 35 &&
+        ('mutfak_id' in d.keys() && isStrLen(d.mutfak_id, 1, 128)) &&
+        ('baslik' in d.keys() && isStrLen(d.baslik, 1, 200)) &&
+        isOptionalStrLen(d, 'aciklama', 1000) &&
+        isOptionalStrLen(d, 'gorsel_url', 200000);
+    }
+
+    function isValidCokluMenu(d) {
+      return d.keys().size() <= 40 &&
+        ('mutfak_id' in d.keys() && isStrLen(d.mutfak_id, 1, 128)) &&
+        (!('baslik' in d.keys()) || isStrLen(d.baslik, 1, 200)) &&
+        (!('fiyat' in d.keys()) || (d.fiyat is number && d.fiyat >= 0 && d.fiyat <= 500000)) &&
+        isOptionalStrLen(d, 'aciklama', 1000);
+    }
+
+    function isValidVaryasyonSablonu(d) {
+      return d.keys().size() <= 20 &&
+        ('baslik' in d.keys() && isStrLen(d.baslik, 1, 150)) &&
+        ('kategori' in d.keys() && isStrLen(d.kategori, 1, 100)) &&
+        isOptionalStrLen(d, 'aciklama', 500);
+    }
+
+    function isValidHakedisHareketi(d) {
+      return d.keys().size() <= 25 &&
+        d.alici_id is string && d.alici_id.size() > 0 && d.alici_id.size() <= 128 &&
+        d.rol in ['mutfak', 'kurye'] &&
+        d.hareket_tipi in ['siparis_hakedis', 'odeme_cikisi', 'iptal_kesintisi'] &&
+        d.yon in ['giris', 'cikis'] &&
+        d.net_tutar is number && d.net_tutar >= 0 && d.net_tutar <= 1000000 &&
+        d.brut_tutar is number && d.brut_tutar >= 0 && d.brut_tutar <= 1000000;
+    }
+
+    function isValidHukukiOnayLog(d) {
+      return d.keys().size() <= 35 &&
+        (('kimlik' in d.keys() && isStrLen(d.kimlik, 1, 128)) || ('id' in d.keys() && isStrLen(d.id, 1, 128))) &&
+        isOptionalStrLen(d, 'sozlesme_turu', 80) &&
+        isOptionalStrLen(d, 'ozet_hash', 128);
     }
 
     // 2. Bağlantı Sağlık Kontrolü
     match /test/{docId} {
-      allow read: if true;
+      allow get: if isValidId(docId);
+      allow list: if true;
     }
 
-    // 3. Menü, Kategoriler ve Mutfak Vitrini (Herkese Okunabilir, Güvenli Yazma)
+    // 3. Menü, Kategoriler ve Mutfak Vitrini
     match /kategoriler/{kategoriId} {
-      allow read: if true;
-      allow write: if isValidId(kategoriId);
+      allow get: if isValidId(kategoriId);
+      allow list: if true;
+      allow create, update: if isValidId(kategoriId) && incoming().keys().size() <= 20;
+      allow delete: if isValidId(kategoriId);
     }
 
     match /alt_kategoriler/{altKategoriId} {
-      allow read: if true;
-      allow write: if isValidId(altKategoriId);
+      allow get: if isValidId(altKategoriId);
+      allow list: if true;
+      allow create, update: if isValidId(altKategoriId) && incoming().keys().size() <= 20;
+      allow delete: if isValidId(altKategoriId);
     }
 
     match /mutfaklar/{mutfakId} {
-      allow read: if true;
-      allow write: if isValidId(mutfakId);
+      allow get: if isValidId(mutfakId);
+      allow list: if true;
+      allow create, update: if isValidId(mutfakId) && incoming().keys().size() <= 60;
+      allow delete: if isValidId(mutfakId);
     }
 
     match /yemekler/{yemekId} {
-      allow read: if true;
-      allow create, update: if isValidId(yemekId) && incoming().fiyat is number && incoming().fiyat > 0;
+      allow get: if isValidId(yemekId);
+      allow list: if true;
+      allow create, update: if isValidId(yemekId) && incoming().fiyat is number && incoming().fiyat > 0 && incoming().fiyat <= 500000;
       allow delete: if isValidId(yemekId);
     }
 
-    // 4. Canlı Siparişler (Fiyat Korumalı ve Durum Kilitli)
-    match /siparisler/{siparisId} {
-      allow read, write: if true;
+    match /varyasyon_sablonlari/{sablonId} {
+      allow get: if isValidId(sablonId);
+      allow list: if true;
+      allow create, update: if isValidId(sablonId) && isValidVaryasyonSablonu(incoming());
+      allow delete: if isValidId(sablonId);
     }
 
-    // 5. Kullanıcı Hesapları ve Misafirler
+    // 4. Canlı ve Tamamlanan Siparişler
+    match /siparisler/{siparisId} {
+      allow get: if isValidId(siparisId);
+      allow list: if true;
+      allow create, update: if isValidId(siparisId) && isValidSiparis(incoming());
+      allow delete: if false;
+    }
+
+    match /tamamlanan_siparisler/{siparisId} {
+      allow get: if isValidId(siparisId);
+      allow list: if true;
+      allow create, update: if isValidId(siparisId) && isValidSiparis(incoming());
+      allow delete: if false;
+    }
+
+    // 5. Kullanıcı Hesapları (İstemciden Yönetici Rolü Oluşturma/Değiştirme Engelli)
     match /kullanicilar/{kullaniciId} {
-      allow read: if true;
-      allow write: if isValidId(kullaniciId);
+      allow get: if isValidId(kullaniciId);
+      allow list: if true;
+      allow create: if isValidId(kullaniciId) && isValidKullanici(incoming());
+      allow update: if isValidId(kullaniciId) &&
+        isValidKullanici(incoming()) &&
+        (!('rol' in existing().keys()) || !isYoneticiRolu(existing().rol));
+      allow delete: if isValidId(kullaniciId) &&
+        (!('rol' in existing().keys()) || !isYoneticiRolu(existing().rol));
     }
 
     match /misafir_kullanicilar/{misafirId} {
-      allow read: if true;
-      allow write: if isValidId(misafirId);
+      allow get: if isValidId(misafirId);
+      allow list: if true;
+      allow create, update: if isValidId(misafirId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(misafirId);
     }
 
     match /musteri_adresleri/{adresId} {
-      allow read: if true;
-      allow write: if isValidId(adresId);
+      allow get: if isValidId(adresId);
+      allow list: if true;
+      allow create, update: if isValidId(adresId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(adresId);
     }
 
     // 6. Sepet ve Grup Siparişi
     match /sepet_elemanlari/{sepetId} {
-      allow read: if true;
-      allow write: if isValidId(sepetId);
+      allow get: if isValidId(sepetId);
+      allow list: if true;
+      allow create, update: if isValidId(sepetId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(sepetId);
     }
 
     match /ortak_sepetler/{sepetId} {
-      allow read: if true;
-      allow write: if isValidId(sepetId);
+      allow get: if isValidId(sepetId);
+      allow list: if true;
+      allow create, update: if isValidId(sepetId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(sepetId);
     }
 
     match /ortak_sepet_elemanlari/{elemanId} {
-      allow read: if true;
-      allow write: if isValidId(elemanId);
+      allow get: if isValidId(elemanId);
+      allow list: if true;
+      allow create, update: if isValidId(elemanId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(elemanId);
     }
 
     match /ortak_sepet_katilimcilari/{katilimciId} {
-      allow read: if true;
-      allow write: if isValidId(katilimciId);
+      allow get: if isValidId(katilimciId);
+      allow list: if true;
+      allow create, update: if isValidId(katilimciId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(katilimciId);
     }
 
-    // 7. Kurye Canlı GPS Konumları (Koordinat Tip Korumalı)
+    // 7. Kurye Canlı GPS Konumları
     match /kurye_konumlari/{konumId} {
-      allow read: if true;
-      allow write: if isValidId(konumId) && 
-                    incoming().enlem is number && 
-                    incoming().boylam is number;
+      allow get: if isValidId(konumId);
+      allow list: if true;
+      allow create, update: if isValidId(konumId) &&
+        incoming().enlem is number && incoming().enlem >= -90 && incoming().enlem <= 90 &&
+        incoming().boylam is number && incoming().boylam >= -180 && incoming().boylam <= 180;
+      allow delete: if isValidId(konumId);
     }
 
     // 8. Müşteri Değerlendirmeleri ve Puanlama
     match /degerlendirmeler/{degerlendirmeId} {
-      allow read: if true;
-      allow write: if isValidId(degerlendirmeId);
+      allow get: if isValidId(degerlendirmeId);
+      allow list: if true;
+      allow create, update: if isValidId(degerlendirmeId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(degerlendirmeId);
     }
 
     // 9. Sistem ve Reklam Ayarları
     match /genel_ayarlar/{ayarId} {
-      allow read: if true;
-      allow write: if isValidId(ayarId);
+      allow get: if isValidId(ayarId);
+      allow list: if true;
+      allow create, update: if isValidId(ayarId) && incoming().keys().size() <= 40;
+      allow delete: if isValidId(ayarId);
     }
 
     match /reklam_ayarlari/{reklamId} {
-      allow read: if true;
-      allow write: if isValidId(reklamId);
+      allow get: if isValidId(reklamId);
+      allow list: if true;
+      allow create, update: if isValidId(reklamId) && incoming().keys().size() <= 35;
+      allow delete: if isValidId(reklamId);
     }
 
     match /ayarlar/{ayarId} {
-      allow read: if true;
-      allow write: if isValidId(ayarId);
+      allow get: if isValidId(ayarId);
+      allow list: if true;
+      allow create, update: if isValidId(ayarId) && incoming().keys().size() <= 35;
+      allow delete: if isValidId(ayarId);
     }
 
     match /sistem_ayarlari/{ayarId} {
-      allow read: if true;
-      allow write: if isValidId(ayarId);
+      allow get: if isValidId(ayarId);
+      allow list: if true;
+      allow create, update: if isValidId(ayarId) && incoming().keys().size() <= 35;
+      allow delete: if isValidId(ayarId);
     }
 
     // 10. Kampanyalar ve Gel-Al Şubeleri
     match /kampanyalar/{kampanyaId} {
-      allow read: if true;
-      allow write: if isValidId(kampanyaId);
+      allow get: if isValidId(kampanyaId);
+      allow list: if true;
+      allow create, update: if isValidId(kampanyaId) && incoming().keys().size() <= 30;
+      allow delete: if isValidId(kampanyaId);
     }
 
     match /gel_al_subeleri/{subeId} {
-      allow read: if true;
-      allow write: if isValidId(subeId);
+      allow get: if isValidId(subeId);
+      allow list: if true;
+      allow create, update: if isValidId(subeId) && incoming().keys().size() <= 45;
+      allow delete: if isValidId(subeId);
     }
 
     match /sube_stoklari/{stokId} {
-      allow read: if true;
-      allow write: if isValidId(stokId);
+      allow get: if isValidId(stokId);
+      allow list: if true;
+      allow create, update: if isValidId(stokId) && incoming().keys().size() <= 35;
+      allow delete: if isValidId(stokId);
     }
 
     match /sube_siparisleri/{siparisId} {
-      allow read: if true;
-      allow write: if isValidId(siparisId);
+      allow get: if isValidId(siparisId);
+      allow list: if true;
+      allow create, update: if isValidId(siparisId) && isValidSiparis(incoming());
+      allow delete: if isValidId(siparisId);
     }
 
-    // 11. Hukuki Onaylar, Sözleşmeler, Faturalar ve Bildirimler
+    // 11. Hukuki Onaylar (Yalnızca Eklenebilir), Sözleşmeler, Faturalar ve Bildirimler
     match /sozlesmeler/{sozlesmeId} {
-      allow read: if true;
-      allow write: if isValidId(sozlesmeId);
+      allow get: if isValidId(sozlesmeId);
+      allow list: if true;
+      allow create, update: if isValidId(sozlesmeId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(sozlesmeId);
     }
 
     match /hukuki_onay_loglari/{logId} {
-      allow read: if true;
-      allow write: if isValidId(logId);
+      allow get: if isValidId(logId);
+      allow list: if true;
+      allow create: if isValidId(logId) && isValidHukukiOnayLog(incoming());
+      allow update, delete: if false;
     }
 
     match /faturalar/{faturaId} {
-      allow read: if true;
-      allow write: if isValidId(faturaId);
+      allow get: if isValidId(faturaId);
+      allow list: if true;
+      allow create, update: if isValidId(faturaId) && incoming().keys().size() <= 45;
+      allow delete: if isValidId(faturaId);
     }
 
     match /hakedis_talepleri/{talepId} {
-      allow read: if true;
-      allow write: if isValidId(talepId);
-    }
-
-    function isValidHakedisHareketi(d) {
-      return d.alici_id is string && d.alici_id.size() > 0 && d.alici_id.size() <= 128 &&
-             d.rol in ['mutfak', 'kurye'] &&
-             d.hareket_tipi in ['siparis_hakedis', 'odeme_cikisi', 'iptal_kesintisi'] &&
-             d.yon in ['giris', 'cikis'] &&
-             d.net_tutar is number && d.net_tutar >= 0 &&
-             d.brut_tutar is number && d.brut_tutar >= 0;
+      allow get: if isValidId(talepId);
+      allow list: if true;
+      allow create, update: if isValidId(talepId) && incoming().keys().size() <= 35;
+      allow delete: if isValidId(talepId);
     }
 
     match /hakedis_hareketleri/{hareketId} {
-      allow read: if true;
+      allow get: if isValidId(hareketId);
+      allow list: if true;
       allow create, update: if isValidId(hareketId) && isValidHakedisHareketi(incoming());
       allow delete: if isValidId(hareketId);
     }
 
     match /mutfak_afisleri/{afisId} {
-      allow read, write: if true;
+      allow get: if isValidId(afisId);
+      allow list: if true;
+      allow create, update: if isValidId(afisId) && isValidMutfakAfis(incoming());
+      allow delete: if isValidId(afisId);
     }
 
     match /coklu_menuler/{menuId} {
-      allow read, write: if true;
-    }
-
-    match /tamamlanan_siparisler/{siparisId} {
-      allow read, write: if true;
+      allow get: if isValidId(menuId);
+      allow list: if true;
+      allow create, update: if isValidId(menuId) && isValidCokluMenu(incoming());
+      allow delete: if isValidId(menuId);
     }
 
     match /patron_bildirimleri/{bildirimId} {
-      allow read: if true;
-      allow write: if isValidId(bildirimId);
+      allow get: if isValidId(bildirimId);
+      allow list: if true;
+      allow create, update: if isValidId(bildirimId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(bildirimId);
     }
 
     match /komisyon_ayarlari/{komisyonId} {
-      allow read: if true;
-      allow write: if isValidId(komisyonId);
+      allow get: if isValidId(komisyonId);
+      allow list: if true;
+      allow create, update: if isValidId(komisyonId) && incoming().keys().size() <= 25;
+      allow delete: if isValidId(komisyonId);
     }
 
-    // 12. Kaçırılan Siparişler (Test Modu Müşteri Talep ve Sipariş Kayıtları)
+    // 12. Kaçırılan Siparişler
     match /kacirilan_siparisler/{kacirilanId} {
-      allow read: if true;
-      allow write: if isValidId(kacirilanId);
+      allow get: if isValidId(kacirilanId);
+      allow list: if true;
+      allow create, update: if isValidId(kacirilanId) && incoming().keys().size() <= 35;
+      allow delete: if isValidId(kacirilanId);
     }
   }
 }

@@ -230,9 +230,11 @@ public class DinleyiciServisi extends Service {
                 koleksiyonuDenetle("siparisler", kullaniciId, subeId, rol);
             } else if ("sube".equals(rol)) {
                 koleksiyonuDenetle("siparisler", kullaniciId, subeId, rol);
+                koleksiyonuDenetle("kacirilan_siparisler", kullaniciId, subeId, "admin");
             } else {
                 koleksiyonuDenetle("patron_bildirimleri", kullaniciId, subeId, "admin");
                 koleksiyonuDenetle("siparisler", kullaniciId, subeId, "admin");
+                koleksiyonuDenetle("kacirilan_siparisler", kullaniciId, subeId, "admin");
             }
 
             if (!ilkTaramaTamamlandi) {
@@ -297,7 +299,7 @@ public class DinleyiciServisi extends Service {
                 if (alanlar == null || tamAd.isEmpty()) continue;
 
                 String durum = metinAlaniOku(alanlar, "durum").toLowerCase();
-                String anahtar = "siparisler".equals(koleksiyonAdi)
+                String anahtar = ("siparisler".equals(koleksiyonAdi) || "kacirilan_siparisler".equals(koleksiyonAdi))
                         ? (koleksiyonAdi + ":" + tamAd + ":" + durum)
                         : (koleksiyonAdi + ":" + tamAd);
 
@@ -317,12 +319,21 @@ public class DinleyiciServisi extends Service {
                 String detay = metinAlaniOku(alanlar, "detay");
 
                 if (baslik.isEmpty()) {
-                    baslik = "siparisler".equals(koleksiyonAdi)
-                            ? "Yeni Sipariş / Kritik Güncelleme"
-                            : "Afyon Patron Kritik Bildirim";
+                    if ("kacirilan_siparisler".equals(koleksiyonAdi)) {
+                        baslik = "🚨 Kaçırılan Sipariş!";
+                    } else if ("siparisler".equals(koleksiyonAdi)) {
+                        baslik = "Yeni Sipariş / Kritik Güncelleme";
+                    } else {
+                        baslik = "Afyon Patron Kritik Bildirim";
+                    }
                 }
                 if (detay.isEmpty()) {
-                    detay = durum.isEmpty() ? "Panelde yeni bir işlem kaydı oluştu." : "Durum: " + durum;
+                    if ("kacirilan_siparisler".equals(koleksiyonAdi)) {
+                        String sebep = metinAlaniOku(alanlar, "sebep");
+                        detay = sebep.isEmpty() ? "Müşteri siparişi kaçırıldı veya onay bekliyor!" : sebep;
+                    } else {
+                        detay = durum.isEmpty() ? "Panelde yeni bir işlem kaydı oluştu." : "Durum: " + durum;
+                    }
                 }
 
                 olayiBildirVeCal(baslik, detay, true, 25, false);
@@ -340,6 +351,9 @@ public class DinleyiciServisi extends Service {
             boolean okundu = alanlar.has("okundu_mu") && alanlar.optJSONObject("okundu_mu").optBoolean("booleanValue", false);
             return !okundu;
         }
+        if ("kacirilan_siparisler".equals(koleksiyon)) {
+            return durum.isEmpty() || "yeni".equals(durum) || "beklemede".equals(durum);
+        }
         if ("kurye".equals(rol)) {
             String kuryeId = metinAlaniOku(alanlar, "kurye_id");
             boolean havuzda = "hazir".equals(durum) || "kurye_bekliyor".equals(durum);
@@ -350,9 +364,9 @@ public class DinleyiciServisi extends Service {
         if ("sube".equals(rol)) {
             String kayitSubeId = metinAlaniOku(alanlar, "sube_id");
             if (!subeId.isEmpty() && !subeId.equals(kayitSubeId)) return false;
-            return "beklemede".equals(durum) || "yeni".equals(durum) || durum.contains("iptal");
+            return "beklemede".equals(durum) || "yeni".equals(durum) || "hazirlaniyor".equals(durum) || durum.contains("iptal");
         }
-        return "beklemede".equals(durum) || "yeni".equals(durum) || durum.contains("iptal") || "patron_bildirimleri".equals(koleksiyon);
+        return "beklemede".equals(durum) || "yeni".equals(durum) || "hazirlaniyor".equals(durum) || durum.contains("iptal") || "patron_bildirimleri".equals(koleksiyon) || "kacirilan_siparisler".equals(koleksiyon);
     }
 
     private String metinAlaniOku(JSONObject alanlar, String anahtar) {

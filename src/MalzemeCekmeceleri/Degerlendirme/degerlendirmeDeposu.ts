@@ -1,6 +1,11 @@
 import { SiparisDegerlendirmesi } from './DegerlendirmeTipleri';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import {
+  koleksiyonGetir,
+  koleksiyonuCanliDinle,
+  belgeKaydet,
+  belgeSil,
+} from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 const DEPOLAMA_ANAHTARI = 'afyon_ev_lezzetleri_degerlendirmeler_v1';
 const SILINENLER_ANAHTARI = 'afyon_ev_lezzetleri_silinen_degerlendirmeler_v1';
@@ -29,7 +34,6 @@ function silinenlereEkle(kimlik: string) {
   } catch {}
 }
 
-// Başlangıçta yerel hafızadan yükle
 function yerelHafizadanYukle(): SiparisDegerlendirmesi[] {
   try {
     const kayit = localStorage.getItem(DEPOLAMA_ANAHTARI);
@@ -48,66 +52,78 @@ function yerelHafizadanYukle(): SiparisDegerlendirmesi[] {
 
 yerelDegerlendirmeler = yerelHafizadanYukle();
 
-// Canlı Firebase'den değerlendirmeleri arka planda çek ve senkronize et
+function fbDegerlendirmeleriBirlestir(fbDegerlendirmeler: any[]): SiparisDegerlendirmesi[] {
+  const silinenler = silinenleriGetir();
+  const donusturulen: SiparisDegerlendirmesi[] = (fbDegerlendirmeler || [])
+    .filter((d: any) => !silinenler.includes(d.id || d.kimlik))
+    .map((d: any) => ({
+      kimlik: d.id || d.kimlik || `deg-${Math.random()}`,
+      siparis_kimligi: d.siparis_id || d.siparis_kimligi || '',
+      mutfak_id: d.mutfak_id || '',
+      musteri_adi: d.musteri_adi || 'Afyonlu Misafir',
+      lezzet_puani: Number(d.lezzet_puani) || 5,
+      kurye_puani: Number(d.kurye_puani) || 5,
+      yorum_metni: d.yorum_metni || '',
+      tarih: d.olusturma_tarihi
+        ? (typeof d.olusturma_tarihi === 'string' ? d.olusturma_tarihi : new Date(d.olusturma_tarihi).toLocaleDateString('tr-TR'))
+        : 'Bugün',
+      onayli_mi: Boolean(d.onayli_mi)
+    }));
+
+  const harita = new Map<string, SiparisDegerlendirmesi>();
+  donusturulen.forEach((item) => {
+    if (!silinenler.includes(item.kimlik)) {
+      harita.set(item.siparis_kimligi || item.kimlik, item);
+    }
+  });
+  yerelDegerlendirmeler.forEach((item) => {
+    const anahtar = item.siparis_kimligi || item.kimlik;
+    if (!harita.has(anahtar) && !silinenler.includes(item.kimlik)) {
+      harita.set(anahtar, item);
+    }
+  });
+
+  const birlesik = Array.from(harita.values()).filter((item) => !silinenler.includes(item.kimlik));
+  yerelDegerlendirmeler = birlesik;
+  try {
+    localStorage.setItem(DEPOLAMA_ANAHTARI, JSON.stringify(birlesik));
+  } catch {
+    // Hata toleransı
+  }
+  return birlesik;
+}
+
 export async function canliDegerlendirmeleriCek(): Promise<SiparisDegerlendirmesi[]> {
   const silinenler = silinenleriGetir();
 
   if (!canliFirebaseAktifMi()) {
-    return yerelDegerlendirmeler.filter(d => !silinenler.includes(d.kimlik));
+    return yerelDegerlendirmeler.filter((d) => !silinenler.includes(d.kimlik));
   }
 
   try {
     const fbDegerlendirmeler = await koleksiyonGetir<any>('degerlendirmeler');
-    if (fbDegerlendirmeler && Array.isArray(fbDegerlendirmeler) && fbDegerlendirmeler.length > 0) {
-      const donusturulen: SiparisDegerlendirmesi[] = fbDegerlendirmeler
-        .filter((d: any) => !silinenler.includes(d.id || d.kimlik))
-        .map((d: any) => ({
-          kimlik: d.id || d.kimlik || `deg-${Math.random()}`,
-          siparis_kimligi: d.siparis_id || d.siparis_kimligi || '',
-          mutfak_id: d.mutfak_id || '',
-          musteri_adi: d.musteri_adi || 'Afyonlu Misafir',
-          lezzet_puani: Number(d.lezzet_puani) || 5,
-          kurye_puani: Number(d.kurye_puani) || 5,
-          yorum_metni: d.yorum_metni || '',
-          tarih: d.olusturma_tarihi ? (typeof d.olusturma_tarihi === 'string' ? d.olusturma_tarihi : new Date(d.olusturma_tarihi).toLocaleDateString('tr-TR')) : 'Bugün',
-          onayli_mi: Boolean(d.onayli_mi)
-        }));
-
-      // Birleştir (Tekilleştirilmiş)
-      const harita = new Map<string, SiparisDegerlendirmesi>();
-      donusturulen.forEach(item => {
-        if (!silinenler.includes(item.kimlik)) {
-          harita.set(item.siparis_kimligi || item.kimlik, item);
-        }
-      });
-      yerelDegerlendirmeler.forEach(item => {
-        const anahtar = item.siparis_kimligi || item.kimlik;
-        if (!harita.has(anahtar) && !silinenler.includes(item.kimlik)) {
-          harita.set(anahtar, item);
-        }
-      });
-
-      const birlesik = Array.from(harita.values()).filter(item => !silinenler.includes(item.kimlik));
-      yerelDegerlendirmeler = birlesik;
-      try {
-        localStorage.setItem(DEPOLAMA_ANAHTARI, JSON.stringify(birlesik));
-      } catch {
-        // Hata toleransı
-      }
-      return birlesik;
+    if (fbDegerlendirmeler && Array.isArray(fbDegerlendirmeler)) {
+      return fbDegerlendirmeleriBirlestir(fbDegerlendirmeler);
     }
   } catch (err) {
     console.warn('Canlı değerlendirme senkronizasyon hatası:', err);
   }
 
-  return yerelDegerlendirmeler.filter(d => !silinenler.includes(d.kimlik));
+  return yerelDegerlendirmeler.filter((d) => !silinenler.includes(d.kimlik));
 }
 
-// Uygulama açılışında canlı veriyi arka planda sorgula
-if (typeof window !== 'undefined') {
-  setTimeout(() => {
-    canliDegerlendirmeleriCek();
-  }, 1000);
+export function canliDegerlendirmeleriDinle(
+  geriCagirim: (degerlendirmeler: SiparisDegerlendirmesi[]) => void
+): () => void {
+  if (!canliFirebaseAktifMi()) {
+    geriCagirim(degerlendirmeleriGetir());
+    return () => {};
+  }
+
+  return koleksiyonuCanliDinle<any>('degerlendirmeler', (fbListe) => {
+    const guncel = fbDegerlendirmeleriBirlestir(fbListe || []);
+    geriCagirim(guncel);
+  });
 }
 
 export function degerlendirmeleriGetir(): SiparisDegerlendirmesi[] {
@@ -115,52 +131,42 @@ export function degerlendirmeleriGetir(): SiparisDegerlendirmesi[] {
     yerelDegerlendirmeler = yerelHafizadanYukle();
   }
   const silinenler = silinenleriGetir();
-  return yerelDegerlendirmeler.filter(d => !silinenler.includes(d.kimlik));
+  return yerelDegerlendirmeler.filter((d) => !silinenler.includes(d.kimlik));
 }
 
-
 export async function degerlendirmeOnayGuncelle(kimlik: string, onayliMi: boolean): Promise<boolean> {
-  yerelDegerlendirmeler = yerelDegerlendirmeler.map(d => d.kimlik === kimlik ? { ...d, onayli_mi: onayliMi } : d);
+  if (canliFirebaseAktifMi()) {
+    const basarili = await belgeKaydet('degerlendirmeler', kimlik, { onayli_mi: onayliMi });
+    if (!basarili) return false;
+  }
+  yerelDegerlendirmeler = yerelDegerlendirmeler.map((d) => (d.kimlik === kimlik ? { ...d, onayli_mi: onayliMi } : d));
   try {
     localStorage.setItem(DEPOLAMA_ANAHTARI, JSON.stringify(yerelDegerlendirmeler));
   } catch {}
-  if (canliFirebaseAktifMi()) {
-    try {
-      await belgeKaydet('degerlendirmeler', kimlik, { onayli_mi: onayliMi });
-    } catch (err) {
-      console.warn('Firebase onay güncelleme hatası:', err);
-    }
-  }
   return true;
 }
 
 export async function degerlendirmeDuzenle(kimlik: string, yeniMetin: string): Promise<boolean> {
-  yerelDegerlendirmeler = yerelDegerlendirmeler.map(d => d.kimlik === kimlik ? { ...d, yorum_metni: yeniMetin } : d);
+  if (canliFirebaseAktifMi()) {
+    const basarili = await belgeKaydet('degerlendirmeler', kimlik, { yorum_metni: yeniMetin });
+    if (!basarili) return false;
+  }
+  yerelDegerlendirmeler = yerelDegerlendirmeler.map((d) => (d.kimlik === kimlik ? { ...d, yorum_metni: yeniMetin } : d));
   try {
     localStorage.setItem(DEPOLAMA_ANAHTARI, JSON.stringify(yerelDegerlendirmeler));
   } catch {}
-  if (canliFirebaseAktifMi()) {
-    try {
-      await belgeKaydet('degerlendirmeler', kimlik, { yorum_metni: yeniMetin });
-    } catch (err) {
-      console.warn('Firebase düzenleme hatası:', err);
-    }
-  }
   return true;
 }
 
 export async function degerlendirmeSil(kimlik: string): Promise<boolean> {
+  if (canliFirebaseAktifMi()) {
+    const basarili = await belgeSil('degerlendirmeler', kimlik);
+    if (!basarili) return false;
+  }
   silinenlereEkle(kimlik);
-  yerelDegerlendirmeler = yerelDegerlendirmeler.filter(d => d.kimlik !== kimlik);
+  yerelDegerlendirmeler = yerelDegerlendirmeler.filter((d) => d.kimlik !== kimlik);
   try {
     localStorage.setItem(DEPOLAMA_ANAHTARI, JSON.stringify(yerelDegerlendirmeler));
   } catch {}
-  if (canliFirebaseAktifMi()) {
-    try {
-      await belgeSil('degerlendirmeler', kimlik);
-    } catch (err) {
-      console.warn('Firebase silme hatası:', err);
-    }
-  }
   return true;
 }

@@ -32,6 +32,16 @@ router.post('/zaman-damgasi/damgala', async (req, res) => {
       });
     }
 
+    if (!ozetHash && govde.veri !== undefined) {
+      const hamMetin = typeof govde.veri === 'string' ? govde.veri : JSON.stringify(govde.veri);
+      if (hamMetin && Buffer.byteLength(hamMetin, 'utf8') > 256 * 1024) {
+        return res.status(413).json({
+          basarili: false,
+          mesaj: 'Zaman damgası için gönderilen veri 256 KB sınırını aşıyor.',
+        });
+      }
+    }
+
     const ipAdresi = gercekIpAdresiniAl(req);
     const sonuc = await zamanDamgasiOlustur({
       ozetHash,

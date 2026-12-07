@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Database, RefreshCw, CheckCircle2, ShieldCheck, Flame } from 'lucide-react';
-import { canliFirebaseAktifMi, firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
+import { RefreshCw, CheckCircle2, ShieldCheck, Flame } from 'lucide-react';
+import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import firebaseConfig from '../../../firebase-applet-config.json';
 
 export interface FirebaseTeshisRaporu {
   bagliMi: boolean;
@@ -21,6 +22,10 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
 
   const testiCalistir = async () => {
     setTestEdiliyor(true);
+    const aktifProjeEtiketi = firebaseConfig?.projectId
+      ? `${firebaseConfig.projectId}${firebaseConfig.firestoreDatabaseId ? ` (${firebaseConfig.firestoreDatabaseId})` : ''}`
+      : 'Yapılandırılmamış';
+
     try {
       const aktif = canliFirebaseAktifMi();
       if (!aktif) {
@@ -50,7 +55,7 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
 
       setRapor({
         bagliMi: hepsiOk,
-        projeAdi: 'tfy-smart-fishing',
+        projeAdi: aktifProjeEtiketi,
         mesaj: hepsiOk 
           ? 'Firebase Firestore canlı veritabanına başarıyla bağlanıldı ve koleksiyonlar hazır.'
           : 'Firebase Firestore erişiminde gecikme veya izin uyarısı var.',
@@ -64,7 +69,7 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
     } catch {
       setRapor({
         bagliMi: false,
-        projeAdi: 'tfy-smart-fishing',
+        projeAdi: aktifProjeEtiketi,
         mesaj: 'Bağlantı testi sırasında beklenmeyen bir hata oluştu.',
         koleksiyonSonuclari: { kategoriler: false, mutfaklar: false, yemekler: false, siparisler: false }
       });

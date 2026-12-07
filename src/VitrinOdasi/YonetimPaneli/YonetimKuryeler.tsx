@@ -5,8 +5,10 @@ import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useC
 import { hareketlerdenBakiyeHesapla } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriTipleri';
 import { TestKurye, HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';
+import { kritikIslemOtpGerekliMi } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
+import { OtpDogrulamaModali } from '../Bilesenler/GuvenlikZirhi/OtpDogrulamaModali';
 
 export const YonetimKuryeler: React.FC = () => {
   const { talepler, talepDurumGuncelle } = useCanliHakedisTalepleri();
@@ -16,39 +18,36 @@ export const YonetimKuryeler: React.FC = () => {
   const [yeniModalAcik, setYeniModalAcik] = useState<boolean>(false);
   const [duzenlenenKurye, setDuzenlenenKurye] = useState<(TestKurye & { askida_mi?: boolean }) | null>(null);
   const [aramaMetni, setAramaMetni] = useState('');
+  const [silinecekKurye, setSilinecekKurye] = useState<(TestKurye & { askida_mi?: boolean }) | null>(null);
+  const [bekleyenOtpTalep, setBekleyenOtpTalep] = useState<HakedisCekimTalebi | null>(null);
+  const [bekleyenOtpDekont, setBekleyenOtpDekont] = useState('');
 
   useEffect(() => {
-    async function yukle() {
-      if (canliFirebaseAktifMi()) {
-        try {
-          const tumKullanicilar = await koleksiyonGetir<any>('kullanicilar');
-          const fbKuryeler: (TestKurye & { askida_mi?: boolean })[] = tumKullanicilar
-            .filter((k) => k.rol === 'kurye')
-            .map((k) => ({
-              id: k.id || k.kimlik,
-              ad_soyad: k.ad_soyad || 'Kurye',
-              telefon: k.telefon || '',
-              arac_tipi: k.arac_tipi || 'Motosiklet',
-              plaka: k.plaka || '',
-              mahalle: k.ilce ? `${k.ilce} Bölgesi` : 'Afyon Merkez',
-              toplam_teslimat: k.toplam_teslimat || 0,
-              tamamlanan_siparis: k.toplam_teslimat || 0,
-              puan: k.puan || 5.0,
-              aktif_konum: { mahalle: k.ilce ? `${k.ilce} Bölgesi` : 'Afyon Merkez', enlem: 38.7569, boylam: 30.5387 },
-              bakiye: k.bakiye || 0,
-              durum: (k.durum ? k.durum : (k.onayli_mi === false || k.askida_mi === true ? 'molada' : 'bosta')) as 'bosta' | 'molada' | 'yolda',
-              askida_mi: k.onayli_mi === false || k.askida_mi === true
-            }));
-
-          setKuryeler(fbKuryeler);
-          return;
-        } catch (err) {
-          console.warn('Firebase kurye çekme hatası:', err);
-        }
-      }
+    if (!canliFirebaseAktifMi()) {
       setKuryeler([]);
+      return;
     }
-    yukle();
+    const durdur = koleksiyonuCanliDinle<any>('kullanicilar', (tumKullanicilar) => {
+      const fbKuryeler: (TestKurye & { askida_mi?: boolean })[] = tumKullanicilar
+        .filter((k) => k.rol === 'kurye')
+        .map((k) => ({
+          id: k.id || k.kimlik,
+          ad_soyad: k.ad_soyad || 'Kurye',
+          telefon: k.telefon || '',
+          arac_tipi: k.arac_tipi || 'Motosiklet',
+          plaka: k.plaka || '',
+          mahalle: k.ilce ? `${k.ilce} Bölgesi` : 'Afyon Merkez',
+          toplam_teslimat: k.toplam_teslimat || 0,
+          tamamlanan_siparis: k.toplam_teslimat || 0,
+          puan: k.puan || 5.0,
+          aktif_konum: { mahalle: k.ilce ? `${k.ilce} Bölgesi` : 'Afyon Merkez', enlem: 38.7569, boylam: 30.5387 },
+          bakiye: k.bakiye || 0,
+          durum: (k.durum ? k.durum : (k.onayli_mi === false || k.askida_mi === true ? 'molada' : 'bosta')) as 'bosta' | 'molada' | 'yolda',
+          askida_mi: k.onayli_mi === false || k.askida_mi === true
+        }));
+      setKuryeler(fbKuryeler);
+    });
+    return () => durdur();
   }, []);
 
   // Yeni kurye formu state
@@ -224,7 +223,15 @@ export const YonetimKuryeler: React.FC = () => {
     .reduce((acc, t) => acc + t.tutar, 0);
 
   const odeOnayla = async (talepId: string) => {
-    await talepDurumGuncelle(talepId, 'odendi', dekontNotu.trim() || 'Kurye hakediş ödemesi tamamlandı.');
+    const hedef = seciliTalep;
+    const temizNot = dekontNotu.trim() || 'Kurye hakediş ödemesi tamamlandı.';
+    if (kritikIslemOtpGerekliMi() && hedef) {
+      setBekleyenOtpTalep(hedef);
+      setBekleyenOtpDekont(temizNot);
+      setSeciliTalep(null);
+      return;
+    }
+    await talepDurumGuncelle(talepId, 'odendi', temizNot);
     setSeciliTalep(null);
     setDekontNotu('');
     setSayac((s) => s + 1);
@@ -408,7 +415,7 @@ export const YonetimKuryeler: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => kuryeSil(kurye.id)}
+                          onClick={() => setSilinecekKurye(kurye)}
                           className="p-2 rounded-lg bg-rose-950/60 border border-rose-900 text-rose-300 hover:bg-rose-900 cursor-pointer transition-colors"
                           title="Kuryeyi Sil"
                         >
@@ -756,6 +763,59 @@ export const YonetimKuryeler: React.FC = () => {
           </div>
         </div>
       )}
+
+      {silinecekKurye && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+          <div className="bg-[#180A1F] border border-rose-500/60 rounded-3xl w-full max-w-sm p-6 space-y-4 shadow-2xl text-xs">
+            <h3 className="text-base font-bold text-rose-300">Kurye Kaydını Sil</h3>
+            <p className="text-gray-300">
+              <strong>{silinecekKurye.ad_soyad}</strong> ({silinecekKurye.telefon}) kaydını silmek istediğinize emin misiniz?
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-purple-950">
+              <button
+                type="button"
+                onClick={() => setSilinecekKurye(null)}
+                className="px-4 py-2 rounded-xl bg-purple-950 text-gray-300 font-bold cursor-pointer"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = silinecekKurye.id;
+                  setSilinecekKurye(null);
+                  await kuryeSil(id);
+                }}
+                className="px-5 py-2 rounded-xl bg-rose-600 text-white font-black cursor-pointer"
+              >
+                Evet, Sil
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <OtpDogrulamaModali
+        acikMi={Boolean(bekleyenOtpTalep)}
+        baslik="Kurye Hakediş Ödeme OTP Onayı"
+        aciklama={
+          bekleyenOtpTalep
+            ? `${bekleyenOtpTalep.kurye_adi || 'Kurye'} için ${bekleyenOtpTalep.tutar.toLocaleString('tr-TR')} ₺ hakediş ödemesini onaylamak için 6 haneli Authenticator kodunu giriniz.`
+            : ''
+        }
+        onKapat={() => {
+          setBekleyenOtpTalep(null);
+          setBekleyenOtpDekont('');
+        }}
+        onOnaylandi={async () => {
+          if (!bekleyenOtpTalep) return;
+          await talepDurumGuncelle(bekleyenOtpTalep.id, 'odendi', bekleyenOtpDekont);
+          setBekleyenOtpTalep(null);
+          setBekleyenOtpDekont('');
+          setDekontNotu('');
+          setSayac((s) => s + 1);
+        }}
+      />
 
     </div>
   );

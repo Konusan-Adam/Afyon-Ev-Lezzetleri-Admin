@@ -27,6 +27,7 @@ export const YonetimKacirilanSiparisler: React.FC = () => {
   const [aramaMetni, setAramaMetni] = useState('');
   const [seciliFiltre, setSeciliFiltre] = useState<'hepsi' | KacirilanSiparisDurumu>('hepsi');
   const [kopyalananTel, setKopyalananTel] = useState<string | null>(null);
+  const [silinecekTalep, setSilinecekTalep] = useState<KacirilanSiparis | null>(null);
 
   const filtrelenmisTalepler = useMemo(() => {
     return talepler.filter((talep) => {
@@ -274,11 +275,7 @@ export const YonetimKacirilanSiparisler: React.FC = () => {
                   {/* Silme Butonu */}
                   <button
                     type="button"
-                    onClick={() => {
-                      if (confirm('Bu kaçırılan sipariş kaydını silmek istediğinize emin misiniz?')) {
-                        talepSil(talep.id);
-                      }
-                    }}
+                    onClick={() => setSilinecekTalep(talep)}
                     className="p-1.5 text-gray-500 hover:text-rose-400 hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
                     title="Kaydı Sil"
                   >
@@ -425,6 +422,41 @@ export const YonetimKacirilanSiparisler: React.FC = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Silme Onay Modalı */}
+      {silinecekTalep && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+          <div className="bg-[#1A0A1D] border border-rose-500/50 rounded-3xl w-full max-w-sm p-6 space-y-4 shadow-2xl text-xs">
+            <div className="flex items-center gap-2 text-rose-400 font-bold text-sm">
+              <Trash2 className="w-5 h-5" />
+              <span>Kaçırılan Sipariş Kaydını Sil</span>
+            </div>
+            <p className="text-gray-300 leading-relaxed">
+              <strong className="text-white">{silinecekTalep.musteri_adi || 'İsimsiz Müşteri'}</strong> kaydını kalıcı olarak silmek istediğinize emin misiniz?
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-purple-950">
+              <button
+                type="button"
+                onClick={() => setSilinecekTalep(null)}
+                className="px-4 py-2 rounded-xl bg-purple-950 text-gray-300 font-bold cursor-pointer"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = silinecekTalep.id;
+                  setSilinecekTalep(null);
+                  await talepSil(id);
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold cursor-pointer"
+              >
+                Kaydı Sil
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

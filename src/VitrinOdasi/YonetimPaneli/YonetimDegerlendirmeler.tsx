@@ -1,44 +1,72 @@
 import React, { useState, useEffect } from 'react';
 import { Star, Check, X, Edit3, Trash2, Save } from 'lucide-react';
-import { canliDegerlendirmeleriCek, degerlendirmeOnayGuncelle, degerlendirmeDuzenle, degerlendirmeSil } from '@/src/MalzemeCekmeceleri/Degerlendirme/degerlendirmeDeposu';
+import {
+  canliDegerlendirmeleriDinle,
+  degerlendirmeOnayGuncelle,
+  degerlendirmeDuzenle,
+  degerlendirmeSil,
+} from '@/src/MalzemeCekmeceleri/Degerlendirme/degerlendirmeDeposu';
 import { SiparisDegerlendirmesi } from '@/src/MalzemeCekmeceleri/Degerlendirme/DegerlendirmeTipleri';
 
 export const YonetimDegerlendirmeler: React.FC = () => {
   const [tumDegerlendirmeler, setTumDegerlendirmeler] = useState<SiparisDegerlendirmesi[]>([]);
   const [duzenlenenId, setDuzenlenenId] = useState<string | null>(null);
   const [duzenlenenMetin, setDuzenlenenMetin] = useState('');
-
-  const yukle = async () => {
-    const veriler = await canliDegerlendirmeleriCek();
-    setTumDegerlendirmeler(veriler);
-  };
+  const [islemHatasi, setIslemHatasi] = useState<string | null>(null);
 
   useEffect(() => {
-    yukle();
+    const durdur = canliDegerlendirmeleriDinle((veriler) => {
+      setTumDegerlendirmeler(veriler);
+    });
+    return () => durdur();
   }, []);
 
   const onayla = async (kimlik: string, durum: boolean) => {
-    setTumDegerlendirmeler(onceki => onceki.map(d => (d.kimlik || (d as any).id) === kimlik ? { ...d, onayli_mi: durum } : d));
-    await degerlendirmeOnayGuncelle(kimlik, durum);
-    yukle();
+    const onceki = tumDegerlendirmeler;
+    setIslemHatasi(null);
+    setTumDegerlendirmeler((liste) =>
+      liste.map((d) => ((d.kimlik || (d as any).id) === kimlik ? { ...d, onayli_mi: durum } : d))
+    );
+    const basarili = await degerlendirmeOnayGuncelle(kimlik, durum);
+    if (!basarili) {
+      setTumDegerlendirmeler(onceki);
+      setIslemHatasi('Değerlendirme onay durumu güncellenemedi.');
+    }
   };
 
   const sil = async (kimlik: string) => {
-    setTumDegerlendirmeler(onceki => onceki.filter(d => (d.kimlik || (d as any).id) !== kimlik));
-    await degerlendirmeSil(kimlik);
-    yukle();
+    const onceki = tumDegerlendirmeler;
+    setIslemHatasi(null);
+    setTumDegerlendirmeler((liste) => liste.filter((d) => (d.kimlik || (d as any).id) !== kimlik));
+    const basarili = await degerlendirmeSil(kimlik);
+    if (!basarili) {
+      setTumDegerlendirmeler(onceki);
+      setIslemHatasi('Değerlendirme veritabanından silinemedi.');
+    }
   };
 
   const kaydet = async (kimlik: string) => {
-    await degerlendirmeDuzenle(kimlik, duzenlenenMetin);
+    setIslemHatasi(null);
+    const basarili = await degerlendirmeDuzenle(kimlik, duzenlenenMetin);
+    if (!basarili) {
+      setIslemHatasi('Yorum metni kaydedilemedi.');
+      return;
+    }
     setDuzenlenenId(null);
     setDuzenlenenMetin('');
-    yukle();
   };
 
   return (
     <div className="p-6 space-y-6">
       <h2 className="text-2xl font-bold text-white">Müşteri Değerlendirmeleri ve Tam Kontrol</h2>
+      {islemHatasi && (
+        <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-500/60 text-rose-200 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{islemHatasi}</span>
+          <button type="button" onClick={() => setIslemHatasi(null)} className="text-rose-300 hover:text-white cursor-pointer">
+            <X size={16} />
+          </button>
+        </div>
+      )}
       <div className="space-y-4">
         {tumDegerlendirmeler.map((d, index) => (
           <div key={d.kimlik || index} className={`p-4 rounded-xl border ${d.onayli_mi ? 'bg-[#1C1508] border-amber-500/30' : 'bg-[#1C0821] border-[#3E1646]'}`}>

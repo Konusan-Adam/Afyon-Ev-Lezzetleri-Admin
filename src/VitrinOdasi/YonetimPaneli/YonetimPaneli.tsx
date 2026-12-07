@@ -17,12 +17,14 @@ import {
   Percent,
   Megaphone,
   FileCheck2,
-  AlertOctagon
+  AlertOctagon,
+  Volume2
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { PatronBildirimKutusu, type BildirimYonlendirmeHedefi } from './PatronBildirimKutusu';
 import { type SubeYonlendirmeBilgisi } from '../PatronMasasi/SubeYonetimi/SubeYonetimSekmesi';
 import { usePatronBildirimleri } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
+import { usePatronCanliAlarmMerkezi } from '@/src/MalzemeCekmeceleri/usePatronCanliAlarmMerkezi';
 import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHakedisTalepleri';
 import { useCanliMutfakAfisleri } from '@/src/MalzemeCekmeceleri/useCanliMutfakAfisleri';
 import { useCanliCokluMenuler } from '@/src/MalzemeCekmeceleri/useCanliCokluMenuler';
@@ -57,6 +59,7 @@ export const YonetimPaneli: React.FC = () => {
   const { bekleyenSayisi: bekleyenAfisSayisi } = useCanliMutfakAfisleri();
   const { bekleyenSayisi: bekleyenCokluMenuSayisi } = useCanliCokluMenuler();
   const { yeniSayisi: yeniKacirilanSayisi } = useCanliKacirilanSiparisler();
+  const { sesAktifMi, sesiEtkinlestir } = usePatronCanliAlarmMerkezi();
 
   const bekleyenHakedisSayisi = talepler.filter(t => t.durum === 'beklemede').length;
   const [bildirimKutusuAcik, setBildirimKutusuAcik] = useState(false);
@@ -220,6 +223,18 @@ export const YonetimPaneli: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 relative shrink-0">
+          {!sesAktifMi && (
+            <button
+              type="button"
+              onClick={sesiEtkinlestir}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500 text-purple-950 font-black text-[10px] shadow animate-pulse cursor-pointer shrink-0"
+              title="Zil ve alarm seslerini açmak için dokunun"
+            >
+              <Volume2 className="w-3 h-3" />
+              <span>Sesi Aç</span>
+            </button>
+          )}
+
           {/* Mobil & Tablet Bildirim Çanı */}
           <button
             type="button"
@@ -358,6 +373,18 @@ export const YonetimPaneli: React.FC = () => {
             <p className="text-xs text-purple-300/80">Afyon Ev Lezzetleri — Patron Operasyon Merkezi</p>
           </div>
           <div className="flex items-center gap-3 relative">
+            {!sesAktifMi && (
+              <button
+                type="button"
+                onClick={sesiEtkinlestir}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-purple-950 font-black text-xs shadow-md animate-pulse cursor-pointer hover:brightness-110 active:scale-95 shrink-0"
+                title="Zil ve alarm seslerinin kesin çalması için tıklayın"
+              >
+                <Volume2 className="w-4 h-4" />
+                <span>Alarm Sesini Aç</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setBildirimKutusuAcik(!bildirimKutusuAcik)}

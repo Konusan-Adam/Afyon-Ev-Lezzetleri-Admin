@@ -3,11 +3,23 @@ import {
   paytrSepetKodla,
   tutarKurusaCevir,
   paytrTokenImzala,
-  paytrCallbackDogrula
+  paytrCallbackDogrula,
 } from './Paytr/PaytrImzaYardimcisi';
 import { paytrIslemKaydet, paytrIslemDurumuGetir } from './Paytr/PaytrDurumHafizasi';
+import { yonetimYetkisiGerekli } from './Guvenlik/YonetimOturumDogrulayici';
 
 const router = Router();
+
+function guvenliTabanUrlAl(hamUrl?: string): string {
+  const aday = String(hamUrl || process.env.APP_URL || 'http://localhost:3000').trim();
+  try {
+    const parsed = new URL(aday);
+    if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.hostname === 'localhost')) {
+      return parsed.origin;
+    }
+  } catch {}
+  return 'http://localhost:3000';
+}
 
 function paytrAyarlariniOku(istekTestModu?: boolean) {
   const envTest = (process.env.PAYTR_TEST_MODU || '1').trim() === '0' ? '0' : '1';
@@ -16,7 +28,7 @@ function paytrAyarlariniOku(istekTestModu?: boolean) {
     merchantId: (process.env.PAYTR_MERCHANT_ID || '').trim(),
     merchantKey: (process.env.PAYTR_MERCHANT_KEY || '').trim(),
     merchantSalt: (process.env.PAYTR_MERCHANT_SALT || '').trim(),
-    testModu
+    testModu,
   };
 }
 
@@ -46,7 +58,7 @@ async function paytrApiTokenAl(param: {
     taksitYok: param.taksitYok,
     maxTaksit: param.maxTaksit,
     paraBirimi: 'TL',
-    testModu: param.ayar.testModu
+    testModu: param.ayar.testModu,
   });
 
   const govde = new URLSearchParams({
@@ -63,18 +75,18 @@ async function paytrApiTokenAl(param: {
     user_name: param.musteriAdi,
     user_address: param.adres,
     user_phone: param.telefon,
-    merchant_ok_url: `${param.tabanUrl}/?paytr=basarili&oid=${param.merchantOid}`,
-    merchant_fail_url: `${param.tabanUrl}/?paytr=hata&oid=${param.merchantOid}`,
+    merchant_ok_url: `${param.tabanUrl}/?paytr=basarili&oid=${encodeURIComponent(param.merchantOid)}`,
+    merchant_fail_url: `${param.tabanUrl}/?paytr=hata&oid=${encodeURIComponent(param.merchantOid)}`,
     timeout_limit: '30',
     currency: 'TL',
     test_mode: param.ayar.testModu,
-    lang: 'tr'
+    lang: 'tr',
   });
 
   const yanit = await fetch('https://www.paytr.com/odeme/api/get-token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: govde.toString()
+    body: govde.toString(),
   });
   return yanit.json();
 }
@@ -83,24 +95,24 @@ router.get('/paytr/hazirlik', (_req, res) => {
   const ayar = paytrAyarlariniOku();
   return res.json({
     yapilandirildi: Boolean(ayar.merchantId && ayar.merchantKey && ayar.merchantSalt),
-    testModu: ayar.testModu === '1'
+    testModu: ayar.testModu === '1',
   });
 });
 
-router.post('/paytr/test', async (req, res) => {
+router.post('/paytr/test', yonetimYetkisiGerekli, async (req, res) => {
   const { testModu, donusTabanUrl } = req.body || {};
   const ayar = paytrAyarlariniOku(typeof testModu === 'boolean' ? testModu : true);
   if (!ayar.merchantId || !ayar.merchantKey || !ayar.merchantSalt) {
     return res.json({
       basarili: false,
       yapilandirmaEksik: true,
-      mesaj: 'Sunucu Secrets içinde PAYTR_MERCHANT_ID, PAYTR_MERCHANT_KEY veya PAYTR_MERCHANT_SALT eksik.'
+      mesaj: 'Sunucu Secrets içinde PAYTR_MERCHANT_ID, PAYTR_MERCHANT_KEY veya PAYTR_MERCHANT_SALT eksik.',
     });
   }
 
   const merchantOid = `AFYTEST${Date.now()}`;
   const kullaniciIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').split(',')[0].trim();
-  const tabanUrl = (donusTabanUrl || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const tabanUrl = guvenliTabanUrlAl(donusTabanUrl);
 
   try {
     const veri: any = await paytrApiTokenAl({
@@ -115,29 +127,29 @@ router.post('/paytr/test', async (req, res) => {
       musteriAdi: 'Afyon Test',
       adres: 'Afyonkarahisar Merkez',
       telefon: '05000000000',
-      tabanUrl
+      tabanUrl,
     });
 
     if (veri?.status === 'success' && veri?.token) {
       return res.json({
         basarili: true,
         testModu: ayar.testModu === '1',
-        mesaj: 'PayTR sunucusundan 1,00 TL test iFrame tokenı başarıyla alındı! Anahtarlar ve imza doğrulandı.'
+        mesaj: 'PayTR sunucusundan 1,00 TL test iFrame tokenı başarıyla alındı! Anahtarlar ve imza doğrulandı.',
       });
     }
     return res.json({
       basarili: false,
-      mesaj: `PayTR API reddetti: ${veri?.reason || 'Bilinmeyen PayTR yanıtı'}`
+      mesaj: `PayTR API reddetti: ${veri?.reason || 'Bilinmeyen PayTR yanıtı'}`,
     });
   } catch (err: any) {
     return res.json({ basarili: false, mesaj: `PayTR sunucusuna ulaşılamadı: ${err?.message || 'Bağlantı hatası'}` });
   }
 });
 
-router.post('/paytr/token', async (req, res) => {
+router.post('/paytr/token', yonetimYetkisiGerekli, async (req, res) => {
   const {
     tutar, musteriAdi, musteriTelefon, adres, eposta, elemanlar, donusTabanUrl,
-    testModu, taksitAktif, maksimumTaksit, demoSimulasyonAktif
+    testModu, taksitAktif, maksimumTaksit, demoSimulasyonAktif,
   } = req.body || {};
 
   const ayar = paytrAyarlariniOku(typeof testModu === 'boolean' ? testModu : undefined);
@@ -152,13 +164,13 @@ router.post('/paytr/token', async (req, res) => {
     return res.status(503).json({
       basarili: false,
       yapilandirmaEksik: true,
-      mesaj: 'PayTR mağaza bilgileri sunucuda tanımlı değil. Patron Masası → Sanal POS sekmesinden Demo Simülasyonu açabilirsiniz.'
+      mesaj: 'PayTR mağaza bilgileri sunucuda tanımlı değil. Patron Masası → Sanal POS sekmesinden Demo Simülasyonu açabilirsiniz.',
     });
   }
 
   const temizEposta = (eposta && String(eposta).includes('@') ? String(eposta) : 'musteri@afyonevlezzetleri.com').slice(0, 100);
   const kullaniciIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').split(',')[0].trim();
-  const tabanUrl = (donusTabanUrl || process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const tabanUrl = guvenliTabanUrlAl(donusTabanUrl);
 
   try {
     const veri: any = await paytrApiTokenAl({
@@ -173,7 +185,7 @@ router.post('/paytr/token', async (req, res) => {
       musteriAdi: String(musteriAdi || 'Afyon Musteri').slice(0, 60),
       adres: String(adres || 'Afyonkarahisar').slice(0, 350),
       telefon: String(musteriTelefon || '05000000000').slice(0, 20),
-      tabanUrl
+      tabanUrl,
     });
 
     if (veri?.status === 'success' && veri?.token) {
@@ -182,7 +194,7 @@ router.post('/paytr/token', async (req, res) => {
         basarili: true,
         merchantOid,
         token: veri.token,
-        iframeUrl: `https://www.paytr.com/odeme/guvenli/${veri.token}`
+        iframeUrl: `https://www.paytr.com/odeme/guvenli/${veri.token}`,
       });
     }
     return res.status(400).json({ basarili: false, mesaj: veri?.reason || 'PayTR token oluşturulamadı.' });
@@ -191,7 +203,16 @@ router.post('/paytr/token', async (req, res) => {
   }
 });
 
-router.post('/paytr/demo-sonuc', (req, res) => {
+router.post('/paytr/demo-sonuc', yonetimYetkisiGerekli, (req, res) => {
+  const ayar = paytrAyarlariniOku();
+  const canliPosAktifMi = Boolean(ayar.merchantId && ayar.merchantKey && ayar.merchantSalt && ayar.testModu === '0');
+  if (canliPosAktifMi) {
+    return res.status(403).json({
+      basarili: false,
+      mesaj: 'Canlı PayTR POS aktifken demo ödeme sonucu işlenemez.',
+    });
+  }
+
   const { merchantOid, basarili, tutar, hataNedeni } = req.body || {};
   if (!merchantOid) return res.status(400).json({ basarili: false });
   paytrIslemKaydet({
@@ -199,22 +220,25 @@ router.post('/paytr/demo-sonuc', (req, res) => {
     durum: basarili ? 'odendi' : 'basarisiz',
     toplamKurus: tutarKurusaCevir(Number(tutar || 0)),
     hataNedeni: basarili ? undefined : String(hataNedeni || 'Demo kart ödemesi reddedildi.'),
-    guncellemeZamani: Date.now()
+    guncellemeZamani: Date.now(),
   });
   return res.json({ basarili: true });
 });
 
 router.post('/paytr/callback', (req, res) => {
   const ayar = paytrAyarlariniOku();
-  const { merchant_oid, status, total_amount, hash, failed_reason_msg } = req.body || {};
+  if (!ayar.merchantKey || !ayar.merchantSalt) {
+    return res.status(503).send('PAYTR configuration missing');
+  }
 
+  const { merchant_oid, status, total_amount, hash, failed_reason_msg } = req.body || {};
   if (!paytrCallbackDogrula({
     merchantOid: String(merchant_oid || ''),
     status: String(status || ''),
     totalAmount: String(total_amount || ''),
     hash: String(hash || ''),
     merchantKey: ayar.merchantKey,
-    merchantSalt: ayar.merchantSalt
+    merchantSalt: ayar.merchantSalt,
   })) {
     return res.status(400).send('PAYTR notification failed: bad hash');
   }
@@ -224,13 +248,13 @@ router.post('/paytr/callback', (req, res) => {
     durum: status === 'success' ? 'odendi' : 'basarisiz',
     toplamKurus: Number(total_amount || 0),
     hataNedeni: failed_reason_msg ? String(failed_reason_msg) : undefined,
-    guncellemeZamani: Date.now()
+    guncellemeZamani: Date.now(),
   });
 
   return res.send('OK');
 });
 
-router.get('/paytr/durum/:merchantOid', (req, res) => {
+router.get('/paytr/durum/:merchantOid', yonetimYetkisiGerekli, (req, res) => {
   const kayit = paytrIslemDurumuGetir(req.params.merchantOid);
   if (!kayit) return res.json({ durum: 'beklemede' });
   return res.json(kayit);

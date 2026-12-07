@@ -6,6 +6,7 @@ const router = express.Router();
 
 const CIKTI_DIZINI = path.resolve('android', 'cikti');
 const META_YOLU = path.join(CIKTI_DIZINI, 'apk-meta.json');
+const GUVENLI_APK_DOSYA_DESENI = /^[a-zA-Z0-9_.-]+\.apk$/;
 
 router.get('/apk/meta', (_req, res) => {
   try {
@@ -29,10 +30,18 @@ function apkDosyasiGonder(res: express.Response, istenenAd?: string) {
     let hedefDosya = istenenAd ? path.basename(istenenAd) : 'afyon-admin.apk';
     if (!hedefDosya.toLowerCase().endsWith('.apk') && fs.existsSync(META_YOLU)) {
       const meta = JSON.parse(fs.readFileSync(META_YOLU, 'utf8'));
-      hedefDosya = meta.apkDosyaAdi || 'afyon-admin.apk';
+      hedefDosya = path.basename(String(meta.apkDosyaAdi || 'afyon-admin.apk'));
     }
 
-    const tamYol = path.join(CIKTI_DIZINI, hedefDosya);
+    if (!GUVENLI_APK_DOSYA_DESENI.test(hedefDosya)) {
+      return res.status(400).json({ hata: 'Geçersiz APK dosya adı.' });
+    }
+
+    const tamYol = path.resolve(CIKTI_DIZINI, hedefDosya);
+    if (!tamYol.startsWith(CIKTI_DIZINI + path.sep)) {
+      return res.status(403).json({ hata: 'Yetkisiz dosya yolu.' });
+    }
+
     if (!fs.existsSync(tamYol)) {
       return res.status(404).json({
         hata: 'APK dosyası bulunamadı. Önce npm run build:apk çalıştırın.',
