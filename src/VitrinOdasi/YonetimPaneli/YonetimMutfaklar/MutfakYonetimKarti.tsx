@@ -73,6 +73,17 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
                 <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
                 <span>{mutfak.puan}</span>
               </div>
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                  mutfak.tip === 'ticari' || mutfak.tip === 'ticari_restoran'
+                    ? 'bg-blue-950/80 text-blue-300 border-blue-700/60'
+                    : 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60'
+                }`}
+              >
+                {mutfak.tip === 'ticari' || mutfak.tip === 'ticari_restoran'
+                  ? '🏢 Ticari Restoran'
+                  : '🏡 Ev Mutfağı'}
+              </span>
             </div>
             <p className="text-[11px] text-purple-300/80 flex items-center gap-1 mt-0.5 min-w-0">
               <MapPin className="w-3 h-3 text-amber-400 shrink-0" />

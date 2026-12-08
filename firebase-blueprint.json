@@ -516,6 +516,24 @@
         "id": { "type": "string", "maxLength": 128 }
       },
       "required": ["id"]
+    },
+    "YonetimKasasi": {
+      "title": "YonetimKasasi",
+      "description": "Kalıcı Süper Admin kriptolu kimlik ve OTP kasası",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "telefon": { "type": "string", "maxLength": 20, "pattern": "^05[0-9]{9}$" },
+        "sifreTuzu": { "type": "string", "maxLength": 128 },
+        "sifreOzeti": { "type": "string", "maxLength": 256 },
+        "totpAktifMi": { "type": "boolean" },
+        "totpGizliSifreli": { "type": "string", "maxLength": 512 },
+        "bekleyenTotpSifreli": { "type": "string", "maxLength": 512 },
+        "kritikIslemOtpZorunlu": { "type": "boolean" },
+        "kurtarmaKodlariHash": { "type": "array" },
+        "guncellemeTarihi": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "telefon", "sifreTuzu", "sifreOzeti", "totpAktifMi", "kritikIslemOtpZorunlu", "guncellemeTarihi"]
     }
   },
   "firestore": {
@@ -654,6 +672,10 @@
     "/varyasyon_sablonlari/{sablonId}": {
       "schema": "VaryasyonSablonu",
       "description": "Ürün porsiyon ve seçenek şablonları"
+    },
+    "/yonetim_guvenlik_kasasi/{kasaId}": {
+      "schema": "YonetimKasasi",
+      "description": "Kalıcı Süper Admin kriptolu kimlik ve OTP kasası"
     }
   }
 }

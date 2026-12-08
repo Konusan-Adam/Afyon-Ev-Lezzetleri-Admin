@@ -36,6 +36,7 @@ app.use((req, res, next) => {
 
   if (izinliOriginMi(origin, hostHeader)) {
     res.header('Access-Control-Allow-Origin', origin);
+    res.header('Access-Control-Allow-Credentials', 'true');
     res.header('Vary', 'Origin');
   }
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');

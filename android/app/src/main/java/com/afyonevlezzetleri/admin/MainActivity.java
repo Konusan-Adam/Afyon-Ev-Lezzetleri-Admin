@@ -201,9 +201,15 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void oturumAyarla(String kullaniciId, String adSoyad, String rol, String telefon, String mutfakId, String subeId) {
-            getSharedPreferences(TERCIH_DOSYASI, MODE_PRIVATE)
+            SharedPreferences tercihler = getSharedPreferences(TERCIH_DOSYASI, MODE_PRIVATE);
+            long simdi = System.currentTimeMillis();
+            long otuzGunMs = 30L * 24L * 60L * 60L * 1000L;
+            long yeniGecerlilik = simdi + otuzGunMs;
+
+            tercihler
                     .edit()
                     .putBoolean("oturum_aktif", true)
+                    .putLong("oturum_son_gecerlilik", yeniGecerlilik)
                     .putString("kullanici_id", kullaniciId != null ? kullaniciId : "")
                     .putString("ad_soyad", adSoyad != null ? adSoyad : "")
                     .putString("kullanici_rol", rol != null ? rol : "admin")
@@ -225,10 +231,60 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String aktifOturumuGetir() {
+            try {
+                SharedPreferences tercihler = getSharedPreferences(TERCIH_DOSYASI, MODE_PRIVATE);
+                boolean aktif = tercihler.getBoolean("oturum_aktif", false);
+                if (!aktif) {
+                    return "{\"aktif\":false}";
+                }
+                long sonGecerlilik = tercihler.getLong("oturum_son_gecerlilik", 0L);
+                long simdi = System.currentTimeMillis();
+                if (sonGecerlilik > 0L && simdi > sonGecerlilik) {
+                    return "{\"aktif\":false}";
+                }
+                if (sonGecerlilik <= 0L) {
+                    tercihler.edit().putLong("oturum_son_gecerlilik", simdi + (30L * 24L * 60L * 60L * 1000L)).apply();
+                }
+
+                String id = tercihler.getString("kullanici_id", "");
+                String adSoyad = tercihler.getString("ad_soyad", "Süper Admin (Patron)");
+                String rol = tercihler.getString("kullanici_rol", "");
+                String telefon = tercihler.getString("telefon", "");
+                if (telefon.isEmpty() || (!"super_admin".equals(rol) && !"admin".equals(rol) && !"yonetici".equals(rol))) {
+                    return "{\"aktif\":false}";
+                }
+
+                JSONObject kullanici = new JSONObject();
+                kullanici.put("id", id.isEmpty() ? ("tel_" + telefon + "_" + rol) : id);
+                kullanici.put("kimlik", id.isEmpty() ? ("tel_" + telefon + "_" + rol) : id);
+                kullanici.put("ad_soyad", adSoyad.isEmpty() ? "Süper Admin (Patron)" : adSoyad);
+                kullanici.put("telefon", telefon);
+                kullanici.put("rol", rol);
+                kullanici.put("isletme_adi", "Afyon Ev Lezzetleri Genel Merkez");
+                kullanici.put("ilce", "Merkez");
+                kullanici.put("onayli_mi", true);
+                kullanici.put("onay_durumu", "onaylandi");
+                kullanici.put("askida_mi", false);
+
+                JSONObject sonuc = new JSONObject();
+                sonuc.put("aktif", true);
+                sonuc.put("kullanici", kullanici);
+                return sonuc.toString();
+            } catch (Exception e) {
+                return "{\"aktif\":false}";
+            }
+        }
+
+        @JavascriptInterface
         public void oturumKapat() {
             getSharedPreferences(TERCIH_DOSYASI, MODE_PRIVATE)
                     .edit()
                     .putBoolean("oturum_aktif", false)
+                    .remove("oturum_son_gecerlilik")
+                    .remove("kullanici_id")
+                    .remove("kullanici_rol")
+                    .remove("telefon")
                     .apply();
 
             try {

@@ -64,12 +64,6 @@ export const ZilSesiSecVeEkleModali: React.FC<ZilSesiSecVeEkleModaliProps> = ({
       return;
     }
 
-    const izinliUzanti = /\.(mp3|wav|ogg|m4a)$/i.test(dosya.name);
-    if (!izinliUzanti && !dosya.type.startsWith('audio/')) {
-      setYuklemeHatasi('Lütfen .mp3, .wav veya .ogg formatında bir ses dosyası seçin.');
-      return;
-    }
-
     const okuyucu = new FileReader();
     okuyucu.onload = () => {
       const sonuc = typeof okuyucu.result === 'string' ? okuyucu.result : '';
@@ -77,7 +71,7 @@ export const ZilSesiSecVeEkleModali: React.FC<ZilSesiSecVeEkleModaliProps> = ({
         setYuklemeHatasi('Ses dosyası okunamadı.');
         return;
       }
-      setOzelSesAdi(dosya.name);
+      setOzelSesAdi(dosya.name || 'Özel Ses Dosyası');
       setOzelSesVeriUrl(sonuc);
       setSeciliKimlik('ozel');
       webZiliniCal('ozel', sesSeviyesi, sonuc);

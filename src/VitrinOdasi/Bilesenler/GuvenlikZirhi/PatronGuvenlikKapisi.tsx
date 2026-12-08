@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
-  Server,
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { telefonMaskele } from '@/src/MalzemeCekmeceleri/Dogrulama/telefonDogrulayici';
@@ -18,9 +17,6 @@ import {
   yonetimIlkKurulumYap,
 } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
 import {
-  apkOrtamindaMi,
-  apkSunucuAdresiniAl,
-  apkSunucuAdresiniKaydet,
   yonetimOturumGecerliMi,
 } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import { Kullanici } from '@/src/veritabani/VeriTipleri';
@@ -44,8 +40,6 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
 
   const [ilkKurulumGerekli, setIlkKurulumGerekli] = useState(false);
   const [totpAktifMi, setTotpAktifMi] = useState(false);
-  const [sunucuErisimHatasi, setSunucuErisimHatasi] = useState(false);
-  const [apkSunucuUrl, setApkSunucuUrl] = useState(() => apkSunucuAdresiniAl());
 
   const [sifreGorunur, setSifreGorunur] = useState(false);
   const [hataMesaji, setHataMesaji] = useState('');
@@ -54,7 +48,6 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
 
   const durumuYukle = async () => {
     const durum = await yonetimDurumGetir();
-    setSunucuErisimHatasi(Boolean(durum.baglantiHatasi));
     if (durum.basarili) {
       setIlkKurulumGerekli(durum.ilkKurulumGerekli);
       setTotpAktifMi(durum.totpAktifMi);
@@ -122,16 +115,6 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
     onYetkilendirildi();
   };
 
-  const apkSunucuBagla = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setHataMesaji('');
-    if (!apkSunucuAdresiniKaydet(apkSunucuUrl)) {
-      setHataMesaji('Geçerli bir HTTPS sunucu adresi giriniz (Örn: https://panel.alanadi.com).');
-      return;
-    }
-    await durumuYukle();
-  };
-
   return (
     <div className="min-h-screen bg-[#110514] text-white flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-[#1F0A24] border border-[#521E5C] rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
@@ -148,33 +131,6 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
               : 'Afyon Ev Lezzetleri Patron Masası yalnızca yetkili Süper Admin hesabına açıktır.'}
           </p>
         </div>
-
-        {apkOrtamindaMi() && sunucuErisimHatasi && (
-          <form onSubmit={apkSunucuBagla} className="p-3.5 rounded-2xl bg-purple-950/60 border border-amber-500/40 space-y-2 text-xs">
-            <div className="font-bold text-amber-300 flex items-center gap-1.5">
-              <Server className="w-3.5 h-3.5" />
-              <span>APK Çevrimdışı Sunucu Bağlantısı</span>
-            </div>
-            <p className="text-[11px] text-gray-300">
-              Android paketi içinden doğrulama sunucusuna bağlanmak için HTTPS panel adresinizi giriniz:
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="url"
-                value={apkSunucuUrl}
-                onChange={(e) => setApkSunucuUrl(e.target.value)}
-                placeholder="https://sunucu-adresiniz.com"
-                className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#120614] border border-purple-800 text-white font-mono text-[11px]"
-              />
-              <button
-                type="submit"
-                className="px-3 py-1.5 rounded-lg bg-amber-500 text-purple-950 font-black cursor-pointer"
-              >
-                Bağlan
-              </button>
-            </div>
-          </form>
-        )}
 
         {sifirlamaModu ? (
           <YonetimSifreSifirlamaFormu

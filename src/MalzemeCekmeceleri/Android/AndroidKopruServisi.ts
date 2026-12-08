@@ -25,6 +25,7 @@ interface NativeKopruArayuzu {
     mutfakId: string,
     subeId: string
   ) => void;
+  aktifOturumuGetir?: () => string;
   oturumKapat?: () => void;
   zilAyarla?: (seciliKimlik: string, sesSeviyesi: number, ozelSesVeriUrl: string) => void;
   zilCal?: (baslik: string, detay: string, kesintisiz: boolean, sureSn: number) => void;
@@ -52,6 +53,19 @@ function kopruAl(): NativeKopruArayuzu | null {
 
 export function androidOrtamindaMi(): boolean {
   return Boolean(kopruAl());
+}
+
+export function androidAktifOturumuAl(): { aktif: boolean; kullanici?: Record<string, any> } {
+  const kopru = kopruAl();
+  if (!kopru?.aktifOturumuGetir) return { aktif: false };
+  try {
+    const ham = kopru.aktifOturumuGetir();
+    const veri = JSON.parse(ham) as { aktif?: boolean; kullanici?: Record<string, any> };
+    if (veri?.aktif && veri.kullanici) {
+      return { aktif: true, kullanici: veri.kullanici };
+    }
+  } catch {}
+  return { aktif: false };
 }
 
 export function zilAyarlariniGetir(): YerelZilTercihi {

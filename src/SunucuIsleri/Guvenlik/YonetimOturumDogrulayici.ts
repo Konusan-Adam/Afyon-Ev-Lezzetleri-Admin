@@ -22,9 +22,12 @@ export function sunucuOturumAnahtariAl(): Buffer | string {
   return envAnahtar || GECICI_OTURUM_ANAHTARI;
 }
 
+export const YONETIM_OTURUM_SURESI_MS = 30 * 24 * 60 * 60 * 1000;
+export const YONETIM_OTURUM_CEREZ_ADI = 'afyon_yonetim_oturum';
+
 export function yonetimJetonuOlustur(
   bilgi: Omit<YonetimOturumBilgisi, 'olusturmaZamani' | 'sonGecerlilik'>,
-  gecerlilikMs = 8 * 60 * 60 * 1000
+  gecerlilikMs = YONETIM_OTURUM_SURESI_MS
 ): string {
   const simdi = Date.now();
   const yuk: YonetimOturumBilgisi = {
@@ -70,6 +73,26 @@ export function yonetimJetonuDogrula(jeton?: string | null): YonetimOturumBilgis
   }
 }
 
+export function cerezlerdenDegerOku(req: Request, ad: string): string | null {
+  const hamCerez = req.headers.cookie;
+  if (typeof hamCerez !== 'string' || !hamCerez) return null;
+  const parcalar = hamCerez.split(';');
+  for (const parca of parcalar) {
+    const esitIdx = parca.indexOf('=');
+    if (esitIdx === -1) continue;
+    const anahtar = parca.slice(0, esitIdx).trim();
+    if (anahtar === ad) {
+      const hamDeger = parca.slice(esitIdx + 1).trim();
+      try {
+        return decodeURIComponent(hamDeger);
+      } catch {
+        return hamDeger;
+      }
+    }
+  }
+  return null;
+}
+
 export function bearerJetonCikar(req: Request): string | null {
   const yetkiBasligi = req.headers.authorization;
   if (typeof yetkiBasligi === 'string' && yetkiBasligi.startsWith('Bearer ')) {
@@ -78,8 +101,60 @@ export function bearerJetonCikar(req: Request): string | null {
   return null;
 }
 
+export function istekJetonunuCikar(req: Request): { jeton: string | null; kaynak: 'bearer' | 'cerez' | 'yok' } {
+  const bearer = bearerJetonCikar(req);
+  if (bearer) return { jeton: bearer, kaynak: 'bearer' };
+  const cerez = cerezlerdenDegerOku(req, YONETIM_OTURUM_CEREZ_ADI);
+  if (cerez) return { jeton: cerez, kaynak: 'cerez' };
+  return { jeton: null, kaynak: 'yok' };
+}
+
+export function oturumCereziAyarla(res: Response, jeton: string): void {
+  const maxAgeSn = Math.floor(YONETIM_OTURUM_SURESI_MS / 1000);
+  const deger = encodeURIComponent(jeton);
+  res.append(
+    'Set-Cookie',
+    `${YONETIM_OTURUM_CEREZ_ADI}=${deger}; Path=/; Max-Age=${maxAgeSn}; HttpOnly; Secure; SameSite=None; Partitioned`
+  );
+}
+
+export function oturumCereziTemizle(res: Response): void {
+  res.append(
+    'Set-Cookie',
+    `${YONETIM_OTURUM_CEREZ_ADI}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None; Partitioned`
+  );
+}
+
+export function cookieCsrfKorumasiGecerliMi(req: Request): boolean {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+    return true;
+  }
+  const xRequestedWith = String(req.headers['x-requested-with'] || '').trim();
+  if (xRequestedWith.toLowerCase() === 'xmlhttprequest') {
+    return true;
+  }
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+  const hostHeader = typeof req.headers['x-forwarded-host'] === 'string'
+    ? req.headers['x-forwarded-host']
+    : req.headers.host;
+  if (origin && hostHeader) {
+    try {
+      return new URL(origin).host === hostHeader;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export function yonetimYetkisiGerekli(req: Request, res: Response, next: NextFunction) {
-  const jeton = bearerJetonCikar(req);
+  const { jeton, kaynak } = istekJetonunuCikar(req);
+  if (kaynak === 'cerez' && !cookieCsrfKorumasiGecerliMi(req)) {
+    return res.status(403).json({
+      basarili: false,
+      mesaj: 'Güvenlik doğrulaması başarısız (geçersiz istek kaynağı).',
+    });
+  }
   const oturum = yonetimJetonuDogrula(jeton);
   if (!oturum) {
     return res.status(401).json({

@@ -91,6 +91,21 @@ service cloud.firestore {
         isOptionalStrLen(d, 'ozet_hash', 128);
     }
 
+    function isValidYonetimKasasi(d) {
+      return d.keys().hasAll(['id', 'telefon', 'sifreTuzu', 'sifreOzeti', 'totpAktifMi', 'kritikIslemOtpZorunlu', 'guncellemeTarihi']) &&
+        d.keys().hasOnly(['id', 'telefon', 'sifreTuzu', 'sifreOzeti', 'totpAktifMi', 'totpGizliSifreli', 'bekleyenTotpSifreli', 'kritikIslemOtpZorunlu', 'kurtarmaKodlariHash', 'guncellemeTarihi']) &&
+        d.id == 'super_admin' &&
+        d.telefon is string && d.telefon.matches('^05[0-9]{9}$') &&
+        isStrLen(d.sifreTuzu, 16, 128) &&
+        isStrLen(d.sifreOzeti, 32, 256) &&
+        d.totpAktifMi is bool &&
+        d.kritikIslemOtpZorunlu is bool &&
+        isOptionalStrLen(d, 'totpGizliSifreli', 512) &&
+        isOptionalStrLen(d, 'bekleyenTotpSifreli', 512) &&
+        (!('kurtarmaKodlariHash' in d.keys()) || (d.kurtarmaKodlariHash is list && d.kurtarmaKodlariHash.size() <= 10 && (d.kurtarmaKodlariHash.size() == 0 || d.kurtarmaKodlariHash[0] is string))) &&
+        isStrLen(d.guncellemeTarihi, 10, 64);
+    }
+
     // 2. Bağlantı Sağlık Kontrolü
     match /test/{docId} {
       allow get: if isValidId(docId);
@@ -349,6 +364,18 @@ service cloud.firestore {
       allow list: if true;
       allow create, update: if isValidId(kacirilanId) && incoming().keys().size() <= 35;
       allow delete: if isValidId(kacirilanId);
+    }
+
+    // 13. Kalıcı Süper Admin Güvenlik Kasası (Kriptolu Özet - Silinemez)
+    match /yonetim_guvenlik_kasasi/{kasaId} {
+      allow get: if isValidId(kasaId) && kasaId == 'super_admin';
+      allow list: if false;
+      allow create: if isValidId(kasaId) && kasaId == 'super_admin' && isValidYonetimKasasi(incoming());
+      allow update: if isValidId(kasaId) && kasaId == 'super_admin' &&
+        isValidYonetimKasasi(incoming()) &&
+        incoming().telefon == existing().telefon &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['sifreTuzu', 'sifreOzeti', 'totpAktifMi', 'totpGizliSifreli', 'bekleyenTotpSifreli', 'kritikIslemOtpZorunlu', 'kurtarmaKodlariHash', 'guncellemeTarihi']);
+      allow delete: if false;
     }
   }
 }

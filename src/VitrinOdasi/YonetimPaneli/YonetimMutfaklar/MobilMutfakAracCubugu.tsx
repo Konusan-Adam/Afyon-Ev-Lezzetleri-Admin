@@ -28,6 +28,8 @@ interface MobilMutfakAracCubuguProps {
   arama: string;
   onAramaDegistir: (metin: string) => void;
   mutfakSayisi: number;
+  evMutfakSayisi?: number;
+  ticariMutfakSayisi?: number;
   bekleyenAfisSayisi: number;
   bekleyenHakedisSayisi: number;
   gorunurMu: boolean;
@@ -50,6 +52,8 @@ export const MobilMutfakAracCubugu: React.FC<MobilMutfakAracCubuguProps> = ({
   arama,
   onAramaDegistir,
   mutfakSayisi,
+  evMutfakSayisi = 0,
+  ticariMutfakSayisi = 0,
   bekleyenAfisSayisi,
   bekleyenHakedisSayisi,
   gorunurMu,
@@ -137,7 +141,7 @@ export const MobilMutfakAracCubugu: React.FC<MobilMutfakAracCubuguProps> = ({
               }`}
             >
               <Store className="w-3.5 h-3.5 shrink-0" />
-              <span>Ev Mutfakları ({mutfakSayisi})</span>
+              <span>Ev Mutfakları ({evMutfakSayisi})</span>
             </button>
             <button
               type="button"
@@ -152,7 +156,7 @@ export const MobilMutfakAracCubugu: React.FC<MobilMutfakAracCubuguProps> = ({
               }`}
             >
               <Building className="w-3.5 h-3.5 shrink-0" />
-              <span>Ticari Mutfaklar</span>
+              <span>Ticari Mutfaklar ({ticariMutfakSayisi})</span>
             </button>
             <button
               type="button"

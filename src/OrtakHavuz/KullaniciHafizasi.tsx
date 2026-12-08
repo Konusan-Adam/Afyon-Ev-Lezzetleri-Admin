@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { Kullanici, KullaniciRolu } from '@/src/veritabani/VeriTipleri';
 import {
   veritabaninaKullaniciKaydet,
@@ -10,6 +10,7 @@ import { superAdminHesabiniSenkronizeEt } from '@/src/MalzemeCekmeceleri/Kimlik/
 import { androidOturumunuSenkronizeEt } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
 
 import { yonetimJetonunuTemizle } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
+import { yonetimCikisBildir } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
 
 export type PanelTipi = 'vitrin' | 'patron' | 'musteri' | 'mutfak' | 'kurye';
 
@@ -86,15 +87,21 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
     };
   }, []);
 
+  const oncekiKullaniciVardiRef = useRef<boolean>(Boolean(aktifKullanici));
+
   // Oturum değiştikçe localStorage ve Android arka plan servisini güncelle
   useEffect(() => {
     const temiz = oturumVerisiniTemizle(aktifKullanici);
     if (temiz) {
+      oncekiKullaniciVardiRef.current = true;
       localStorage.setItem('afyon_oturum_kullanici', JSON.stringify(temiz));
       androidOturumunuSenkronizeEt(temiz);
     } else {
       localStorage.removeItem('afyon_oturum_kullanici');
-      androidOturumunuSenkronizeEt(null);
+      if (oncekiKullaniciVardiRef.current) {
+        oncekiKullaniciVardiRef.current = false;
+        androidOturumunuSenkronizeEt(null);
+      }
     }
   }, [aktifKullanici]);
 
@@ -178,6 +185,8 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const cikisYap = () => {
     yonetimJetonunuTemizle();
+    void yonetimCikisBildir();
+    androidOturumunuSenkronizeEt(null);
     setAktifKullanici(null);
     localStorage.removeItem('afyon_oturum_kullanici');
     localStorage.removeItem('afyon_patron_guvenlik_muhru');

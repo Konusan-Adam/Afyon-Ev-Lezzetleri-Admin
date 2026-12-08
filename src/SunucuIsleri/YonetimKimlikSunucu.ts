@@ -6,11 +6,16 @@ import {
   totpKoduDogrula,
 } from './Guvenlik/TotpDogrulamaYardimcisi';
 import {
+  cookieCsrfKorumasiGecerliMi,
+  istekJetonunuCikar,
+  oturumCereziAyarla,
+  oturumCereziTemizle,
+  yonetimJetonuDogrula,
   yonetimJetonuOlustur,
   yonetimYetkisiGerekli,
 } from './Guvenlik/YonetimOturumDogrulayici';
 import {
-  aktifYonetimKasasiniGetir,
+  aktifYonetimKasasiniEsitle,
   envYonetimBilgisiAl,
   gizliMetniCoz,
   gizliMetniSifrele,
@@ -81,8 +86,8 @@ function yoneticiProfilNesnesi(telefon: string) {
   };
 }
 
-router.get('/yonetim/durum', (_req, res) => {
-  const kasa = aktifYonetimKasasiniGetir();
+router.get('/yonetim/durum', async (_req, res) => {
+  const kasa = await aktifYonetimKasasiniEsitle();
   const envBilgi = envYonetimBilgisiAl();
   const telefon = kasa?.telefon || envBilgi?.telefon || '';
   return res.json({
@@ -94,7 +99,51 @@ router.get('/yonetim/durum', (_req, res) => {
   });
 });
 
-router.post('/yonetim/ilk-kurulum', (req, res) => {
+router.get('/yonetim/oturum', async (req, res) => {
+  const { jeton } = istekJetonunuCikar(req);
+  const oturum = yonetimJetonuDogrula(jeton);
+  if (!oturum) {
+    return res.status(401).json({
+      basarili: false,
+      mesaj: 'Aktif yönetici oturumu bulunamadı.',
+    });
+  }
+
+  const kasa = await aktifYonetimKasasiniEsitle();
+  if (!kasa || kasa.telefon !== oturum.telefon) {
+    oturumCereziTemizle(res);
+    return res.status(401).json({
+      basarili: false,
+      mesaj: 'Yönetici oturumu geçersiz.',
+    });
+  }
+
+  const yeniJeton = yonetimJetonuOlustur({
+    telefon: kasa.telefon,
+    rol: 'super_admin',
+    totpDogrulandiMi: Boolean(oturum.totpDogrulandiMi),
+  });
+  oturumCereziAyarla(res, yeniJeton);
+
+  return res.json({
+    basarili: true,
+    jeton: yeniJeton,
+    kullanici: yoneticiProfilNesnesi(kasa.telefon),
+    totpAktifMi: Boolean(kasa.totpAktifMi),
+    kritikIslemOtpZorunlu: Boolean(kasa.kritikIslemOtpZorunlu),
+  });
+});
+
+router.post('/yonetim/cikis', (req, res) => {
+  if (!cookieCsrfKorumasiGecerliMi(req)) {
+    return res.status(403).json({ basarili: false, mesaj: 'Geçersiz istek kaynağı.' });
+  }
+  oturumCereziTemizle(res);
+  return res.json({ basarili: true });
+});
+
+router.post('/yonetim/ilk-kurulum', async (req, res) => {
+  await aktifYonetimKasasiniEsitle();
   if (!ilkKurulumGerekliMi()) {
     return res.status(409).json({
       basarili: false,
@@ -124,6 +173,7 @@ router.post('/yonetim/ilk-kurulum', (req, res) => {
     rol: 'super_admin',
     totpDogrulandiMi: false,
   });
+  oturumCereziAyarla(res, jeton);
 
   return res.json({
     basarili: true,
@@ -134,7 +184,7 @@ router.post('/yonetim/ilk-kurulum', (req, res) => {
   });
 });
 
-router.post('/yonetim/giris', (req, res) => {
+router.post('/yonetim/giris', async (req, res) => {
   const anahtar = denemeAnahtari(req, 'giris');
   const kalanSaniye = kilitKontrolEt(anahtar);
   if (kalanSaniye > 0) {
@@ -144,6 +194,7 @@ router.post('/yonetim/giris', (req, res) => {
     });
   }
 
+  await aktifYonetimKasasiniEsitle();
   if (ilkKurulumGerekliMi()) {
     return res.status(409).json({
       basarili: false,
@@ -183,7 +234,7 @@ router.post('/yonetim/giris', (req, res) => {
       });
     }
 
-    const gizli = gizliMetniCoz(kasa.totpGizliSifreli);
+    const gizli = gizliMetniCoz(kasa.totpGizliSifreli, kasa);
     const totpGecerli = totpKodu ? totpKoduDogrula(gizli, totpKodu) : false;
     const kurtarmaGecerli = kurtarmaKodu ? kurtarmaKodunuTuket(kasa, kurtarmaKodu) : false;
 
@@ -204,6 +255,7 @@ router.post('/yonetim/giris', (req, res) => {
     rol: 'super_admin',
     totpDogrulandiMi: otpDogrulandi,
   });
+  oturumCereziAyarla(res, jeton);
 
   return res.json({
     basarili: true,
@@ -214,7 +266,7 @@ router.post('/yonetim/giris', (req, res) => {
   });
 });
 
-router.post('/yonetim/sifre-sifirla', (req, res) => {
+router.post('/yonetim/sifre-sifirla', async (req, res) => {
   const anahtar = denemeAnahtari(req, 'sifirla');
   const kalanSaniye = kilitKontrolEt(anahtar);
   if (kalanSaniye > 0) {
@@ -237,7 +289,7 @@ router.post('/yonetim/sifre-sifirla', (req, res) => {
     });
   }
 
-  let kasa = aktifYonetimKasasiniGetir();
+  let kasa = await aktifYonetimKasasiniEsitle();
   const envBilgi = envYonetimBilgisiAl();
   if (!kasa && envBilgi && envBilgi.telefon === telefon) {
     kasa = ilkKurulumYap(envBilgi.telefon, envBilgi.sifre);
@@ -252,7 +304,7 @@ router.post('/yonetim/sifre-sifirla', (req, res) => {
   }
 
   if (kasa.totpAktifMi) {
-    const gizli = gizliMetniCoz(kasa.totpGizliSifreli);
+    const gizli = gizliMetniCoz(kasa.totpGizliSifreli, kasa);
     const totpGecerli = totpKodu ? totpKoduDogrula(gizli, totpKodu) : false;
     const kurtarmaGecerli = kurtarmaKodu ? kurtarmaKodunuTuket(kasa, kurtarmaKodu) : false;
     if (!totpGecerli && !kurtarmaGecerli) {
@@ -281,8 +333,8 @@ router.post('/yonetim/sifre-sifirla', (req, res) => {
   });
 });
 
-router.get('/yonetim/guvenlik-ayari', yonetimYetkisiGerekli, (_req, res) => {
-  const kasa = aktifYonetimKasasiniGetir();
+router.get('/yonetim/guvenlik-ayari', yonetimYetkisiGerekli, async (_req, res) => {
+  const kasa = await aktifYonetimKasasiniEsitle();
   return res.json({
     basarili: true,
     totpAktifMi: Boolean(kasa?.totpAktifMi),
@@ -293,7 +345,7 @@ router.get('/yonetim/guvenlik-ayari', yonetimYetkisiGerekli, (_req, res) => {
 });
 
 router.post('/yonetim/totp/baslat', yonetimYetkisiGerekli, async (_req, res) => {
-  const kasa = aktifYonetimKasasiniGetir();
+  const kasa = await aktifYonetimKasasiniEsitle();
   if (!kasa) {
     return res.status(404).json({ basarili: false, mesaj: 'Yönetici kasası bulunamadı.' });
   }
@@ -304,7 +356,7 @@ router.post('/yonetim/totp/baslat', yonetimYetkisiGerekli, async (_req, res) => 
 
   kasayiKaydet({
     ...kasa,
-    bekleyenTotpSifreli: gizliMetniSifrele(gizliAnahtar),
+    bekleyenTotpSifreli: gizliMetniSifrele(gizliAnahtar, kasa),
     guncellemeTarihi: new Date().toISOString(),
   });
 
@@ -315,14 +367,14 @@ router.post('/yonetim/totp/baslat', yonetimYetkisiGerekli, async (_req, res) => 
   });
 });
 
-router.post('/yonetim/totp/onayla', yonetimYetkisiGerekli, (req, res) => {
-  const kasa = aktifYonetimKasasiniGetir();
+router.post('/yonetim/totp/onayla', yonetimYetkisiGerekli, async (req, res) => {
+  const kasa = await aktifYonetimKasasiniEsitle();
   if (!kasa || !kasa.bekleyenTotpSifreli) {
     return res.status(400).json({ basarili: false, mesaj: 'Aktif bir OTP kurulum oturumu bulunamadı.' });
   }
 
   const kod = String(req.body?.kod || '').trim();
-  const bekleyenGizli = gizliMetniCoz(kasa.bekleyenTotpSifreli);
+  const bekleyenGizli = gizliMetniCoz(kasa.bekleyenTotpSifreli, kasa);
   if (!totpKoduDogrula(bekleyenGizli, kod)) {
     return res.status(400).json({ basarili: false, mesaj: '6 haneli doğrulama kodu eşleşmedi.' });
   }
@@ -342,7 +394,7 @@ router.post('/yonetim/totp/onayla', yonetimYetkisiGerekli, (req, res) => {
   });
 });
 
-router.post('/yonetim/totp/dogrula', yonetimYetkisiGerekli, (req, res) => {
+router.post('/yonetim/totp/dogrula', yonetimYetkisiGerekli, async (req, res) => {
   const anahtar = denemeAnahtari(req, 'kritik-otp');
   const kalanSaniye = kilitKontrolEt(anahtar);
   if (kalanSaniye > 0) {
@@ -352,13 +404,13 @@ router.post('/yonetim/totp/dogrula', yonetimYetkisiGerekli, (req, res) => {
     });
   }
 
-  const kasa = aktifYonetimKasasiniGetir();
+  const kasa = await aktifYonetimKasasiniEsitle();
   if (!kasa || !kasa.totpAktifMi) {
     return res.json({ basarili: true, otpAtlandi: true });
   }
 
   const kod = String(req.body?.kod || '').trim();
-  const gizli = gizliMetniCoz(kasa.totpGizliSifreli);
+  const gizli = gizliMetniCoz(kasa.totpGizliSifreli, kasa);
   const gecerli = totpKoduDogrula(gizli, kod) || kurtarmaKodunuTuket(kasa, kod);
 
   if (!gecerli) {
@@ -373,8 +425,8 @@ router.post('/yonetim/totp/dogrula', yonetimYetkisiGerekli, (req, res) => {
   });
 });
 
-router.post('/yonetim/totp/ayar', yonetimYetkisiGerekli, (req, res) => {
-  const kasa = aktifYonetimKasasiniGetir();
+router.post('/yonetim/totp/ayar', yonetimYetkisiGerekli, async (req, res) => {
+  const kasa = await aktifYonetimKasasiniEsitle();
   if (!kasa) {
     return res.status(404).json({ basarili: false, mesaj: 'Yönetici kasası bulunamadı.' });
   }
@@ -382,7 +434,7 @@ router.post('/yonetim/totp/ayar', yonetimYetkisiGerekli, (req, res) => {
   const { eylem, kritikIslemOtpZorunlu, kod } = req.body || {};
 
   if (eylem === 'kapat') {
-    const gizli = gizliMetniCoz(kasa.totpGizliSifreli);
+    const gizli = gizliMetniCoz(kasa.totpGizliSifreli, kasa);
     if (!totpKoduDogrula(gizli, String(kod || '')) && !kurtarmaKodunuTuket(kasa, String(kod || ''))) {
       return res.status(401).json({ basarili: false, mesaj: 'OTP korumasını kapatmak için geçerli kod giriniz.' });
     }
@@ -400,7 +452,7 @@ router.post('/yonetim/totp/ayar', yonetimYetkisiGerekli, (req, res) => {
 
   if (typeof kritikIslemOtpZorunlu === 'boolean' && kasa.totpAktifMi) {
     if (!kritikIslemOtpZorunlu) {
-      const gizli = gizliMetniCoz(kasa.totpGizliSifreli);
+      const gizli = gizliMetniCoz(kasa.totpGizliSifreli, kasa);
       if (!totpKoduDogrula(gizli, String(kod || '')) && !kurtarmaKodunuTuket(kasa, String(kod || ''))) {
         return res.status(401).json({ basarili: false, mesaj: 'Kritik işlem OTP kilidini kapatmak için geçerli kod giriniz.' });
       }
