@@ -534,6 +534,39 @@
         "guncellemeTarihi": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "telefon", "sifreTuzu", "sifreOzeti", "totpAktifMi", "kritikIslemOtpZorunlu", "guncellemeTarihi"]
+    },
+    "CanliTrafik": {
+      "title": "CanliTrafik",
+      "description": "Vitrin ve Yönetim panelinden gelen paylaşımlı canlı ziyaretçi ve bot oturum kaydı",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "oturumId": { "type": "string", "maxLength": 128 },
+        "kaynak": { "type": "string", "enum": ["vitrin", "yonetim"] },
+        "tur": { "type": "string", "enum": ["musteri", "bot", "supheli_bot"] },
+        "durum": { "type": "string", "enum": ["aktif", "cikti"] },
+        "botAdi": { "type": "string", "maxLength": 80 },
+        "ip": { "type": "string", "maxLength": 64 },
+        "cihaz": { "type": "string", "enum": ["Mobil", "Tablet", "Masaüstü", "Bot"] },
+        "tarayici": { "type": "string", "maxLength": 60 },
+        "isletimSistemi": { "type": "string", "maxLength": 60 },
+        "ekran": { "type": "string", "maxLength": 32 },
+        "dil": { "type": "string", "maxLength": 24 },
+        "sonSayfa": { "type": "string", "maxLength": 160 },
+        "gezilenSayfalar": { "type": "array" },
+        "sonEtkilesim": { "type": "string", "maxLength": 220 },
+        "sonEtkilesimler": { "type": "array" },
+        "tiklamaSayisi": { "type": "number" },
+        "geldigiYer": { "type": "string", "maxLength": 200 },
+        "kullaniciEtiketi": { "type": "string", "maxLength": 100 },
+        "userAgent": { "type": "string", "maxLength": 300 },
+        "ilkGirisMs": { "type": "number" },
+        "sonGorulmeMs": { "type": "number" },
+        "cikisMs": { "type": "number" },
+        "sayfaSayisi": { "type": "number" },
+        "istekSayisi": { "type": "number" }
+      },
+      "required": ["oturumId", "kaynak", "tur", "durum", "cihaz", "sonSayfa", "ilkGirisMs", "sonGorulmeMs", "sayfaSayisi", "istekSayisi"]
     }
   },
   "firestore": {
@@ -676,6 +709,10 @@
     "/yonetim_guvenlik_kasasi/{kasaId}": {
       "schema": "YonetimKasasi",
       "description": "Kalıcı Süper Admin kriptolu kimlik ve OTP kasası"
+    },
+    "/canli_trafik/{oturumId}": {
+      "schema": "CanliTrafik",
+      "description": "Vitrin ve Yönetim panelinden gerçek zamanlı ziyaretçi, müşteri ve bot oturumları"
     }
   }
 }

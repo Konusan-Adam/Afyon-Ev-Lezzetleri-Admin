@@ -39,7 +39,6 @@ export function useCanliPaytrAyarlari() {
   const [ayarlar, setAyarlar] = useState<PaytrOperasyonAyarlari>(VARSAYILAN_PAYTR_AYARLARI);
 
   useEffect(() => {
-    paytrAyarlariniGetir().then(setAyarlar);
     const durdur = koleksiyonuCanliDinle<any>('genel_ayarlar', (liste) => {
       const kayit = liste.find((k) => k.id === 'paytr_ayarlari');
       if (kayit) setAyarlar({ ...VARSAYILAN_PAYTR_AYARLARI, ...kayit });

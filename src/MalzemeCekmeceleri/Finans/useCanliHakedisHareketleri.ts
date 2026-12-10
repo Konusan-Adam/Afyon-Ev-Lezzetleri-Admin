@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { belgeGetir, koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import {
   DefterBakiyeOzeti,
   HakedisHareketi,
@@ -28,33 +28,30 @@ export function useCanliHakedisHareketleri(aliciId?: string, rol?: HakedisRolTip
           String(b.olusturma_tarihi || '').localeCompare(String(a.olusturma_tarihi || ''))
         );
 
-    koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri')
-      .then((veri) => {
+    const durdur = koleksiyonuCanliDinle<HakedisHareketi>(
+      'hakedis_hareketleri',
+      (veri) => {
         if (!aktif) return;
         setTumHareketler(sirala(veri));
         setYukleniyor(false);
-      })
-      .catch(() => {
+      },
+      () => {
         if (aktif) setYukleniyor(false);
-      });
+      }
+    );
 
-    belgeGetir<any>('genel_ayarlar', 'genel_ayarlar')
-      .then((ayar) => {
-        if (aktif && Number(ayar?.taban_ucret) > 0) {
-          setTabanKuryeUcreti(Number(ayar.taban_ucret));
-        }
-      })
-      .catch(() => {});
-
-    const durdur = koleksiyonuCanliDinle<HakedisHareketi>('hakedis_hareketleri', (veri) => {
+    const ayarDurdur = koleksiyonuCanliDinle<any>('genel_ayarlar', (liste) => {
       if (!aktif) return;
-      setTumHareketler(sirala(veri));
-      setYukleniyor(false);
+      const ayar = liste?.find((a) => a.id === 'genel_ayarlar');
+      if (Number(ayar?.taban_ucret) > 0) {
+        setTabanKuryeUcreti(Number(ayar.taban_ucret));
+      }
     });
 
     return () => {
       aktif = false;
       durdur();
+      ayarDurdur();
     };
   }, []);
 

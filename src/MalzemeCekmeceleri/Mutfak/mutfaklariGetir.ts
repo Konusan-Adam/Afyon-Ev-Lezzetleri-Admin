@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
-import { koleksiyonGetir, koleksiyonuCanliDinle, canliFirebaseAktifMi } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle, canliFirebaseAktifMi } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { mutfakGorseliniSabitle } from './resmiMutfakLogosu';
 
 export function mutfakOnayliMi(m: any): boolean {
@@ -20,32 +20,27 @@ export function mutfaklariGetir() {
     let iptal = false;
     let dinlemeDurdur = () => {};
 
-    async function getir() {
+    if (canliFirebaseAktifMi()) {
       setYukleniyor(true);
-      try {
-        if (canliFirebaseAktifMi()) {
-          const fbMutfaklar = await koleksiyonGetir<Mutfak>('mutfaklar');
-          if (!iptal) {
-            setMutfaklar(fbMutfaklar.filter(mutfakOnayliMi).map(mutfakGorseliniSabitle));
+      dinlemeDurdur = koleksiyonuCanliDinle<Mutfak>(
+        'mutfaklar',
+        (guncelMutfaklar) => {
+          if (!iptal && guncelMutfaklar) {
+            setMutfaklar(guncelMutfaklar.filter(mutfakOnayliMi).map(mutfakGorseliniSabitle));
             setYukleniyor(false);
           }
-
-          dinlemeDurdur = koleksiyonuCanliDinle<Mutfak>('mutfaklar', (guncelMutfaklar) => {
-            if (!iptal && guncelMutfaklar) {
-              setMutfaklar(guncelMutfaklar.filter(mutfakOnayliMi).map(mutfakGorseliniSabitle));
-            }
-          });
+        },
+        () => {
+          if (!iptal) {
+            setHata('Mutfaklar getirilirken hata oluştu');
+            setYukleniyor(false);
+          }
         }
-      } catch (err: any) {
-        if (!iptal) {
-          console.error('Firebase mutfak çekme hatası:', err);
-          setHata('Mutfaklar getirilirken hata oluştu');
-          setYukleniyor(false);
-        }
-      }
+      );
+    } else {
+      setYukleniyor(false);
     }
 
-    getir();
     return () => {
       iptal = true;
       dinlemeDurdur();

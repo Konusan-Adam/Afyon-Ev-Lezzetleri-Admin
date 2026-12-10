@@ -6,6 +6,7 @@ import paytrSunucu from './src/SunucuIsleri/PaytrSunucu';
 import zamanDamgasiSunucu from './src/SunucuIsleri/ZamanDamgasiSunucu';
 import apkIndirmeSunucu from './src/SunucuIsleri/ApkIndirmeSunucu';
 import yonetimKimlikSunucu from './src/SunucuIsleri/YonetimKimlikSunucu';
+import trafikIzlemeSunucu, { trafikKayitAraKatmani } from './src/SunucuIsleri/TrafikIzlemeSunucu';
 
 const app = express();
 
@@ -29,6 +30,16 @@ function izinliOriginMi(origin: string | undefined, hostHeader: string | undefin
 
 // Güvenli Origin Bazlı CORS ve Preflight Başlıkları
 app.use((req, res, next) => {
+  if (req.path === '/api/trafik/bildir') {
+    res.header('Access-Control-Allow-Origin', '*');
+    res.header('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.header('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+    return next();
+  }
+
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
   const hostHeader = typeof req.headers['x-forwarded-host'] === 'string'
     ? req.headers['x-forwarded-host']
@@ -58,6 +69,8 @@ app.use('/api', yapayZekaSunucu);
 app.use('/api', paytrSunucu);
 app.use('/api', zamanDamgasiSunucu);
 app.use('/api', apkIndirmeSunucu);
+app.use('/api', trafikIzlemeSunucu);
+app.use(trafikKayitAraKatmani);
 
 // Vite middleware entegrasyonu (dev ortamı) ve statik dosya sunumu (prodüksiyon ortamı)
 if (process.env.NODE_ENV !== 'production') {

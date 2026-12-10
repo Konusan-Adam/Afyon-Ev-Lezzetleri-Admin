@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import {
-  koleksiyonGetirDetayli,
   koleksiyonuCanliDinle,
   belgeKaydet
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
@@ -52,41 +51,31 @@ export function useCanliTedarikciHakedisleri() {
     let iptal = false;
     let durdur = () => {};
 
-    async function baslat() {
-      if (!canliFirebaseAktifMi()) {
-        setYukleniyor(false);
-        return;
-      }
-
-      const sonuc = await koleksiyonGetirDetayli<TedarikciHakedisi>('tedarikci_hakedisleri');
-      if (iptal) return;
-
-      if (sonuc.yetkiHatasi) {
-        setYetkiHatasi(true);
-        setKayitlar([]);
-        setYukleniyor(false);
-        return;
-      }
-
-      setYetkiHatasi(false);
-      setKayitlar(sonuc.veriler || []);
+    if (!canliFirebaseAktifMi()) {
       setYukleniyor(false);
-
-      durdur = koleksiyonuCanliDinle<TedarikciHakedisi>(
-        'tedarikci_hakedisleri',
-        (guncel) => {
-          if (!iptal) {
-            setYetkiHatasi(false);
-            setKayitlar(guncel || []);
-          }
-        },
-        (yetkiYok) => {
-          if (!iptal && yetkiYok) setYetkiHatasi(true);
-        }
-      );
+      return;
     }
 
-    baslat();
+    durdur = koleksiyonuCanliDinle<TedarikciHakedisi>(
+      'tedarikci_hakedisleri',
+      (guncel) => {
+        if (!iptal) {
+          setYetkiHatasi(false);
+          setKayitlar(guncel || []);
+          setYukleniyor(false);
+        }
+      },
+      (yetkiYok) => {
+        if (!iptal) {
+          if (yetkiYok) {
+            setYetkiHatasi(true);
+            setKayitlar([]);
+          }
+          setYukleniyor(false);
+        }
+      }
+    );
+
     return () => {
       iptal = true;
       durdur();

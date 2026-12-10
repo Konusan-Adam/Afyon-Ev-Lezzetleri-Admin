@@ -36,7 +36,6 @@ export function useCanliOdemeSecenekleri() {
   const [secenekler, setSecenekler] = useState<OdemeSecenekleriAyarlari>(VARSAYILAN_ODEME_SECENEKLERI);
 
   useEffect(() => {
-    odemeSecenekleriniGetir().then(setSecenekler);
     const durdur = koleksiyonuCanliDinle<any>('genel_ayarlar', (liste) => {
       const kayit = liste.find((k) => k.id === 'odeme_secenekleri');
       if (kayit) {

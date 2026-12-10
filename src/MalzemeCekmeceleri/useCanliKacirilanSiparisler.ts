@@ -3,7 +3,6 @@ import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import {
   belgeKaydet,
   belgeSil,
-  koleksiyonGetir,
   koleksiyonuCanliDinle
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
@@ -109,8 +108,9 @@ export function useCanliKacirilanSiparisler() {
     let abonelikDurdur = () => {};
 
     if (canliFirebaseAktifMi()) {
-      koleksiyonGetir<KacirilanSiparis>('kacirilan_siparisler')
-        .then((veriler) => {
+      abonelikDurdur = koleksiyonuCanliDinle<KacirilanSiparis>(
+        'kacirilan_siparisler',
+        (veriler) => {
           if (!aktif) return;
           if (veriler && Array.isArray(veriler)) {
             const sirali = [...veriler].sort((a, b) => {
@@ -122,24 +122,11 @@ export function useCanliKacirilanSiparisler() {
             yerelKacirilanSiparisleriKaydet(sirali);
           }
           setYukleniyor(false);
-        })
-        .catch(() => {
+        },
+        () => {
           if (aktif) setYukleniyor(false);
-        });
-
-      abonelikDurdur = koleksiyonuCanliDinle<KacirilanSiparis>('kacirilan_siparisler', (veriler) => {
-        if (!aktif) return;
-        if (veriler && Array.isArray(veriler)) {
-          const sirali = [...veriler].sort((a, b) => {
-            const tA = new Date(a.olusturma_tarihi || 0).getTime();
-            const tB = new Date(b.olusturma_tarihi || 0).getTime();
-            return tB - tA;
-          });
-          setTalepler(sirali);
-          yerelKacirilanSiparisleriKaydet(sirali);
         }
-        setYukleniyor(false);
-      });
+      );
     } else {
       setYukleniyor(false);
     }

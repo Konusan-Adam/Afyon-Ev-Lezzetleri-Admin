@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AnaAfisOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 
 export const useKampanyalar = () => {
@@ -9,31 +9,33 @@ export const useKampanyalar = () => {
   const [yukleniyor, setYukleniyor] = useState(true);
 
   useEffect(() => {
+    let aktif = true;
     let dinlemeDurdur = () => {};
 
-    const veriGetir = async () => {
+    if (canliFirebaseAktifMi()) {
       setYukleniyor(true);
-      try {
-        if (canliFirebaseAktifMi()) {
-          const fb = await koleksiyonGetir<AnaAfisOgesi>('kampanyalar');
-          setKampanyalar((fb || []).filter((k) => k.aktif_mi !== false && k.aktif !== false));
-
-          dinlemeDurdur = koleksiyonuCanliDinle<AnaAfisOgesi>('kampanyalar', (guncelFb) => {
-            setKampanyalar((guncelFb || []).filter((k) => k.aktif_mi !== false && k.aktif !== false));
-          });
-        } else {
+      dinlemeDurdur = koleksiyonuCanliDinle<AnaAfisOgesi>(
+        'kampanyalar',
+        (guncelFb) => {
+          if (!aktif) return;
+          setKampanyalar((guncelFb || []).filter((k) => k.aktif_mi !== false && k.aktif !== false));
+          setYukleniyor(false);
+        },
+        () => {
+          if (!aktif) return;
           setKampanyalar([]);
+          setYukleniyor(false);
         }
-      } catch (err) {
-        console.warn("Kampanya getirme hatası:", err);
-        setKampanyalar([]);
-      } finally {
-        setYukleniyor(false);
-      }
-    };
+      );
+    } else {
+      setKampanyalar([]);
+      setYukleniyor(false);
+    }
 
-    veriGetir();
-    return () => dinlemeDurdur();
+    return () => {
+      aktif = false;
+      dinlemeDurdur();
+    };
   }, []);
 
   const kampanyalariKaydet = async (yeniListe: AnaAfisOgesi[]): Promise<boolean> => {

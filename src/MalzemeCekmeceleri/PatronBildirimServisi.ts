@@ -3,7 +3,6 @@ import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { 
   belgeKaydet, 
   belgeSil, 
-  koleksiyonGetir, 
   koleksiyonuCanliDinle 
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
@@ -227,45 +226,40 @@ export function usePatronBildirimleri() {
     // 1. Canlı Firebase dinle
     let abonelikDurdur = () => {};
     if (canliFirebaseAktifMi()) {
-      koleksiyonGetir<PatronBildirimi>('patron_bildirimleri').then((fbListe) => {
-        if (!aktif) return;
-        if (fbListe && Array.isArray(fbListe) && fbListe.length > 0) {
-          fbListe.sort((a, b) => (b.id > a.id ? 1 : -1));
-          setBildirimler(fbListe);
-          fbListe.forEach(b => bilinenIdlerRef.current.add(b.id));
-          ilkYuklemeBittiRef.current = true;
-          try {
-            localStorage.setItem(YEREL_PATRON_BILDIRIMLERI_KEY, JSON.stringify(fbListe));
-          } catch {}
-        } else {
-          ilkYuklemeBittiRef.current = true;
-        }
-      });
+      abonelikDurdur = koleksiyonuCanliDinle<PatronBildirimi>(
+        'patron_bildirimleri',
+        (fbBildirimler) => {
+          if (!aktif) return;
+          if (fbBildirimler && Array.isArray(fbBildirimler)) {
+            const sirali = [...fbBildirimler].sort((a, b) => (b.id > a.id ? 1 : -1));
 
-      abonelikDurdur = koleksiyonuCanliDinle<PatronBildirimi>('patron_bildirimleri', (fbBildirimler) => {
-        if (!aktif) return;
-        if (fbBildirimler && Array.isArray(fbBildirimler)) {
-          fbBildirimler.sort((a, b) => (b.id > a.id ? 1 : -1));
-          
-          // İlk yükleme sonrası gelen GERÇEK YENİ bildirim varsa zil çal ve masaüstüne bildir
-          if (ilkYuklemeBittiRef.current) {
-            const yeniOlanlar = fbBildirimler.filter(b => !bilinenIdlerRef.current.has(b.id) && !b.okundu_mu);
-            if (yeniOlanlar.length > 0) {
-              const enSon = yeniOlanlar[0];
-              patronZilSesiCal(enSon?.baslik, enSon?.detay);
-              if (enSon) {
-                masaustuBildirimGonder(enSon.baslik, enSon.detay);
+            // İlk yükleme sonrası gelen GERÇEK YENİ bildirim varsa zil çal ve masaüstüne bildir
+            if (ilkYuklemeBittiRef.current) {
+              const yeniOlanlar = sirali.filter(b => !bilinenIdlerRef.current.has(b.id) && !b.okundu_mu);
+              if (yeniOlanlar.length > 0) {
+                const enSon = yeniOlanlar[0];
+                patronZilSesiCal(enSon?.baslik, enSon?.detay);
+                if (enSon) {
+                  masaustuBildirimGonder(enSon.baslik, enSon.detay);
+                }
               }
+            } else {
+              ilkYuklemeBittiRef.current = true;
             }
-          }
 
-          fbBildirimler.forEach(b => bilinenIdlerRef.current.add(b.id));
-          setBildirimler(fbBildirimler);
-          try {
-            localStorage.setItem(YEREL_PATRON_BILDIRIMLERI_KEY, JSON.stringify(fbBildirimler));
-          } catch {}
+            sirali.forEach(b => bilinenIdlerRef.current.add(b.id));
+            setBildirimler(sirali);
+            try {
+              localStorage.setItem(YEREL_PATRON_BILDIRIMLERI_KEY, JSON.stringify(sirali));
+            } catch {}
+          } else {
+            ilkYuklemeBittiRef.current = true;
+          }
+        },
+        () => {
+          ilkYuklemeBittiRef.current = true;
         }
-      });
+      );
     } else {
       ilkYuklemeBittiRef.current = true;
     }

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { collection, getDocs, query, where, writeBatch } from 'firebase/firestore';
 import { GelAlSubesi } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi, firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 
 async function subeyeBagliStoklariSil(subeId: string): Promise<void> {
@@ -39,31 +39,26 @@ export function gelAlSubeleriGetir(): {
     let iptal = false;
     let dinlemeDurdur = () => {};
 
-    async function yukle() {
-      if (canliFirebaseAktifMi()) {
-        try {
-          const fbSubeler = await koleksiyonGetir<GelAlSubesi>('gel_al_subeleri');
-          if (iptal) return;
-          setSubeler(fbSubeler || []);
-
-          dinlemeDurdur = koleksiyonuCanliDinle<GelAlSubesi>('gel_al_subeleri', (guncelSubeler) => {
-            if (!iptal && Array.isArray(guncelSubeler)) {
-              setSubeler(guncelSubeler);
-            }
-          });
-        } catch (hata) {
-          console.warn('Gel-Al şubeleri çekilirken hata:', hata);
-          if (!iptal) setSubeler([]);
-        } finally {
-          if (!iptal) setYukleniyor(false);
+    if (canliFirebaseAktifMi()) {
+      dinlemeDurdur = koleksiyonuCanliDinle<GelAlSubesi>(
+        'gel_al_subeleri',
+        (guncelSubeler) => {
+          if (!iptal) {
+            setSubeler(Array.isArray(guncelSubeler) ? guncelSubeler : []);
+            setYukleniyor(false);
+          }
+        },
+        () => {
+          if (!iptal) {
+            setSubeler([]);
+            setYukleniyor(false);
+          }
         }
-      } else {
-        setSubeler([]);
-        setYukleniyor(false);
-      }
+      );
+    } else {
+      setSubeler([]);
+      setYukleniyor(false);
     }
-
-    yukle();
     return () => {
       iptal = true;
       dinlemeDurdur();

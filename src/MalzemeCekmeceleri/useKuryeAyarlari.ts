@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { KuryeAyarlari } from '@/src/veritabani/VeriTipleri';
-import { belgeGetir, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 
 const GENEL_AYARLAR_ID = 'genel_ayarlar';
@@ -38,26 +38,16 @@ export function useKuryeAyarlari() {
     };
     window.addEventListener('afyon_kurye_ayarlari_guncellendi', yerelGuncellemeDinle);
 
-    const yukle = async () => {
-      if (canliFirebaseAktifMi()) {
-        const fbAyar = await belgeGetir<KuryeAyarlari>('genel_ayarlar', GENEL_AYARLAR_ID);
-        if (fbAyar) {
-          const birlestirilmis = { ...VARSAYILAN_KURYE_AYARLARI, ...fbAyar };
+    if (canliFirebaseAktifMi()) {
+      dinlemeDurdur = koleksiyonuCanliDinle<KuryeAyarlari>('genel_ayarlar', (guncel) => {
+        const bul = guncel.find((a) => a.id === GENEL_AYARLAR_ID);
+        if (bul) {
+          const birlestirilmis = { ...VARSAYILAN_KURYE_AYARLARI, ...bul };
           setAyarlar(birlestirilmis);
           localStorage.setItem(YEREL_KURYE_AYARLARI_KEY, JSON.stringify(birlestirilmis));
         }
-
-        dinlemeDurdur = koleksiyonuCanliDinle<KuryeAyarlari>('genel_ayarlar', (guncel) => {
-          const bul = guncel.find((a) => a.id === GENEL_AYARLAR_ID);
-          if (bul) {
-            const birlestirilmis = { ...VARSAYILAN_KURYE_AYARLARI, ...bul };
-            setAyarlar(birlestirilmis);
-            localStorage.setItem(YEREL_KURYE_AYARLARI_KEY, JSON.stringify(birlestirilmis));
-          }
-        });
-      }
-    };
-    yukle();
+      });
+    }
     return () => {
       window.removeEventListener('afyon_kurye_ayarlari_guncellendi', yerelGuncellemeDinle);
       dinlemeDurdur();

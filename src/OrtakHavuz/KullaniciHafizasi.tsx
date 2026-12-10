@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { Kullanici, KullaniciRolu } from '@/src/veritabani/VeriTipleri';
 import {
   veritabaninaKullaniciKaydet,
@@ -128,7 +128,7 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   };
 
-  const roleGorePaneleYonlendir = (kullanici: Kullanici) => {
+  const roleGorePaneleYonlendir = useCallback((kullanici: Kullanici) => {
     if (yonetimYetkisiVarMi(kullanici.rol)) {
       setGoruntulenenPanel('patron');
     } else if (kullanici.rol === 'ev_mutfagi' || kullanici.rol === 'ticari_restoran') {
@@ -138,9 +138,9 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
     } else {
       setGoruntulenenPanel('vitrin');
     }
-  };
+  }, []);
 
-  const oturumKullanicisiniAyarla = (kullanici: Kullanici) => {
+  const oturumKullanicisiniAyarla = useCallback((kullanici: Kullanici) => {
     const temiz = oturumVerisiniTemizle(kullanici) || kullanici;
     setAktifKullanici(temiz);
     setPencereAcik(false);
@@ -148,7 +148,7 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('afyon_oturum_degisti', { detail: { aktifKullanici: temiz } }));
     }
-  };
+  }, [roleGorePaneleYonlendir]);
 
   const girisYap = async (telefon: string, sifre: string): Promise<boolean> => {
     setYukleniyor(true);

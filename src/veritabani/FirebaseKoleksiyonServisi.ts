@@ -58,34 +58,136 @@ export async function koleksiyonGetir<T>(koleksiyonAdi: string): Promise<T[]> {
   return sonuc.veriler;
 }
 
+interface CanliAboneKaydi {
+  aktif: boolean;
+  veriCagirimi: (veriler: any[]) => void;
+  hataCagirimi?: (yetkiHatasi: boolean) => void;
+}
+
+interface PaylasimliDinleyiciKaydi {
+  durdur: () => void;
+  aboneler: Set<CanliAboneKaydi>;
+  ilkVeriAlindi: boolean;
+  sonVeri: any[];
+  sonHataYetki: boolean | null;
+  kapatmaZamanlayici?: ReturnType<typeof setTimeout>;
+}
+
+const DINLEYICI_BEKLEME_MS = 10000;
+const canliDinleyiciHavuzu = new Map<string, PaylasimliDinleyiciKaydi>();
+
 export function koleksiyonuCanliDinle<T>(
   koleksiyonAdi: string,
   geriCagirim: (veriler: T[]) => void,
   hataCagirim?: (yetkiHatasi: boolean) => void
 ): () => void {
-  try {
-    const kolRef = collection(firebaseVeritabani, koleksiyonAdi);
-    return onSnapshot(
-      kolRef,
-      (snap) => {
-        const veriler = snap.docs.map((d) => ({ id: d.id, ...d.data() } as T));
-        geriCagirim(veriler);
-      },
-      (hata) => {
-        const yetkiYok = yetkiHatasiMi(hata);
-        if (yetkiYok) {
-          firestoreYetkiHatasiBildir(hata, IslemTipi.GET, koleksiyonAdi);
-        } else {
-          console.warn(`Firebase ${koleksiyonAdi} canlı dinleme hatası:`, hata);
+  const abone: CanliAboneKaydi = {
+    aktif: true,
+    veriCagirimi: geriCagirim as (veriler: any[]) => void,
+    hataCagirimi: hataCagirim,
+  };
+
+  let kayit = canliDinleyiciHavuzu.get(koleksiyonAdi);
+
+  if (kayit) {
+    if (kayit.kapatmaZamanlayici) {
+      clearTimeout(kayit.kapatmaZamanlayici);
+      kayit.kapatmaZamanlayici = undefined;
+    }
+    kayit.aboneler.add(abone);
+
+    if (kayit.ilkVeriAlindi) {
+      queueMicrotask(() => {
+        if (abone.aktif && kayit?.ilkVeriAlindi) {
+          abone.veriCagirimi(kayit.sonVeri as T[]);
         }
-        hataCagirim?.(yetkiYok);
-      }
-    );
-  } catch (hata) {
-    console.warn(`Firebase ${koleksiyonAdi} başlatma hatası:`, hata);
-    hataCagirim?.(yetkiHatasiMi(hata));
-    return () => {};
+      });
+    } else if (kayit.sonHataYetki !== null) {
+      const yetkiDurumu = kayit.sonHataYetki;
+      queueMicrotask(() => {
+        if (abone.aktif) {
+          abone.hataCagirimi?.(yetkiDurumu);
+        }
+      });
+    }
+  } else {
+    const yeniKayit: PaylasimliDinleyiciKaydi = {
+      durdur: () => {},
+      aboneler: new Set([abone]),
+      ilkVeriAlindi: false,
+      sonVeri: [],
+      sonHataYetki: null,
+    };
+
+    try {
+      const kolRef = collection(firebaseVeritabani, koleksiyonAdi);
+      yeniKayit.durdur = onSnapshot(
+        kolRef,
+        (snap) => {
+          const veriler = snap.docs.map((d) => ({ id: d.id, ...d.data() } as T));
+          yeniKayit.sonVeri = veriler;
+          yeniKayit.ilkVeriAlindi = true;
+          yeniKayit.sonHataYetki = null;
+
+          for (const mevcutAbone of [...yeniKayit.aboneler]) {
+            if (mevcutAbone.aktif) {
+              mevcutAbone.veriCagirimi(veriler);
+            }
+          }
+        },
+        (hata) => {
+          const yetkiYok = yetkiHatasiMi(hata);
+          yeniKayit.sonHataYetki = yetkiYok;
+          if (yetkiYok) {
+            firestoreYetkiHatasiBildir(hata, IslemTipi.GET, koleksiyonAdi);
+          } else {
+            console.warn(`Firebase ${koleksiyonAdi} canlı dinleme hatası:`, hata);
+          }
+          for (const mevcutAbone of [...yeniKayit.aboneler]) {
+            if (mevcutAbone.aktif) {
+              mevcutAbone.hataCagirimi?.(yetkiYok);
+            }
+          }
+        }
+      );
+      canliDinleyiciHavuzu.set(koleksiyonAdi, yeniKayit);
+      kayit = yeniKayit;
+    } catch (hata) {
+      console.warn(`Firebase ${koleksiyonAdi} başlatma hatası:`, hata);
+      hataCagirim?.(yetkiHatasiMi(hata));
+      return () => {};
+    }
   }
+
+  return () => {
+    abone.aktif = false;
+    if (!kayit) return;
+    kayit.aboneler.delete(abone);
+
+    if (kayit.aboneler.size === 0) {
+      if (kayit.sonHataYetki !== null) {
+        try {
+          kayit.durdur();
+        } catch {}
+        if (canliDinleyiciHavuzu.get(koleksiyonAdi) === kayit) {
+          canliDinleyiciHavuzu.delete(koleksiyonAdi);
+        }
+        return;
+      }
+
+      const hedefKayit = kayit;
+      hedefKayit.kapatmaZamanlayici = setTimeout(() => {
+        if (hedefKayit.aboneler.size === 0) {
+          try {
+            hedefKayit.durdur();
+          } catch {}
+          if (canliDinleyiciHavuzu.get(koleksiyonAdi) === hedefKayit) {
+            canliDinleyiciHavuzu.delete(koleksiyonAdi);
+          }
+        }
+      }, DINLEYICI_BEKLEME_MS);
+    }
+  };
 }
 
 export async function belgeKaydet(koleksiyonAdi: string, belgeId: string, veri: any): Promise<boolean> {

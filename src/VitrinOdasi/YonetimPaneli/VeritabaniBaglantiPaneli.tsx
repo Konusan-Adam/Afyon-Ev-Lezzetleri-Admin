@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { RefreshCw, CheckCircle2, ShieldCheck, Flame } from 'lucide-react';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { collection, getDocs, limit, query } from 'firebase/firestore';
+import { canliFirebaseAktifMi, firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
 import firebaseConfig from '../../../firebase-applet-config.json';
 
 export interface FirebaseTeshisRaporu {
@@ -38,18 +38,23 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
         return;
       }
 
-      // Koleksiyonları test et
+      const tekKayitTestEt = async (kolAdi: string): Promise<boolean> => {
+        await getDocs(query(collection(firebaseVeritabani, kolAdi), limit(1)));
+        return true;
+      };
+
+      // Koleksiyonları hafif tekil sorgu (limit 1) ile test et
       const [kat, mut, yem, sip] = await Promise.allSettled([
-        koleksiyonGetir('kategoriler'),
-        koleksiyonGetir('mutfaklar'),
-        koleksiyonGetir('yemekler'),
-        koleksiyonGetir('siparisler')
+        tekKayitTestEt('kategoriler'),
+        tekKayitTestEt('mutfaklar'),
+        tekKayitTestEt('yemekler'),
+        tekKayitTestEt('siparisler')
       ]);
 
-      const katOk = kat.status === 'fulfilled' && kat.value !== undefined;
-      const mutOk = mut.status === 'fulfilled' && mut.value !== undefined;
-      const yemOk = yem.status === 'fulfilled' && yem.value !== undefined;
-      const sipOk = sip.status === 'fulfilled' && sip.value !== undefined;
+      const katOk = kat.status === 'fulfilled' && kat.value === true;
+      const mutOk = mut.status === 'fulfilled' && mut.value === true;
+      const yemOk = yem.status === 'fulfilled' && yem.value === true;
+      const sipOk = sip.status === 'fulfilled' && sip.value === true;
 
       const hepsiOk = katOk || mutOk || yemOk || sipOk;
 

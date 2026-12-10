@@ -53,7 +53,10 @@ public class DinleyiciServisi extends Service {
     private static final int SERVIS_BILDIRIM_ID = 1001;
     private static final int ALARM_BILDIRIM_ID = 2002;
     private static final int DOZE_ALARM_ISTEK_KODU = 4041;
-    private static final long DOZE_KONTROL_ARALIGI_MS = 20_000L;
+    private static final long NORMAL_KONTROL_ARALIGI_SN = 60L;
+    private static final long DOZE_KONTROL_ARALIGI_MS = 180_000L;
+    private static final long MIN_KONTROL_ARASI_MS = 45_000L;
+    private static final int SORGU_LIMITI = 10;
 
     private static final String FIRESTORE_PROJE = "tfy-smart-fishing-511521";
     private static final String FIRESTORE_VERITABANI = "ai-studio-afyonevlezzetler-373e291d-b34e-4126-ac5e-613533550d71";
@@ -65,6 +68,7 @@ public class DinleyiciServisi extends Service {
     private final ExecutorService anlikKontrolHavuzu = Executors.newSingleThreadExecutor();
     private final Set<String> bilinenKimlikler = new HashSet<>();
     private boolean ilkTaramaTamamlandi = false;
+    private volatile long sonKontrolZamaniMs = 0L;
     private MediaPlayer aktifOynatici;
     private PowerManager.WakeLock uyanmaKilidi;
     private PowerManager.WakeLock ekranUyandirmaKilidi;
@@ -171,7 +175,7 @@ public class DinleyiciServisi extends Service {
             return;
         }
         zamanlayici = Executors.newSingleThreadScheduledExecutor();
-        zamanlayici.scheduleWithFixedDelay(this::firestoreKontrolEt, 2, 9, TimeUnit.SECONDS);
+        zamanlayici.scheduleWithFixedDelay(this::firestoreKontrolEt, 5, NORMAL_KONTROL_ARALIGI_SN, TimeUnit.SECONDS);
     }
 
     private PendingIntent dozeKontrolPendingOlustur() {
@@ -217,6 +221,20 @@ public class DinleyiciServisi extends Service {
             if (!oturumAktif) return;
 
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            boolean onPlanda = tercihler.getBoolean("uygulama_on_planda", false);
+            boolean ekranAcik = pm != null && pm.isInteractive();
+
+            // Uygulama ekranı açıkken WebView canlı onSnapshot zaten aktif; REST sorgusu atma
+            if (ilkTaramaTamamlandi && onPlanda && ekranAcik) {
+                return;
+            }
+
+            long simdiMs = SystemClock.elapsedRealtime();
+            if (ilkTaramaTamamlandi && sonKontrolZamaniMs > 0L && (simdiMs - sonKontrolZamaniMs) < MIN_KONTROL_ARASI_MS) {
+                return;
+            }
+            sonKontrolZamaniMs = simdiMs;
+
             if (pm != null) {
                 taramaKilidi = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AfyonPatron::TaramaKilidi");
                 taramaKilidi.acquire(10_000L);
@@ -268,7 +286,7 @@ public class DinleyiciServisi extends Service {
                             .put("orderBy", new JSONArray().put(new JSONObject()
                                     .put("field", new JSONObject().put("fieldPath", "__name__"))
                                     .put("direction", "DESCENDING")))
-                            .put("limit", 40))
+                            .put("limit", SORGU_LIMITI))
                     .toString();
 
             try (OutputStream cikti = baglanti.getOutputStream()) {

@@ -28,7 +28,7 @@ import {
 } from './YonetimMutfaklar/MobilMutfakAracCubugu';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';
 
 export interface MutfakYonlendirmeBilgisi {
@@ -101,26 +101,15 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
         };
       });
 
-    async function yukle() {
-      if (canliFirebaseAktifMi()) {
-        try {
-          const fbMutfaklar = await koleksiyonGetir<any>('mutfaklar');
-          if (aktif) {
-            setMutfakListesi(donustur(fbMutfaklar));
-          }
-          dinlemeDurdur = koleksiyonuCanliDinle<any>('mutfaklar', (guncel) => {
-            if (aktif) {
-              setMutfakListesi(donustur(guncel));
-            }
-          });
-          return;
-        } catch (err) {
-          console.warn('Firebase mutfaklar çekme uyarısı:', err);
+    if (canliFirebaseAktifMi()) {
+      dinlemeDurdur = koleksiyonuCanliDinle<any>('mutfaklar', (guncel) => {
+        if (aktif) {
+          setMutfakListesi(donustur(guncel));
         }
-      }
-      if (aktif) setMutfakListesi([]);
+      });
+    } else if (aktif) {
+      setMutfakListesi([]);
     }
-    yukle();
 
     return () => {
       aktif = false;

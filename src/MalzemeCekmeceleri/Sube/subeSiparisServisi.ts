@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { SubeSiparisi } from '@/src/veritabani/VeriTipleri';
-import { canliFirebaseAktifMi, belgeKaydet, koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { patronZilSesiCal, patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import { siparistenOtomatikBelgeKes } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
 
@@ -13,26 +13,21 @@ export function subeSiparisServisi(seciliSubeId?: string) {
     let durdur = () => {};
 
     if (canliFirebaseAktifMi()) {
-      koleksiyonGetir<SubeSiparisi>('sube_siparisleri')
-        .then((liste) => {
-          if (!iptal) {
-            setSiparisler(liste || []);
+      durdur = koleksiyonuCanliDinle<SubeSiparisi>(
+        'sube_siparisleri',
+        (guncel) => {
+          if (!iptal && Array.isArray(guncel)) {
+            setSiparisler(guncel);
             setYukleniyor(false);
           }
-        })
-        .catch(() => {
+        },
+        () => {
           if (!iptal) {
             setSiparisler([]);
             setYukleniyor(false);
           }
-        });
-
-      durdur = koleksiyonuCanliDinle<SubeSiparisi>('sube_siparisleri', (guncel) => {
-        if (!iptal && Array.isArray(guncel)) {
-          setSiparisler(guncel);
-          setYukleniyor(false);
         }
-      });
+      );
     } else {
       setSiparisler([]);
       setYukleniyor(false);

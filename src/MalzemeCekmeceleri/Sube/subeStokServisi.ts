@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { GelAlSubesi, SubeStokTipi } from '@/src/veritabani/VeriTipleri';
-import { canliFirebaseAktifMi, belgeGetir, belgeKaydet, belgeSil, koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi, belgeGetir, belgeKaydet, belgeSil, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { patronZilSesiCal, patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 
 export function subeStokServisi(seciliSubeId?: string) {
@@ -12,26 +12,21 @@ export function subeStokServisi(seciliSubeId?: string) {
     let durdur = () => {};
 
     if (canliFirebaseAktifMi()) {
-      koleksiyonGetir<SubeStokTipi>('sube_stoklari')
-        .then((liste) => {
-          if (!iptal) {
-            setStoklar(liste || []);
+      durdur = koleksiyonuCanliDinle<SubeStokTipi>(
+        'sube_stoklari',
+        (guncel) => {
+          if (!iptal && Array.isArray(guncel)) {
+            setStoklar(guncel);
             setYukleniyor(false);
           }
-        })
-        .catch(() => {
+        },
+        () => {
           if (!iptal) {
             setStoklar([]);
             setYukleniyor(false);
           }
-        });
-
-      durdur = koleksiyonuCanliDinle<SubeStokTipi>('sube_stoklari', (guncel) => {
-        if (!iptal && Array.isArray(guncel)) {
-          setStoklar(guncel);
-          setYukleniyor(false);
         }
-      });
+      );
     } else {
       setStoklar([]);
       setYukleniyor(false);

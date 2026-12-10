@@ -21,6 +21,7 @@ import {
 } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import { Kullanici } from '@/src/veritabani/VeriTipleri';
 import { YonetimSifreSifirlamaFormu } from './YonetimSifreSifirlamaFormu';
+import { useYonetimTrafikIzleyici } from '@/src/MalzemeCekmeceleri/Trafik/useYonetimTrafikIzleyici';
 
 interface PatronGuvenlikKapisiProps {
   onYetkilendirildi: () => void;
@@ -30,6 +31,7 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
   onYetkilendirildi,
 }) => {
   const { oturumKullanicisiniAyarla } = kullaniciHafizasiKullan();
+  useYonetimTrafikIzleyici({ sayfaBasligi: '/admin • Giriş Kapısı' });
   const [telefon, setTelefon] = useState('');
   const [sifre, setSifre] = useState('');
   const [sifreTekrar, setSifreTekrar] = useState('');

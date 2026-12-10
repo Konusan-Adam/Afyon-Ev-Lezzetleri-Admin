@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 export interface MutfakAfisiKaydi {
   id: string;
@@ -53,23 +53,18 @@ export function useCanliMutfakAfisleri() {
     let durdur = () => {};
 
     if (canliFirebaseAktifMi()) {
-      koleksiyonGetir<MutfakAfisiKaydi>('mutfak_afisleri')
-        .then((veri) => {
+      durdur = koleksiyonuCanliDinle<MutfakAfisiKaydi>(
+        'mutfak_afisleri',
+        (veri) => {
           if (aktif) {
             setAfisler(afisleriSirala(veri || []));
             setYukleniyor(false);
           }
-        })
-        .catch(() => {
+        },
+        () => {
           if (aktif) setYukleniyor(false);
-        });
-
-      durdur = koleksiyonuCanliDinle<MutfakAfisiKaydi>('mutfak_afisleri', (veri) => {
-        if (aktif) {
-          setAfisler(afisleriSirala(veri || []));
-          setYukleniyor(false);
         }
-      });
+      );
     } else {
       setYukleniyor(false);
     }

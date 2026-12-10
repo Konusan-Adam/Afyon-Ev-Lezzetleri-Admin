@@ -58,6 +58,19 @@ function tekilKategorileriAyarla(liste: Kategori[]): Kategori[] {
   return sonuc.sort((a, b) => (a.sira ?? 0) - (b.sira ?? 0));
 }
 
+let otomatikKategoriTohumlandi = false;
+let tohumlamaDevamEdiyor = false;
+
+function altKategorileriTemizleVeSirala(fbAlt: AltKategori[]): AltKategori[] {
+  const gorulenAltlar = new Set<string>();
+  const tekilAltlar = (fbAlt || []).filter(alt => {
+    if (!alt?.id || gorulenAltlar.has(alt.id)) return false;
+    gorulenAltlar.add(alt.id);
+    return true;
+  });
+  return [...tekilAltlar].sort((a, b) => (a.sira ?? 0) - (b.sira ?? 0));
+}
+
 export const kategorileriGetir = () => {
   const [kategoriler, setKategoriler] = useState<Kategori[]>([]);
   const [altKategoriler, setAltKategoriler] = useState<AltKategori[]>([]);
@@ -71,22 +84,18 @@ export const kategorileriGetir = () => {
           koleksiyonGetir<AltKategori>('alt_kategoriler')
         ]);
         if (fbKat.length > 0) {
-          const tekiller = tekilKategorileriAyarla(fbKat);
-          setKategoriler(tekiller);
-        } else {
-          // Henüz kategori eklenmemişse standartları tohumla
-          await kategorileriStandartSifirla();
-          const yeniKat = await koleksiyonGetir<Kategori>('kategoriler');
-          setKategoriler(tekilKategorileriAyarla(yeniKat));
+          setKategoriler(tekilKategorileriAyarla(fbKat));
+        } else if (!otomatikKategoriTohumlandi && !tohumlamaDevamEdiyor) {
+          otomatikKategoriTohumlandi = true;
+          tohumlamaDevamEdiyor = true;
+          try {
+            await kategorileriStandartSifirla();
+          } finally {
+            tohumlamaDevamEdiyor = false;
+          }
         }
         if (fbAlt.length > 0) {
-          const gorulenAltlar = new Set<string>();
-          const tekilAltlar = fbAlt.filter(alt => {
-            if (!alt.id || gorulenAltlar.has(alt.id)) return false;
-            gorulenAltlar.add(alt.id);
-            return true;
-          });
-          setAltKategoriler([...tekilAltlar].sort((a, b) => (a.sira ?? 0) - (b.sira ?? 0)));
+          setAltKategoriler(altKategorileriTemizleVeSirala(fbAlt));
         }
         setYukleniyor(false);
         return;
@@ -99,22 +108,54 @@ export const kategorileriGetir = () => {
   }, []);
 
   useEffect(() => {
-    verileriYenile();
-
+    let aktif = true;
     let dinleme1 = () => {};
     let dinleme2 = () => {};
 
     if (canliFirebaseAktifMi()) {
-      dinleme1 = koleksiyonuCanliDinle('kategoriler', () => verileriYenile());
-      dinleme2 = koleksiyonuCanliDinle('alt_kategoriler', () => verileriYenile());
+      dinleme1 = koleksiyonuCanliDinle<Kategori>(
+        'kategoriler',
+        (fbKat) => {
+          if (!aktif) return;
+          if (fbKat && fbKat.length > 0) {
+            otomatikKategoriTohumlandi = true;
+            setKategoriler(tekilKategorileriAyarla(fbKat));
+          } else if (!otomatikKategoriTohumlandi && !tohumlamaDevamEdiyor) {
+            otomatikKategoriTohumlandi = true;
+            tohumlamaDevamEdiyor = true;
+            kategorileriStandartSifirla().finally(() => {
+              tohumlamaDevamEdiyor = false;
+            });
+          } else {
+            setKategoriler([]);
+          }
+          setYukleniyor(false);
+        },
+        () => {
+          if (aktif) setYukleniyor(false);
+        }
+      );
+
+      dinleme2 = koleksiyonuCanliDinle<AltKategori>(
+        'alt_kategoriler',
+        (fbAlt) => {
+          if (!aktif) return;
+          setAltKategoriler(altKategorileriTemizleVeSirala(fbAlt || []));
+        }
+      );
+    } else {
+      setYukleniyor(false);
     }
 
     const olayDinleyici = () => {
-      verileriYenile();
+      if (!canliFirebaseAktifMi()) {
+        verileriYenile();
+      }
     };
 
     window.addEventListener(KATEGORI_GUNCELLEME_OLAYI, olayDinleyici);
     return () => {
+      aktif = false;
       window.removeEventListener(KATEGORI_GUNCELLEME_OLAYI, olayDinleyici);
       dinleme1();
       dinleme2();

@@ -13,6 +13,7 @@ export type MobilAnaSekmeKimligi =
   | 'ozet'
   | 'gel_al_subeleri'
   | 'musteriler'
+  | 'trafik_analiz'
   | 'hukuki_delil'
   | 'sistem_ayarlari'
   | 'lezzet_danismani';

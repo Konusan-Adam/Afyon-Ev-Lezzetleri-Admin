@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import {
   koleksiyonuCanliDinle,
-  koleksiyonGetir,
   belgeKaydet,
   belgeSil
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
@@ -11,6 +10,8 @@ import { hakedistenFaturaKes } from './Finans/otomatikFaturaUretici';
 import { talepOdemeHareketiKaydet } from './Finans/hakedisDefteriServisi';
 import { hukukiDelilDamgalaVeKaydet } from './HukukVeSozlesmeler/hukukiDelilServisi';
 
+let ornekTaleplerTemizlendi = false;
+
 
 export function useCanliHakedisTalepleri() {
   const [talepler, setTalepler] = useState<HakedisCekimTalebi[]>([]);
@@ -18,21 +19,22 @@ export function useCanliHakedisTalepleri() {
 
   useEffect(() => {
     let aktif = true;
-    const abonelikDurdur = koleksiyonuCanliDinle<HakedisCekimTalebi>('hakedis_talepleri', (guncel) => {
-      if (!aktif) return;
-      setTalepler((guncel || []).filter(t => t.id !== 'hak-1' && t.id !== 'hak-2'));
-      setYukleniyor(false);
-    });
-
-    koleksiyonGetir<HakedisCekimTalebi>('hakedis_talepleri').then((mevcut) => {
-      if (!aktif) return;
-      if (mevcut?.some(t => t.id === 'hak-1' || t.id === 'hak-2')) {
-        belgeSil('hakedis_talepleri', 'hak-1').catch(() => {});
-        belgeSil('hakedis_talepleri', 'hak-2').catch(() => {});
+    const abonelikDurdur = koleksiyonuCanliDinle<HakedisCekimTalebi>(
+      'hakedis_talepleri',
+      (guncel) => {
+        if (!aktif) return;
+        if (!ornekTaleplerTemizlendi && guncel?.some(t => t.id === 'hak-1' || t.id === 'hak-2')) {
+          ornekTaleplerTemizlendi = true;
+          belgeSil('hakedis_talepleri', 'hak-1').catch(() => {});
+          belgeSil('hakedis_talepleri', 'hak-2').catch(() => {});
+        }
+        setTalepler((guncel || []).filter(t => t.id !== 'hak-1' && t.id !== 'hak-2'));
+        setYukleniyor(false);
+      },
+      () => {
+        if (aktif) setYukleniyor(false);
       }
-      setTalepler((mevcut || []).filter(t => t.id !== 'hak-1' && t.id !== 'hak-2'));
-      setYukleniyor(false);
-    }).catch(() => { if (aktif) setYukleniyor(false); });
+    );
 
     return () => { aktif = false; abonelikDurdur(); };
   }, []);

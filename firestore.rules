@@ -106,6 +106,36 @@ service cloud.firestore {
         isStrLen(d.guncellemeTarihi, 10, 64);
     }
 
+    function isValidCanliTrafik(d) {
+      return d.keys().hasAll(['oturumId', 'kaynak', 'tur', 'durum', 'cihaz', 'sonSayfa', 'ilkGirisMs', 'sonGorulmeMs', 'sayfaSayisi', 'istekSayisi']) &&
+        d.keys().hasOnly(['id', 'oturumId', 'kaynak', 'tur', 'durum', 'botAdi', 'ip', 'cihaz', 'tarayici', 'isletimSistemi', 'ekran', 'dil', 'sonSayfa', 'gezilenSayfalar', 'sonEtkilesim', 'sonEtkilesimler', 'tiklamaSayisi', 'geldigiYer', 'kullaniciEtiketi', 'userAgent', 'ilkGirisMs', 'sonGorulmeMs', 'cikisMs', 'sayfaSayisi', 'istekSayisi']) &&
+        isValidId(d.oturumId) &&
+        d.kaynak in ['vitrin', 'yonetim'] &&
+        d.tur in ['musteri', 'bot', 'supheli_bot'] &&
+        d.durum in ['aktif', 'cikti'] &&
+        d.cihaz in ['Mobil', 'Tablet', 'Masaüstü', 'Bot'] &&
+        isStrLen(d.sonSayfa, 1, 160) &&
+        d.ilkGirisMs is number && d.ilkGirisMs >= 0 &&
+        d.sonGorulmeMs is number && d.sonGorulmeMs >= 0 &&
+        d.sayfaSayisi is number && d.sayfaSayisi >= 0 && d.sayfaSayisi <= 10000 &&
+        d.istekSayisi is number && d.istekSayisi >= 0 && d.istekSayisi <= 100000 &&
+        (!('tiklamaSayisi' in d.keys()) || (d.tiklamaSayisi is number && d.tiklamaSayisi >= 0 && d.tiklamaSayisi <= 100000)) &&
+        isOptionalStrLen(d, 'id', 128) &&
+        isOptionalStrLen(d, 'botAdi', 80) &&
+        isOptionalStrLen(d, 'ip', 64) &&
+        isOptionalStrLen(d, 'tarayici', 60) &&
+        isOptionalStrLen(d, 'isletimSistemi', 60) &&
+        isOptionalStrLen(d, 'ekran', 32) &&
+        isOptionalStrLen(d, 'dil', 24) &&
+        isOptionalStrLen(d, 'sonEtkilesim', 220) &&
+        isOptionalStrLen(d, 'geldigiYer', 200) &&
+        isOptionalStrLen(d, 'kullaniciEtiketi', 100) &&
+        isOptionalStrLen(d, 'userAgent', 300) &&
+        (!('cikisMs' in d.keys()) || (d.cikisMs is number && d.cikisMs >= 0)) &&
+        (!('gezilenSayfalar' in d.keys()) || (d.gezilenSayfalar is list && d.gezilenSayfalar.size() <= 10 && (d.gezilenSayfalar.size() == 0 || (d.gezilenSayfalar[0] is string && d.gezilenSayfalar[0].size() <= 160)))) &&
+        (!('sonEtkilesimler' in d.keys()) || (d.sonEtkilesimler is list && d.sonEtkilesimler.size() <= 25 && (d.sonEtkilesimler.size() == 0 || (d.sonEtkilesimler[0] is string && d.sonEtkilesimler[0].size() <= 220))));
+    }
+
     // 2. Bağlantı Sağlık Kontrolü
     match /test/{docId} {
       allow get: if isValidId(docId);
@@ -376,6 +406,14 @@ service cloud.firestore {
         incoming().telefon == existing().telefon &&
         incoming().diff(existing()).affectedKeys().hasOnly(['sifreTuzu', 'sifreOzeti', 'totpAktifMi', 'totpGizliSifreli', 'bekleyenTotpSifreli', 'kritikIslemOtpZorunlu', 'kurtarmaKodlariHash', 'guncellemeTarihi']);
       allow delete: if false;
+    }
+
+    // 14. Paylaşımlı Canlı Ziyaretçi, Müşteri & Bot Trafiği
+    match /canli_trafik/{oturumId} {
+      allow get: if isValidId(oturumId);
+      allow list: if true;
+      allow create, update: if isValidId(oturumId) && isValidCanliTrafik(incoming());
+      allow delete: if isValidId(oturumId);
     }
   }
 }

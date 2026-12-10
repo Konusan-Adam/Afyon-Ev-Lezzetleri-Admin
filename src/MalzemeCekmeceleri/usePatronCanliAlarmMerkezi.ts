@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle, koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import {
   patronZilSesiCal,
   masaustuBildirimGonder,
@@ -53,20 +53,6 @@ export function usePatronCanliAlarmMerkezi() {
 
     let aktif = true;
 
-    // İlk açılışta mevcut siparişleri hafızaya al ki sayfa açılır açılmaz eski siparişlere zil çalmasın
-    koleksiyonGetir<any>('siparisler')
-      .then((mevcutlar) => {
-        if (!aktif) return;
-        (mevcutlar || []).forEach((s) => {
-          const id = String(s.id || s.siparis_kodu || '');
-          if (id) calinanSiparisKimlikleri.add(id);
-        });
-        ilkSiparisYuklendiRef.current = true;
-      })
-      .catch(() => {
-        ilkSiparisYuklendiRef.current = true;
-      });
-
     const durdurSiparisler = koleksiyonuCanliDinle<any>('siparisler', (siparisListesi) => {
       if (!aktif || !Array.isArray(siparisListesi)) return;
 
@@ -118,19 +104,6 @@ export function usePatronCanliAlarmMerkezi() {
     if (!canliFirebaseAktifMi()) return;
 
     let aktif = true;
-
-    koleksiyonGetir<any>('kacirilan_siparisler')
-      .then((mevcutlar) => {
-        if (!aktif) return;
-        (mevcutlar || []).forEach((k) => {
-          const id = String(k.id || '');
-          if (id) calinanKacirilanKimlikleri.add(id);
-        });
-        ilkKacirilanYuklendiRef.current = true;
-      })
-      .catch(() => {
-        ilkKacirilanYuklendiRef.current = true;
-      });
 
     const durdurKacirilanlar = koleksiyonuCanliDinle<any>('kacirilan_siparisler', (kacirilanListesi) => {
       if (!aktif || !Array.isArray(kacirilanListesi)) return;

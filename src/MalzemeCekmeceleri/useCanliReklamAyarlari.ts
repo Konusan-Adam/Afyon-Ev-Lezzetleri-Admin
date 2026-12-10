@@ -7,7 +7,6 @@ import {
 } from '@/src/veritabani/GercekVeriYardimcisi';
 import { 
   koleksiyonuCanliDinle, 
-  koleksiyonGetirDetayli, 
   belgeKaydet 
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
@@ -58,21 +57,6 @@ export function useCanliReklamAyarlari() {
       }
       setYukleniyor(false);
     }, () => {
-      if (aktif) setYukleniyor(false);
-    });
-
-    koleksiyonGetirDetayli<any>('reklam_ayarlari').then(({ veriler, yetkiHatasi }) => {
-      if (!aktif) return;
-      const ana = veriler.find((item) => item.id === 'ana_ayarlar');
-      if (ana) {
-        const birlesik = { ...VARSAYILAN_REKLAM_VERILERI, ...ana };
-        setAyarlar(birlesik);
-        try {
-          localStorage.setItem(YEREL_REKLAM_ANAHTARI, JSON.stringify(birlesik));
-        } catch {}
-      }
-      setYukleniyor(false);
-    }).catch(() => {
       if (aktif) setYukleniyor(false);
     });
 

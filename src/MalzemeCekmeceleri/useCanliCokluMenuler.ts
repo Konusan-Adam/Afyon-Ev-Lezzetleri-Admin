@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import {
   belgeKaydet,
-  koleksiyonGetir,
   koleksiyonuCanliDinle,
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
@@ -40,23 +39,18 @@ export function useCanliCokluMenuler() {
     let durdur = () => {};
 
     if (canliFirebaseAktifMi()) {
-      koleksiyonGetir<CokluMenuKaydi>('coklu_menuler')
-        .then((veri) => {
+      durdur = koleksiyonuCanliDinle<CokluMenuKaydi>(
+        'coklu_menuler',
+        (veri) => {
           if (aktif) {
             setMenuler(veri || []);
             setYukleniyor(false);
           }
-        })
-        .catch(() => {
+        },
+        () => {
           if (aktif) setYukleniyor(false);
-        });
-
-      durdur = koleksiyonuCanliDinle<CokluMenuKaydi>('coklu_menuler', (veri) => {
-        if (aktif) {
-          setMenuler(veri || []);
-          setYukleniyor(false);
         }
-      });
+      );
     } else {
       setYukleniyor(false);
     }

@@ -4,6 +4,7 @@ import {
   yedeklemeAyarlariniGetir, 
   bulutYedeklemeAyarlariniGetir,
   yedeklemeAyarlariniKaydet, 
+  koleksiyonSayilariniGetir,
   tumVeritabaniPaketiniOlustur, 
   bulutaYedekGonder,
   yedekDosyasindanGeriYukle,
@@ -37,7 +38,7 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
       })
       .catch(() => {});
 
-    tumVeritabaniPaketiniOlustur()
+    koleksiyonSayilariniGetir()
       .then((paket) => {
         if (!aktif) return;
         setIstatistik(paket.kayitIstatistikleri);
@@ -275,7 +276,7 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
                       }
                       setYukleniyor(true);
                       const sonuc = await yedekDosyasindanGeriYukle(icerik);
-                      const paket = await tumVeritabaniPaketiniOlustur();
+                      const paket = await koleksiyonSayilariniGetir();
                       setIstatistik(paket.kayitIstatistikleri);
                       mesajGoster('basarili', `${sonuc.yuklenenKoleksiyon} tablodan ${sonuc.yuklenenKayit} kayıt geri yüklendi.`);
                     } catch {
@@ -355,7 +356,7 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
           setYukleniyor(true);
           try {
             const sonuc = await yedekDosyasindanGeriYukle(bekleyenGeriYuklemePaketi);
-            const paket = await tumVeritabaniPaketiniOlustur();
+            const paket = await koleksiyonSayilariniGetir();
             setIstatistik(paket.kayitIstatistikleri);
             mesajGoster('basarili', `${sonuc.yuklenenKoleksiyon} tablodan ${sonuc.yuklenenKayit} kayıt geri yüklendi.`);
           } finally {

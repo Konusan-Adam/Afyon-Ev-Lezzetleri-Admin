@@ -18,7 +18,8 @@ import {
   Megaphone,
   FileCheck2,
   AlertOctagon,
-  Volume2
+  Volume2,
+  Activity
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { PatronBildirimKutusu, type BildirimYonlendirmeHedefi } from './PatronBildirimKutusu';
@@ -43,18 +44,25 @@ import { YonetimMusteriBirlesik } from './YonetimMusteriBirlesik';
 import { YonetimSistemBirlesik } from './YonetimSistemBirlesik';
 import { YonetimLezzetDanismani } from '../Bilesenler/YapayZekaDanismani/YonetimLezzetDanismani';
 import { HukukVeZamanDamgasiMasasi } from './HukukiDelilMerkezi/HukukVeZamanDamgasiMasasi';
+import { YonetimTrafikIzleme } from './TrafikIzleme/YonetimTrafikIzleme';
 import { MobilPatronAltMenu, type MobilAnaSekmeKimligi } from './MobilPatronAltMenu';
 import { ApkGuncellemeUyarisi } from '../Bilesenler/Android/ApkGuncellemeUyarisi';
 import { uygulamaSurumuGetir } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
+import { useYonetimTrafikIzleyici } from '@/src/MalzemeCekmeceleri/Trafik/useYonetimTrafikIzleyici';
 import paketBilgisi from '@/package.json';
 
 type YonetimSekmesi = MobilAnaSekmeKimligi;
 
 export const YonetimPaneli: React.FC = () => {
-  const { cikisYap } = kullaniciHafizasiKullan();
+  const { aktifKullanici, cikisYap } = kullaniciHafizasiKullan();
   const gosterilenSurum = uygulamaSurumuGetir()?.surumAdi || paketBilgisi.version;
   const [aktifSekme, setAktifSekme] = useState<YonetimSekmesi>('mutfaklar');
   const [mobilMenuAcik, setMobilMenuAcik] = useState<boolean>(false);
+
+  useYonetimTrafikIzleyici({
+    sayfaBasligi: `/admin > ${aktifSekme}`,
+    kullaniciEtiketi: aktifKullanici?.ad_soyad || 'Süper Admin',
+  });
   const { talepler } = useCanliHakedisTalepleri();
   const { bekleyenSayisi: bekleyenAfisSayisi } = useCanliMutfakAfisleri();
   const { bekleyenSayisi: bekleyenCokluMenuSayisi } = useCanliCokluMenuler();
@@ -176,6 +184,7 @@ export const YonetimPaneli: React.FC = () => {
     { id: 'ozet', baslik: 'Genel Özet & Raporlar', ikon: BarChart3 },
     { id: 'gel_al_subeleri', baslik: 'Şube & Gel-Al', ikon: MapPin },
     { id: 'musteriler', baslik: 'Müşteri & Yorumlar', ikon: Users },
+    { id: 'trafik_analiz', baslik: 'Canlı Ziyaretçi & Bot', ikon: Activity, rozet: 'Canlı' },
     { id: 'hukuki_delil', baslik: 'Hukuki Delil & Damga', ikon: FileCheck2, rozet: 'Salt-Okunur' },
     { id: 'sistem_ayarlari', baslik: 'Sistem, Ödeme & Site', ikon: Database },
     { id: 'lezzet_danismani', baslik: 'Lezzet Danışmanı', ikon: Sparkles }
@@ -194,6 +203,7 @@ export const YonetimPaneli: React.FC = () => {
       case 'ozet': return 'Genel Durum, Kasa ve Mali Raporlar';
       case 'gel_al_subeleri': return 'Şube & Gel-Al Yönetim Modülü';
       case 'musteriler': return 'Müşteriler, Cüzdan ve Yorum Yönetimi';
+      case 'trafik_analiz': return 'Canlı Ziyaretçi, Müşteri & Bot Trafik Analiz Masası';
       case 'hukuki_delil': return 'Hukuki Delil & Zaman Damgası Çıktı Merkezi';
       case 'sistem_ayarlari': return 'Ödeme Seçenekleri, Sanal POS, Arşiv, Reklam, Hukuk ve Footer';
       case 'lezzet_danismani': return 'Lezzet Danışmanı Yönetimi';
@@ -430,6 +440,7 @@ export const YonetimPaneli: React.FC = () => {
           {aktifSekme === 'ozet' && <YonetimOzetBirlesik />}
           {aktifSekme === 'gel_al_subeleri' && <YonetimGelAlSubeleri subeYonlendirme={subeYonlendirme} />}
           {aktifSekme === 'musteriler' && <YonetimMusteriBirlesik />}
+          {aktifSekme === 'trafik_analiz' && <YonetimTrafikIzleme />}
           {aktifSekme === 'hukuki_delil' && <HukukVeZamanDamgasiMasasi />}
           {aktifSekme === 'sistem_ayarlari' && <YonetimSistemBirlesik />}
           {aktifSekme === 'lezzet_danismani' && <YonetimLezzetDanismani />}

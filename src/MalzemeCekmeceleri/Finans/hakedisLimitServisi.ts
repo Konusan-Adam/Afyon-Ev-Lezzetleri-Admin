@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import {
-  belgeGetir,
   belgeKaydet,
   koleksiyonuCanliDinle
 } from '@/src/veritabani/FirebaseKoleksiyonServisi';
@@ -43,16 +42,16 @@ export function useHakedisLimitleri() {
       if (aktif) setYukleniyor(false);
     };
 
-    belgeGetir<HakedisLimitAyarlari>('genel_ayarlar', 'hakedis_limitleri')
-      .then((kayit) => kaydiUygula(kayit))
-      .catch(() => {
+    const durdur = koleksiyonuCanliDinle<HakedisLimitAyarlari>(
+      'genel_ayarlar',
+      (liste) => {
+        const kayit = liste?.find((x) => x.id === 'hakedis_limitleri');
+        kaydiUygula(kayit);
+      },
+      () => {
         if (aktif) setYukleniyor(false);
-      });
-
-    const durdur = koleksiyonuCanliDinle<HakedisLimitAyarlari>('genel_ayarlar', (liste) => {
-      const kayit = liste?.find((x) => x.id === 'hakedis_limitleri');
-      kaydiUygula(kayit);
-    });
+      }
+    );
     return () => { aktif = false; durdur(); };
   }, []);
 

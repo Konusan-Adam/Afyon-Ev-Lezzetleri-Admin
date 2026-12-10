@@ -1,4 +1,5 @@
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { collection, getCountFromServer } from 'firebase/firestore';
+import { canliFirebaseAktifMi, firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
 import { belgeGetir, belgeKaydet, koleksiyonGetirDetayli } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 export interface YedeklemeAyarlari {
@@ -84,6 +85,38 @@ export const yedeklemeAyarlariniKaydet = (ayarlar: YedeklemeAyarlari): void => {
   }
 };
 
+
+export const koleksiyonSayilariniGetir = async (): Promise<{
+  kayitIstatistikleri: Record<string, number>;
+  erisimEngelliKoleksiyonlar: string[];
+}> => {
+  const ozet: Record<string, number> = {};
+  const erisimEngelliKoleksiyonlar: string[] = [];
+
+  if (!canliFirebaseAktifMi()) {
+    return { kayitIstatistikleri: ozet, erisimEngelliKoleksiyonlar };
+  }
+
+  const sonuclar = await Promise.allSettled(
+    YEDEKLENECEK_KOLEKSIYONLAR.map(async (kol) => {
+      const sayacSnap = await getCountFromServer(collection(firebaseVeritabani, kol));
+      return { kol, sayi: sayacSnap.data().count };
+    })
+  );
+
+  for (let i = 0; i < sonuclar.length; i++) {
+    const kol = YEDEKLENECEK_KOLEKSIYONLAR[i];
+    const item = sonuclar[i];
+    if (item.status === 'fulfilled') {
+      ozet[kol] = item.value.sayi;
+    } else {
+      ozet[kol] = 0;
+      erisimEngelliKoleksiyonlar.push(kol);
+    }
+  }
+
+  return { kayitIstatistikleri: ozet, erisimEngelliKoleksiyonlar };
+};
 
 export const tumVeritabaniPaketiniOlustur = async () => {
   const paket: Record<string, any[]> = {};

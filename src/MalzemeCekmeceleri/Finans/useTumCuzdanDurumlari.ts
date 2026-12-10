@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
-import { belgeGetir, koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
 import { komisyonHesapla, mutfakGirisUcretiBilgisiAl } from '@/src/MalzemeCekmeceleri/komisyonServisi';
-import { tumSiparisleriCanliDinle, tumSiparisleriGetir, siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { tumSiparisleriCanliDinle, siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { HakedisLimitAyarlari } from './hakedisLimitServisi';
 import {
   HakedisHareketi,
@@ -42,23 +42,16 @@ export function useTumCuzdanDurumlari(
   const [tabanKuryeUcreti, setTabanKuryeUcreti] = useState<number>(70);
 
   useEffect(() => {
-    koleksiyonGetir<any>('mutfaklar').then(setMutfaklar).catch(() => {});
-    koleksiyonGetir<any>('kullanicilar').then(setKullanicilar).catch(() => {});
-    tumSiparisleriGetir().then(setSiparisler).catch(() => {});
-    koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari').then(setKomisyonAyarlari).catch(() => {});
-    koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').then(setHareketler).catch(() => {});
-    belgeGetir<any>('genel_ayarlar', 'genel_ayarlar')
-      .then((ayar) => {
-        if (Number(ayar?.taban_ucret) > 0) setTabanKuryeUcreti(Number(ayar.taban_ucret));
-      })
-      .catch(() => {});
-
     const d1 = koleksiyonuCanliDinle<any>('mutfaklar', setMutfaklar);
     const d2 = koleksiyonuCanliDinle<any>('kullanicilar', setKullanicilar);
     const d3 = tumSiparisleriCanliDinle(setSiparisler);
     const d4 = koleksiyonuCanliDinle<HakedisHareketi>('hakedis_hareketleri', setHareketler);
     const d5 = koleksiyonuCanliDinle<KomisyonAyarTipi>('komisyon_ayarlari', setKomisyonAyarlari);
-    return () => { d1(); d2(); d3(); d4(); d5(); };
+    const d6 = koleksiyonuCanliDinle<any>('genel_ayarlar', (liste) => {
+      const ayar = liste?.find((a) => a.id === 'genel_ayarlar');
+      if (Number(ayar?.taban_ucret) > 0) setTabanKuryeUcreti(Number(ayar.taban_ucret));
+    });
+    return () => { d1(); d2(); d3(); d4(); d5(); d6(); };
   }, []);
 
   return useMemo(() => {

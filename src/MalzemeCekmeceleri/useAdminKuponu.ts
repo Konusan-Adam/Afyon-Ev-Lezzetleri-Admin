@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { belgeKaydet, koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 export interface AdminKuponAyarTipi {
   kod: string;
@@ -39,32 +39,16 @@ export const useAdminKuponu = () => {
   useEffect(() => {
     let dinlemeDurdur = () => {};
 
-    const yukle = async () => {
-      if (canliFirebaseAktifMi()) {
-        try {
-          const ayarlar = await koleksiyonGetir<any>('sistem_ayarlari');
-          const fbKupon = ayarlar.find((a) => a.id === 'kupon_ayari');
-          if (fbKupon && fbKupon.kod) {
-            const birlestirilmis = { ...VARSAYILAN_KUPON, ...fbKupon };
-            setKupon(birlestirilmis);
-            localStorage.setItem(KUPON_ANAHTARI, JSON.stringify(birlestirilmis));
-          }
-
-          dinlemeDurdur = koleksiyonuCanliDinle<any>('sistem_ayarlari', (list) => {
-            const guncel = list.find((a) => a.id === 'kupon_ayari');
-            if (guncel && guncel.kod) {
-              const birlestirilmis = { ...VARSAYILAN_KUPON, ...guncel };
-              setKupon(birlestirilmis);
-              localStorage.setItem(KUPON_ANAHTARI, JSON.stringify(birlestirilmis));
-            }
-          });
-        } catch (err) {
-          console.warn('Firebase kupon okuma hatası:', err);
+    if (canliFirebaseAktifMi()) {
+      dinlemeDurdur = koleksiyonuCanliDinle<any>('sistem_ayarlari', (list) => {
+        const guncel = list.find((a) => a.id === 'kupon_ayari');
+        if (guncel && guncel.kod) {
+          const birlestirilmis = { ...VARSAYILAN_KUPON, ...guncel };
+          setKupon(birlestirilmis);
+          localStorage.setItem(KUPON_ANAHTARI, JSON.stringify(birlestirilmis));
         }
-      }
-    };
-
-    yukle();
+      });
+    }
 
     return () => {
       dinlemeDurdur();
