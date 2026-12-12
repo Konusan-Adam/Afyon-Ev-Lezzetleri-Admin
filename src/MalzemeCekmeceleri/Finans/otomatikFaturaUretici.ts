@@ -185,10 +185,8 @@ async function siparisBelgeleriniYaz(
 export async function siparistenIadeBelgesiKes(siparisId: string, gerekce: string): Promise<number> {
   if (!siparisId) return 0;
   try {
-    const [faturalar, siparisler] = await Promise.all([
-      koleksiyonGetir<FaturaKaydi>('faturalar'),
-      tumSiparisleriGetir()
-    ]);
+    const faturalar = await koleksiyonGetir<FaturaKaydi>('faturalar');
+    const siparisler = await tumSiparisleriGetir();
     const ilgiliBelgeler = (faturalar || []).filter(
       (f) => f.kaynak_siparis_id === siparisId && f.tip !== 'iade_iptal' && f.durum !== 'iptal'
     );
@@ -250,11 +248,9 @@ function mevcutAnahtarlariTopla(faturalar: FaturaKaydi[]): Set<string> {
 export async function siparistenOtomatikBelgeKes(siparis: any): Promise<number> {
   if (!siparis) return 0;
   try {
-    const [mevcutFaturalar, ayarlar, kullanicilar] = await Promise.all([
-      koleksiyonGetir<FaturaKaydi>('faturalar'),
-      koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari'),
-      koleksiyonGetir<any>('kullanicilar')
-    ]);
+    const mevcutFaturalar = await koleksiyonGetir<FaturaKaydi>('faturalar');
+    const ayarlar = await koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari');
+    const kullanicilar = await koleksiyonGetir<any>('kullanicilar');
     const kullanicilarMap = new Map((kullanicilar || []).map((k: any) => [k.id, k]));
     return await siparisBelgeleriniYaz(siparis, mevcutAnahtarlariTopla(mevcutFaturalar || []), ayarlar || [], kullanicilarMap);
   } catch (err) {
@@ -266,13 +262,11 @@ export async function siparistenOtomatikBelgeKes(siparis: any): Promise<number> 
 export async function siparisVeHakedistenOtomatikUret(
   mevcutFaturalar: FaturaKaydi[]
 ): Promise<{ eklenenSayi: number }> {
-  const [siparisler, subeSiparisleri, hakedisler, ayarlar, kullanicilar] = await Promise.all([
-    tumSiparisleriGetir(),
-    koleksiyonGetir<any>('sube_siparisleri'),
-    koleksiyonGetir<HakedisCekimTalebi>('hakedis_talepleri'),
-    koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari'),
-    koleksiyonGetir<any>('kullanicilar')
-  ]);
+  const siparisler = await tumSiparisleriGetir();
+  const subeSiparisleri = await koleksiyonGetir<any>('sube_siparisleri');
+  const hakedisler = await koleksiyonGetir<HakedisCekimTalebi>('hakedis_talepleri');
+  const ayarlar = await koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari');
+  const kullanicilar = await koleksiyonGetir<any>('kullanicilar');
 
   const kullanicilarMap = new Map((kullanicilar || []).map((k: any) => [k.id, k]));
   const mevcutIdler = mevcutAnahtarlariTopla(mevcutFaturalar);

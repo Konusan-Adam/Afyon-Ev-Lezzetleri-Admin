@@ -1,27 +1,25 @@
 import { useState, useEffect } from 'react';
-import { collection, getDocs, query, where, writeBatch } from 'firebase/firestore';
-import { GelAlSubesi } from '@/src/veritabani/VeriTipleri';
-import { canliFirebaseAktifMi, firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
+import { GelAlSubesi, SubeStokTipi } from '@/src/veritabani/VeriTipleri';
+import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
-
+import { mariaDbSorgula } from '@/src/veritabani/MariaDbServisi';
 
 async function subeyeBagliStoklariSil(subeId: string): Promise<void> {
   const temizSubeId = String(subeId || '').trim();
   if (!temizSubeId) return;
 
-  const stokSorgu = query(
-    collection(firebaseVeritabani, 'sube_stoklari'),
-    where('sube_id', '==', temizSubeId)
-  );
-  const stokSnap = await getDocs(stokSorgu);
-  if (stokSnap.empty) return;
+  const bagliStoklar = await mariaDbSorgula<SubeStokTipi>({
+    koleksiyon: 'sube_stoklari',
+    alan: 'sube_id',
+    deger: temizSubeId,
+    maks: 1000,
+  });
+  if (!Array.isArray(bagliStoklar) || bagliStoklar.length === 0) return;
 
-  const belgeler = stokSnap.docs;
-  for (let i = 0; i < belgeler.length; i += 400) {
-    const parca = belgeler.slice(i, i + 400);
-    const toplu = writeBatch(firebaseVeritabani);
-    parca.forEach((belge) => toplu.delete(belge.ref));
-    await toplu.commit();
+  for (const stok of bagliStoklar) {
+    if (stok?.id) {
+      await belgeSil('sube_stoklari', stok.id);
+    }
   }
 }
 

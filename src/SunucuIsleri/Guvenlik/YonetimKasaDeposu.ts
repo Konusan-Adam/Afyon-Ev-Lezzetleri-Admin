@@ -27,6 +27,10 @@ interface FirebaseConfigDosyasi {
   firestoreDatabaseId?: string;
 }
 
+const MARIADB_API_URL = 'https://api.afyonevlezzetleri.com.tr/api.php';
+const KASA_KOLEKSIYON = 'yonetim_guvenlik_kasasi';
+const KASA_BELGE_ID = 'super_admin';
+
 let bellekKasasi: KasaVerisi | null = null;
 let firebaseAyarOnbellegi: FirebaseConfigDosyasi | null = null;
 
@@ -44,63 +48,33 @@ function firebaseAyariniOku(): FirebaseConfigDosyasi {
   return {};
 }
 
-function firestoreKasaUrlAl(): string | null {
-  const cfg = firebaseAyariniOku();
-  if (!cfg.projectId || !cfg.apiKey) return null;
-  const dbId = cfg.firestoreDatabaseId || '(default)';
-  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(dbId)}/documents/yonetim_guvenlik_kasasi/super_admin?key=${encodeURIComponent(cfg.apiKey)}`;
-}
-
-function firestoreAlanCoz(alan: any): any {
-  if (!alan || typeof alan !== 'object') return undefined;
-  if ('stringValue' in alan) return alan.stringValue;
-  if ('booleanValue' in alan) return Boolean(alan.booleanValue);
-  if ('integerValue' in alan) return Number(alan.integerValue);
-  if ('doubleValue' in alan) return Number(alan.doubleValue);
-  if ('arrayValue' in alan) {
-    const values = Array.isArray(alan.arrayValue?.values) ? alan.arrayValue.values : [];
-    return values.map(firestoreAlanCoz).filter((v: any) => v !== undefined);
-  }
-  return undefined;
-}
-
-function firestoreAlanKodla(deger: any): any {
-  if (typeof deger === 'boolean') return { booleanValue: deger };
-  if (typeof deger === 'number') return { doubleValue: deger };
-  if (Array.isArray(deger)) {
-    return { arrayValue: { values: deger.map((v) => firestoreAlanKodla(v)) } };
-  }
-  return { stringValue: String(deger ?? '') };
-}
-
 export async function firestoreKasasiniYukle(): Promise<KasaVerisi | null> {
-  const url = firestoreKasaUrlAl();
-  if (!url) return null;
   try {
+    const url = `${MARIADB_API_URL}?islem=belge_getir&koleksiyon=${encodeURIComponent(KASA_KOLEKSIYON)}&belge_id=${encodeURIComponent(KASA_BELGE_ID)}`;
     const yanit = await fetch(url, { method: 'GET' });
     if (!yanit.ok) return null;
-    const json = (await yanit.json()) as { fields?: Record<string, any> };
-    if (!json?.fields) return null;
+    const json = (await yanit.json()) as { durum?: string; veri?: Record<string, any> | null };
+    if (json?.durum !== 'basarili' || !json.veri) return null;
 
-    const f = json.fields;
-    const telefon = telefonuStandartlastir(firestoreAlanCoz(f.telefon) || '');
-    const sifreTuzu = String(firestoreAlanCoz(f.sifreTuzu) || '');
-    const sifreOzeti = String(firestoreAlanCoz(f.sifreOzeti) || '');
+    const f = json.veri;
+    const telefon = telefonuStandartlastir(String(f.telefon || ''));
+    const sifreTuzu = String(f.sifreTuzu || '');
+    const sifreOzeti = String(f.sifreOzeti || '');
     if (!telefon || !sifreTuzu || !sifreOzeti) return null;
 
     const yuklenen: KasaVerisi = {
-      id: 'super_admin',
+      id: KASA_BELGE_ID,
       telefon,
       sifreTuzu,
       sifreOzeti,
-      totpAktifMi: Boolean(firestoreAlanCoz(f.totpAktifMi)),
-      totpGizliSifreli: firestoreAlanCoz(f.totpGizliSifreli) || undefined,
-      bekleyenTotpSifreli: firestoreAlanCoz(f.bekleyenTotpSifreli) || undefined,
-      kritikIslemOtpZorunlu: Boolean(firestoreAlanCoz(f.kritikIslemOtpZorunlu)),
-      kurtarmaKodlariHash: Array.isArray(firestoreAlanCoz(f.kurtarmaKodlariHash))
-        ? firestoreAlanCoz(f.kurtarmaKodlariHash)
+      totpAktifMi: Boolean(f.totpAktifMi),
+      totpGizliSifreli: f.totpGizliSifreli ? String(f.totpGizliSifreli) : undefined,
+      bekleyenTotpSifreli: f.bekleyenTotpSifreli ? String(f.bekleyenTotpSifreli) : undefined,
+      kritikIslemOtpZorunlu: Boolean(f.kritikIslemOtpZorunlu),
+      kurtarmaKodlariHash: Array.isArray(f.kurtarmaKodlariHash)
+        ? f.kurtarmaKodlariHash.map((x: unknown) => String(x))
         : [],
-      guncellemeTarihi: String(firestoreAlanCoz(f.guncellemeTarihi) || new Date().toISOString()),
+      guncellemeTarihi: String(f.guncellemeTarihi || new Date().toISOString()),
     };
     kasayiYerelKaydet(yuklenen);
     return yuklenen;
@@ -110,33 +84,36 @@ export async function firestoreKasasiniYukle(): Promise<KasaVerisi | null> {
 }
 
 export async function firestoreKasasiniKaydet(veri: KasaVerisi): Promise<void> {
-  const url = firestoreKasaUrlAl();
-  if (!url) return;
   try {
-    const alanlar: Record<string, any> = {
-      id: firestoreAlanKodla('super_admin'),
-      telefon: firestoreAlanKodla(veri.telefon),
-      sifreTuzu: firestoreAlanKodla(veri.sifreTuzu),
-      sifreOzeti: firestoreAlanKodla(veri.sifreOzeti),
-      totpAktifMi: firestoreAlanKodla(Boolean(veri.totpAktifMi)),
-      kritikIslemOtpZorunlu: firestoreAlanKodla(Boolean(veri.kritikIslemOtpZorunlu)),
-      kurtarmaKodlariHash: firestoreAlanKodla(veri.kurtarmaKodlariHash || []),
-      guncellemeTarihi: firestoreAlanKodla(veri.guncellemeTarihi || new Date().toISOString()),
+    const temizVeri: Record<string, any> = {
+      id: KASA_BELGE_ID,
+      telefon: veri.telefon,
+      sifreTuzu: veri.sifreTuzu,
+      sifreOzeti: veri.sifreOzeti,
+      totpAktifMi: Boolean(veri.totpAktifMi),
+      kritikIslemOtpZorunlu: Boolean(veri.kritikIslemOtpZorunlu),
+      kurtarmaKodlariHash: veri.kurtarmaKodlariHash || [],
+      guncellemeTarihi: veri.guncellemeTarihi || new Date().toISOString(),
     };
     if (veri.totpGizliSifreli) {
-      alanlar.totpGizliSifreli = firestoreAlanKodla(veri.totpGizliSifreli);
+      temizVeri.totpGizliSifreli = veri.totpGizliSifreli;
     }
     if (veri.bekleyenTotpSifreli) {
-      alanlar.bekleyenTotpSifreli = firestoreAlanKodla(veri.bekleyenTotpSifreli);
+      temizVeri.bekleyenTotpSifreli = veri.bekleyenTotpSifreli;
     }
 
-    await fetch(url, {
-      method: 'PATCH',
+    await fetch(`${MARIADB_API_URL}?islem=belge_kaydet`, {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields: alanlar }),
+      body: JSON.stringify({
+        koleksiyon: KASA_KOLEKSIYON,
+        belge_id: KASA_BELGE_ID,
+        veri: temizVeri,
+        merge: true,
+      }),
     });
   } catch {
-    // Firestore esitleme basarisiz olsa bile yerel kasa korunur
+    // MariaDB esitleme basarisiz olsa bile yerel kasa korunur
   }
 }
 
@@ -272,7 +249,11 @@ export function aktifYonetimKasasiniGetir(): KasaVerisi | null {
 export async function aktifYonetimKasasiniEsitle(): Promise<KasaVerisi | null> {
   const remote = await firestoreKasasiniYukle();
   if (remote) return remote;
-  return kasayiDisktenYukle();
+  const yerel = kasayiDisktenYukle();
+  if (yerel) {
+    void firestoreKasasiniKaydet(yerel);
+  }
+  return yerel;
 }
 
 export function ilkKurulumGerekliMi(): boolean {

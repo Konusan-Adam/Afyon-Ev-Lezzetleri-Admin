@@ -12,12 +12,10 @@ import {
 
 // Sayfa yenilemelerinde veya bileşen unmount/mount anlarında aynı siparişin tekrar çalmasını önleyen modül hafızası
 const calinanSiparisKimlikleri = new Set<string>();
-const calinanKacirilanKimlikleri = new Set<string>();
 
 export function usePatronCanliAlarmMerkezi() {
   const [sesAktifMi, setSesAktifMi] = useState<boolean>(sesMotoruCalisiyorMu());
   const ilkSiparisYuklendiRef = useRef<boolean>(false);
-  const ilkKacirilanYuklendiRef = useRef<boolean>(false);
 
   // Ses motoru durumunu periyodik ve etkileşimle takip et
   const sesDurumunuGuncelle = useCallback(() => {
@@ -96,50 +94,6 @@ export function usePatronCanliAlarmMerkezi() {
     return () => {
       aktif = false;
       durdurSiparisler();
-    };
-  }, []);
-
-  // 2. Canlı 'kacirilan_siparisler' dinleyicisi (Sıcak kaçırılan siparişler)
-  useEffect(() => {
-    if (!canliFirebaseAktifMi()) return;
-
-    let aktif = true;
-
-    const durdurKacirilanlar = koleksiyonuCanliDinle<any>('kacirilan_siparisler', (kacirilanListesi) => {
-      if (!aktif || !Array.isArray(kacirilanListesi)) return;
-
-      if (!ilkKacirilanYuklendiRef.current) {
-        kacirilanListesi.forEach((k) => {
-          const id = String(k.id || '');
-          if (id) calinanKacirilanKimlikleri.add(id);
-        });
-        ilkKacirilanYuklendiRef.current = true;
-        return;
-      }
-
-      kacirilanListesi.forEach((k) => {
-        const id = String(k.id || '');
-        if (!id || calinanKacirilanKimlikleri.has(id)) return;
-
-        calinanKacirilanKimlikleri.add(id);
-
-        const durum = String(k.durum || 'yeni').toLowerCase();
-        if (durum === 'yeni' || !durum) {
-          const musteri = k.musteri_adi || 'Müşteri';
-          const mahalle = k.mahalle ? ` (${k.mahalle})` : '';
-          const tutar = Number(k.toplam_tutar || 0);
-          const baslik = '🚨 Kaçırılan Sıcak Sipariş Talebi!';
-          const detay = `${musteri}${mahalle} — Sepet Tutarı: ₺${tutar.toFixed(2)}`;
-
-          patronZilSesiCal(baslik, detay);
-          masaustuBildirimGonder(baslik, detay);
-        }
-      });
-    });
-
-    return () => {
-      aktif = false;
-      durdurKacirilanlar();
     };
   }, []);
 

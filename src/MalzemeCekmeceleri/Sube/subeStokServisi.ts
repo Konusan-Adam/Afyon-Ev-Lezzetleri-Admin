@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { GelAlSubesi, SubeStokTipi } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi, belgeGetir, belgeKaydet, belgeSil, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { patronZilSesiCal, patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
+import { mariaDbSubeStokIslem, SubeStokKalem } from '@/src/veritabani/MariaDbServisi';
 
 export function subeStokServisi(seciliSubeId?: string) {
   const [stoklar, setStoklar] = useState<SubeStokTipi[]>([]);
@@ -102,4 +103,12 @@ export function subeStokServisi(seciliSubeId?: string) {
     : stoklar;
 
   return { stoklar: filtrelenmisStoklar, yukleniyor, stokGuncelle, stokEkle, stokSil };
+}
+
+export async function subeStokDus(kalemler: SubeStokKalem[]): Promise<{ basarili: boolean; mesaj?: string }> {
+  return mariaDbSubeStokIslem('sube_stok_dus', kalemler);
+}
+
+export async function subeStokIadeEt(kalemler: SubeStokKalem[]): Promise<{ basarili: boolean; mesaj?: string }> {
+  return mariaDbSubeStokIslem('sube_stok_iade', kalemler);
 }

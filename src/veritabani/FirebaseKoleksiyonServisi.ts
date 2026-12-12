@@ -1,14 +1,25 @@
-import { 
-  collection, 
-  getDocs, 
+import {
+  collection,
+  getDocs,
   getDoc,
-  doc, 
+  doc,
   setDoc,
   deleteDoc,
-  onSnapshot
+  onSnapshot,
+  query,
+  limit,
 } from 'firebase/firestore';
 import { firebaseVeritabani, canliFirebaseAktifMi } from './FirebaseIstemcisi';
 import { firestoreYetkiHatasiBildir, IslemTipi } from './FirebaseHataYoneticisi';
+import { firebaseCanliKoleksiyonMu } from './HibritDagitimKurali';
+import {
+  mariaDbBelgeGetir,
+  mariaDbBelgeKaydet,
+  mariaDbBelgeSil,
+  mariaDbKoleksiyonGetirDetayli,
+  mariaDbKoleksiyonuCanliDinle,
+} from './MariaDbServisi';
+
 export { canliFirebaseAktifMi };
 
 export interface KoleksiyonGetirSonucu<T> {
@@ -36,9 +47,14 @@ function tanimsizAlanlariTemizle(obj: any): any {
 }
 
 export async function koleksiyonGetirDetayli<T>(koleksiyonAdi: string): Promise<KoleksiyonGetirSonucu<T>> {
+  if (!firebaseCanliKoleksiyonMu(koleksiyonAdi)) {
+    const sonuc = await mariaDbKoleksiyonGetirDetayli<T>(koleksiyonAdi);
+    return { veriler: sonuc.veriler, yetkiHatasi: false };
+  }
+
   try {
     const kolRef = collection(firebaseVeritabani, koleksiyonAdi);
-    const snap = await getDocs(kolRef);
+    const snap = await getDocs(query(kolRef, limit(100)));
     return {
       veriler: snap.docs.map((d) => ({ id: d.id, ...d.data() } as T)),
       yetkiHatasi: false,
@@ -81,6 +97,10 @@ export function koleksiyonuCanliDinle<T>(
   geriCagirim: (veriler: T[]) => void,
   hataCagirim?: (yetkiHatasi: boolean) => void
 ): () => void {
+  if (!firebaseCanliKoleksiyonMu(koleksiyonAdi)) {
+    return mariaDbKoleksiyonuCanliDinle<T>(koleksiyonAdi, geriCagirim, hataCagirim);
+  }
+
   const abone: CanliAboneKaydi = {
     aktif: true,
     veriCagirimi: geriCagirim as (veriler: any[]) => void,
@@ -120,9 +140,9 @@ export function koleksiyonuCanliDinle<T>(
     };
 
     try {
-      const kolRef = collection(firebaseVeritabani, koleksiyonAdi);
+      const canliSorgu = query(collection(firebaseVeritabani, koleksiyonAdi), limit(75));
       yeniKayit.durdur = onSnapshot(
-        kolRef,
+        canliSorgu,
         (snap) => {
           const veriler = snap.docs.map((d) => ({ id: d.id, ...d.data() } as T));
           yeniKayit.sonVeri = veriler;
@@ -192,6 +212,10 @@ export function koleksiyonuCanliDinle<T>(
 
 export async function belgeKaydet(koleksiyonAdi: string, belgeId: string, veri: any): Promise<boolean> {
   const temizVeri = tanimsizAlanlariTemizle(veri);
+  if (!firebaseCanliKoleksiyonMu(koleksiyonAdi)) {
+    return mariaDbBelgeKaydet(koleksiyonAdi, belgeId, temizVeri, true);
+  }
+
   try {
     const docRef = doc(firebaseVeritabani, koleksiyonAdi, belgeId);
     await setDoc(docRef, temizVeri, { merge: true });
@@ -207,6 +231,10 @@ export async function belgeKaydet(koleksiyonAdi: string, belgeId: string, veri: 
 }
 
 export async function belgeGetir<T>(koleksiyonAdi: string, belgeId: string): Promise<T | null> {
+  if (!firebaseCanliKoleksiyonMu(koleksiyonAdi)) {
+    return mariaDbBelgeGetir<T>(koleksiyonAdi, belgeId);
+  }
+
   try {
     const docRef = doc(firebaseVeritabani, koleksiyonAdi, belgeId);
     const docSnap = await getDoc(docRef);
@@ -225,6 +253,10 @@ export async function belgeGetir<T>(koleksiyonAdi: string, belgeId: string): Pro
 }
 
 export async function belgeSil(koleksiyonAdi: string, belgeId: string): Promise<boolean> {
+  if (!firebaseCanliKoleksiyonMu(koleksiyonAdi)) {
+    return mariaDbBelgeSil(koleksiyonAdi, belgeId);
+  }
+
   try {
     const docRef = doc(firebaseVeritabani, koleksiyonAdi, belgeId);
     await deleteDoc(docRef);

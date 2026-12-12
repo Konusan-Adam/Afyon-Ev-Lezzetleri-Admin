@@ -8,6 +8,7 @@ import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukley
 import { PatronYemekEklePenceresi } from './YemekBilesenleri/PatronYemekEklePenceresi';
 import { PatronYemekDuzenlePenceresi } from './YemekBilesenleri/PatronYemekDuzenlePenceresi';
 import { YemekSilmeOnayModali } from './YemekBilesenleri/YemekSilmeOnayModali';
+import { alerjenListesineCevir } from './YemekBilesenleri/YemekBesinVeTarifAlanlari';
 
 export const YonetimYemekler: React.FC = () => {
   const [yemekler, setYemekler] = useState<(Yemek & { tukendi_mi?: boolean })[]>([]);
@@ -380,6 +381,23 @@ export const YonetimYemekler: React.FC = () => {
                         <span>{yemek.secenek_gruplari.length} Varyasyon</span>
                       </span>
                     )}
+
+                    {yemek.kalori_bilgisi && (
+                      <span className="text-[10px] text-orange-300 bg-orange-950/50 px-1.5 py-0.5 rounded border border-orange-500/30">
+                        {yemek.kalori_bilgisi}
+                      </span>
+                    )}
+
+                    {(() => {
+                      const alerjenListesi = alerjenListesineCevir(yemek.alerjenler);
+                      if (alerjenListesi.length === 0) return null;
+                      return (
+                        <span className="text-[10px] text-rose-200 bg-rose-950/40 px-1.5 py-0.5 rounded border border-rose-500/30">
+                          Alerjen: {alerjenListesi.slice(0, 2).join(', ')}
+                          {alerjenListesi.length > 2 ? ` +${alerjenListesi.length - 2}` : ''}
+                        </span>
+                      );
+                    })()}
 
                     {bekliyor ? (
                       <span className="text-[10px] font-bold text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/40">

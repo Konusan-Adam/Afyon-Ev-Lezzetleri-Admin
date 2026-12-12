@@ -48,7 +48,7 @@ export const YonetimOzeti: React.FC = () => {
       setSiparisSayisi(liste.length);
       setSonSiparisler(liste.slice(0, 4));
       const ciro = liste
-        .filter((item: any) => item.durum !== 'iptal' && item.durum !== 'iade')
+        .filter((item: any) => item.durum !== 'iptal' && item.durum !== 'iptal_edildi' && item.durum !== 'iade')
         .reduce((acc: number, item: any) => acc + siparisUrunTutariBul(item), 0);
       setToplamCiro(Math.round(ciro));
     });
@@ -180,11 +180,11 @@ export const YonetimOzeti: React.FC = () => {
                 const durumEtiketi =
                   durum === 'teslim_edildi' ? 'Teslim Edildi' :
                   durum === 'kuryede' || durum === 'yolda' ? 'Kuryede Yolda' :
-                  durum === 'iptal' ? 'İptal Edildi' : 'Fırında Pişiyor';
+                  durum === 'iptal' || durum === 'iptal_edildi' ? 'İptal Edildi' : 'Fırında Pişiyor';
                 const renkSinifi =
                   durum === 'teslim_edildi' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' :
                   durum === 'kuryede' || durum === 'yolda' ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' :
-                  durum === 'iptal' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' :
+                  durum === 'iptal' || durum === 'iptal_edildi' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' :
                   'bg-amber-500/20 text-amber-300 border-amber-500/30';
 
                 return (

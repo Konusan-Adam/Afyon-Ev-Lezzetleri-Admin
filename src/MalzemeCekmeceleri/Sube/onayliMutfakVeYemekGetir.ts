@@ -38,10 +38,8 @@ export function onayliMutfakVeYemekGetir(): {
         return;
       }
       try {
-        const [hamMutfaklar, hamYemekler] = await Promise.all([
-          koleksiyonGetir<MutfakTipi>('mutfaklar'),
-          koleksiyonGetir<YemekTipi>('yemekler')
-        ]);
+        const hamMutfaklar = await koleksiyonGetir<MutfakTipi>('mutfaklar');
+        const hamYemekler = await koleksiyonGetir<YemekTipi>('yemekler');
         if (iptal) return;
         setMutfaklar((hamMutfaklar || []).filter(onayliMutfakMi));
         setYemekler((hamYemekler || []).filter(onayliYemekMi));

@@ -18,7 +18,8 @@ export const useKampanyalar = () => {
         'kampanyalar',
         (guncelFb) => {
           if (!aktif) return;
-          setKampanyalar((guncelFb || []).filter((k) => k.aktif_mi !== false && k.aktif !== false));
+          const sirali = (guncelFb || []).sort((a, b) => String(a.id || '').localeCompare(String(b.id || '')));
+          setKampanyalar(sirali);
           setYukleniyor(false);
         },
         () => {

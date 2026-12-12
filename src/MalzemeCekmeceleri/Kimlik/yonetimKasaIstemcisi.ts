@@ -1,7 +1,9 @@
 import QRCode from 'qrcode';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import firebaseConfig from '../../../firebase-applet-config.json';
-import { auth, db } from '@/src/veritabani/FirebaseIstemcisi';
+import {
+  mariaDbBelgeGetirDetayli,
+  mariaDbBelgeKaydet,
+} from '@/src/veritabani/MariaDbServisi';
 import { telefonuOnBirHaneliyeCevir } from './kullaniciAnahtarYardimcisi';
 import { apkYerelOturumuKaydet, apkYerelOturumuTemizle } from './apkOturumKasasi';
 
@@ -214,25 +216,17 @@ async function totpDogrula(gizli: string, girilenKod: string): Promise<boolean> 
   return false;
 }
 
-function firestoreHatasiRaporla(err: unknown, islem: string): void {
-  const detay = {
-    error: err instanceof Error ? err.message : String(err),
-    operationType: islem,
-    path: `${KASA_KOLEKSIYON}/${KASA_BELGE_ID}`,
-    authInfo: { userId: auth.currentUser?.uid || null },
-  };
-  console.error('Firestore Error: ', JSON.stringify(detay));
+async function kasaDetayliOku(): Promise<{
+  kasa: IstemciKasaVerisi | null;
+  baglantiHatasi: boolean;
+}> {
+  const sonuc = await mariaDbBelgeGetirDetayli<IstemciKasaVerisi>(KASA_KOLEKSIYON, KASA_BELGE_ID);
+  return { kasa: sonuc.veri, baglantiHatasi: sonuc.baglantiHatasi };
 }
 
 export async function firestoreKasaOku(): Promise<IstemciKasaVerisi | null> {
-  try {
-    const snap = await getDoc(doc(db, KASA_KOLEKSIYON, KASA_BELGE_ID));
-    if (!snap.exists()) return null;
-    return snap.data() as IstemciKasaVerisi;
-  } catch (err) {
-    firestoreHatasiRaporla(err, 'get');
-    return null;
-  }
+  const { kasa } = await kasaDetayliOku();
+  return kasa;
 }
 
 function profilUret(telefon: string) {
@@ -251,7 +245,17 @@ function profilUret(telefon: string) {
 }
 
 export async function firestoreDurumGetir() {
-  const kasa = await firestoreKasaOku();
+  const { kasa, baglantiHatasi } = await kasaDetayliOku();
+  if (baglantiHatasi) {
+    return {
+      basarili: false,
+      ilkKurulumGerekli: false,
+      totpAktifMi: false,
+      kritikIslemOtpZorunlu: false,
+      maskeliTelefon: '',
+      baglantiHatasi: true,
+    };
+  }
   if (!kasa) {
     return {
       basarili: true,
@@ -272,7 +276,10 @@ export async function firestoreDurumGetir() {
 }
 
 export async function firestoreIlkKurulumYap(telefon: string, sifre: string) {
-  const mevcut = await firestoreKasaOku();
+  const { kasa: mevcut, baglantiHatasi } = await kasaDetayliOku();
+  if (baglantiHatasi) {
+    return { basarili: false, hata: 'MariaDB güvenlik kasasına bağlanılamadı.' };
+  }
   if (mevcut) {
     return { basarili: false, hata: 'Süper Admin hesabı zaten kurulu.' };
   }
@@ -289,19 +296,17 @@ export async function firestoreIlkKurulumYap(telefon: string, sifre: string) {
     kurtarmaKodlariHash: [],
     guncellemeTarihi: new Date().toISOString(),
   };
-  try {
-    await setDoc(doc(db, KASA_KOLEKSIYON, KASA_BELGE_ID), yeniKasa);
-    await apkYerelOturumuKaydet(temizTel, yeniKasa.sifreTuzu);
-    return {
-      basarili: true,
-      kullanici: profilUret(temizTel),
-      totpAktifMi: false,
-      kritikIslemOtpZorunlu: false,
-    };
-  } catch (err) {
-    firestoreHatasiRaporla(err, 'create');
-    return { basarili: false, hata: 'Yönetici kasası kaydedilemedi.' };
+  const kaydedildi = await mariaDbBelgeKaydet(KASA_KOLEKSIYON, KASA_BELGE_ID, yeniKasa, true);
+  if (!kaydedildi) {
+    return { basarili: false, hata: 'Yönetici kasası MariaDB sunucusuna kaydedilemedi.' };
   }
+  await apkYerelOturumuKaydet(temizTel, yeniKasa.sifreTuzu);
+  return {
+    basarili: true,
+    kullanici: profilUret(temizTel),
+    totpAktifMi: false,
+    kritikIslemOtpZorunlu: false,
+  };
 }
 
 export async function firestoreGirisDogrula(
@@ -314,7 +319,10 @@ export async function firestoreGirisDogrula(
     return { basarili: false, hata: `Çok fazla hatalı deneme yapıldı. Lütfen ${kalan} saniye sonra tekrar deneyiniz.` };
   }
 
-  const kasa = await firestoreKasaOku();
+  const { kasa, baglantiHatasi } = await kasaDetayliOku();
+  if (baglantiHatasi) {
+    return { basarili: false, hata: 'Veritabanı sunucusuna şu anda ulaşılamıyor. Lütfen internet bağlantınızı kontrol ediniz.' };
+  }
   if (!kasa) {
     return { basarili: false, ilkKurulumGerekli: true, hata: 'Önce ilk Süper Admin hesabını oluşturunuz.' };
   }
@@ -346,10 +354,15 @@ export async function firestoreGirisDogrula(
         gecerli = true;
         const kalanlar = [...kasa.kurtarmaKodlariHash];
         kalanlar.splice(idx, 1);
-        await updateDoc(doc(db, KASA_KOLEKSIYON, KASA_BELGE_ID), {
-          kurtarmaKodlariHash: kalanlar,
-          guncellemeTarihi: new Date().toISOString(),
-        }).catch(() => {});
+        await mariaDbBelgeKaydet(
+          KASA_KOLEKSIYON,
+          KASA_BELGE_ID,
+          {
+            kurtarmaKodlariHash: kalanlar,
+            guncellemeTarihi: new Date().toISOString(),
+          },
+          true
+        ).catch(() => {});
       }
     }
 
@@ -419,14 +432,12 @@ export async function firestoreSifreSifirla(param: {
   if (eskiTotp) {
     guncel.totpGizliSifreli = await v2Sifrele(eskiTotp, kasa.telefon, yeniTuz);
   }
-  try {
-    await updateDoc(doc(db, KASA_KOLEKSIYON, KASA_BELGE_ID), guncel);
-    await apkYerelOturumuTemizle();
-    return { basarili: true };
-  } catch (err) {
-    firestoreHatasiRaporla(err, 'update');
+  const guncelleOk = await mariaDbBelgeKaydet(KASA_KOLEKSIYON, KASA_BELGE_ID, guncel as Record<string, any>, true);
+  if (!guncelleOk) {
     return { basarili: false, hata: 'Şifre güncellenemedi.' };
   }
+  await apkYerelOturumuTemizle();
+  return { basarili: true };
 }
 
 export async function firestoreTotpKurulumBaslat() {
@@ -437,10 +448,16 @@ export async function firestoreTotpKurulumBaslat() {
   const uri = `otpauth://totp/${etiket}?secret=${gizliAnahtar}&issuer=AfyonEvLezzetleri&algorithm=SHA1&digits=6&period=30`;
   const qrVeriUrl = await QRCode.toDataURL(uri, { width: 220, margin: 1 });
   const bekleyen = await v2Sifrele(gizliAnahtar, kasa.telefon, kasa.sifreTuzu);
-  await updateDoc(doc(db, KASA_KOLEKSIYON, KASA_BELGE_ID), {
-    bekleyenTotpSifreli: bekleyen,
-    guncellemeTarihi: new Date().toISOString(),
-  });
+  const kayitOk = await mariaDbBelgeKaydet(
+    KASA_KOLEKSIYON,
+    KASA_BELGE_ID,
+    {
+      bekleyenTotpSifreli: bekleyen,
+      guncellemeTarihi: new Date().toISOString(),
+    },
+    true
+  );
+  if (!kayitOk) return { basarili: false, hata: 'OTP kurulumu başlatılamadı.' };
   return { basarili: true, gizliAnahtar, qrVeriUrl };
 }
 
@@ -458,14 +475,20 @@ export async function firestoreTotpKurulumOnayla(kod: string) {
     duzKodlar.push(`AFY-${b1}-${b2}`);
   }
   const hashler = await Promise.all(duzKodlar.map((k) => sha256Hex(k.toUpperCase())));
-  await updateDoc(doc(db, KASA_KOLEKSIYON, KASA_BELGE_ID), {
-    totpAktifMi: true,
-    totpGizliSifreli: kasa.bekleyenTotpSifreli,
-    bekleyenTotpSifreli: '',
-    kritikIslemOtpZorunlu: true,
-    kurtarmaKodlariHash: hashler,
-    guncellemeTarihi: new Date().toISOString(),
-  });
+  const kayitOk = await mariaDbBelgeKaydet(
+    KASA_KOLEKSIYON,
+    KASA_BELGE_ID,
+    {
+      totpAktifMi: true,
+      totpGizliSifreli: kasa.bekleyenTotpSifreli,
+      bekleyenTotpSifreli: '',
+      kritikIslemOtpZorunlu: true,
+      kurtarmaKodlariHash: hashler,
+      guncellemeTarihi: new Date().toISOString(),
+    },
+    true
+  );
+  if (!kayitOk) return { basarili: false, hata: 'OTP kurulumu onaylanamadı.' };
   return { basarili: true, kurtarmaKodlari: duzKodlar };
 }
 
@@ -480,10 +503,15 @@ export async function firestoreKritikOtpDogrula(kod: string) {
     if (idx !== -1) {
       const kalanlar = [...kasa.kurtarmaKodlariHash];
       kalanlar.splice(idx, 1);
-      await updateDoc(doc(db, KASA_KOLEKSIYON, KASA_BELGE_ID), {
-        kurtarmaKodlariHash: kalanlar,
-        guncellemeTarihi: new Date().toISOString(),
-      }).catch(() => {});
+      await mariaDbBelgeKaydet(
+        KASA_KOLEKSIYON,
+        KASA_BELGE_ID,
+        {
+          kurtarmaKodlariHash: kalanlar,
+          guncellemeTarihi: new Date().toISOString(),
+        },
+        true
+      ).catch(() => {});
       return { basarili: true, otpAtlandi: false };
     }
   }
@@ -503,14 +531,20 @@ export async function firestoreTotpAyarGuncelle(param: {
     const dogru = (await totpDogrula(gizli, param.kod || '')) ||
       (await firestoreKritikOtpDogrula(param.kod || '')).basarili;
     if (!dogru) return { basarili: false, hata: 'OTP korumasını kapatmak için geçerli kod giriniz.' };
-    await updateDoc(doc(db, KASA_KOLEKSIYON, KASA_BELGE_ID), {
-      totpAktifMi: false,
-      totpGizliSifreli: '',
-      bekleyenTotpSifreli: '',
-      kritikIslemOtpZorunlu: false,
-      kurtarmaKodlariHash: [],
-      guncellemeTarihi: new Date().toISOString(),
-    });
+    const kayitOk = await mariaDbBelgeKaydet(
+      KASA_KOLEKSIYON,
+      KASA_BELGE_ID,
+      {
+        totpAktifMi: false,
+        totpGizliSifreli: '',
+        bekleyenTotpSifreli: '',
+        kritikIslemOtpZorunlu: false,
+        kurtarmaKodlariHash: [],
+        guncellemeTarihi: new Date().toISOString(),
+      },
+      true
+    );
+    if (!kayitOk) return { basarili: false, hata: 'OTP ayarı güncellenemedi.' };
     return { basarili: true, totpAktifMi: false, kritikIslemOtpZorunlu: false };
   }
 
@@ -520,10 +554,16 @@ export async function firestoreTotpAyarGuncelle(param: {
         (await firestoreKritikOtpDogrula(param.kod || '')).basarili;
       if (!dogru) return { basarili: false, hata: 'Kritik işlem OTP kilidini kapatmak için geçerli kod giriniz.' };
     }
-    await updateDoc(doc(db, KASA_KOLEKSIYON, KASA_BELGE_ID), {
-      kritikIslemOtpZorunlu: param.kritikIslemOtpZorunlu,
-      guncellemeTarihi: new Date().toISOString(),
-    });
+    const kayitOk = await mariaDbBelgeKaydet(
+      KASA_KOLEKSIYON,
+      KASA_BELGE_ID,
+      {
+        kritikIslemOtpZorunlu: param.kritikIslemOtpZorunlu,
+        guncellemeTarihi: new Date().toISOString(),
+      },
+      true
+    );
+    if (!kayitOk) return { basarili: false, hata: 'OTP ayarı güncellenemedi.' };
     return { basarili: true, totpAktifMi: kasa.totpAktifMi, kritikIslemOtpZorunlu: param.kritikIslemOtpZorunlu };
   }
   return { basarili: false, hata: 'Geçersiz güvenlik ayarı isteği.' };

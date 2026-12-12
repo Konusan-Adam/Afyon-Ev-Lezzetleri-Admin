@@ -1,6 +1,5 @@
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { canliFirebaseAktifMi, firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
-import { firestoreHatasiniYonet, IslemTipi } from '@/src/veritabani/FirebaseHataYoneticisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { sha256MetinOzetiHesapla } from './hukukiDelilCiktiServisi';
 import { DamgaDurumu, HukukiIslemTuru, HukukiOnayLogu } from './tipler';
 
@@ -179,24 +178,14 @@ export async function hukukiDelilDamgalaVeKaydet(
   yerelLogaEkle(yerelLog);
 
   if (canliFirebaseAktifMi()) {
-    const firestoreBelgesi = tanimsizlariTemizle({
+    const kayitBelgesi = tanimsizlariTemizle({
       ...yerelLog,
-      sunucuKayitZamani: serverTimestamp(),
+      sunucuKayitZamani: yerelLog.sunucuUtc || new Date().toISOString(),
     });
     try {
-      const docRef = doc(firebaseVeritabani, 'hukuki_onay_loglari', kimlik);
-      await setDoc(docRef, firestoreBelgesi);
-    } catch (hata: any) {
-      const mesaj = hata instanceof Error ? hata.message : String(hata);
-      if (mesaj.includes('permission') || hata?.code === 'permission-denied') {
-        try {
-          firestoreHatasiniYonet(hata, IslemTipi.CREATE, `hukuki_onay_loglari/${kimlik}`);
-        } catch (logHata) {
-          console.warn('Firestore hukuki_onay_loglari yetki uyarısı:', logHata);
-        }
-      } else {
-        console.warn('Firestore hukuki_onay_loglari yazma uyarısı:', hata);
-      }
+      await belgeKaydet('hukuki_onay_loglari', kimlik, kayitBelgesi);
+    } catch (hata) {
+      console.warn('MariaDB hukuki_onay_loglari yazma uyarısı:', hata);
     }
   }
 

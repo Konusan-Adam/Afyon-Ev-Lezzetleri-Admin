@@ -96,6 +96,11 @@ export const kacirilanSiparisSil = async (id: string): Promise<void> => {
   }
 };
 
+import { patronZilSesiCal, masaustuBildirimGonder } from './PatronBildirimServisi';
+
+const bilinenKacirilanIdleri = new Set<string>();
+let ilkKacirilanVerisiAlindi = false;
+
 /**
  * Firestore'daki `kacirilan_siparisler` koleksiyonunu canlı dinleyen hook
  */
@@ -118,6 +123,25 @@ export function useCanliKacirilanSiparisler() {
               const tB = new Date(b.olusturma_tarihi || 0).getTime();
               return tB - tA;
             });
+
+            // Yeni gelen sıcak talep varsa alarm ve bildirim tetikle
+            if (!ilkKacirilanVerisiAlindi) {
+              sirali.forEach((k) => bilinenKacirilanIdleri.add(k.id));
+              ilkKacirilanVerisiAlindi = true;
+            } else {
+              sirali.forEach((k) => {
+                if (!bilinenKacirilanIdleri.has(k.id)) {
+                  bilinenKacirilanIdleri.add(k.id);
+                  if (k.durum === 'yeni' || !k.durum) {
+                    const baslik = '🚨 Kaçırılan Sıcak Sipariş Talebi!';
+                    const detay = `${k.musteri_adi || 'Müşteri'} — Sepet: ₺${Number(k.toplam_tutar || 0).toFixed(2)}`;
+                    patronZilSesiCal(baslik, detay);
+                    masaustuBildirimGonder(baslik, detay);
+                  }
+                }
+              });
+            }
+
             setTalepler(sirali);
             yerelKacirilanSiparisleriKaydet(sirali);
           }

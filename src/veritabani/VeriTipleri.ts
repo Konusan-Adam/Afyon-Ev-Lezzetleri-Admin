@@ -47,6 +47,10 @@ export interface YemekTipi {
   tukendi_mi?: boolean;
   onay_durumu?: string;
   onayli_mi?: boolean;
+  alerjenler?: string[] | string;
+  kalori_bilgisi?: string;
+  tarif?: string;
+  malzemeler?: string[] | string;
 }
 
 export interface KategoriTipi {

@@ -60,11 +60,9 @@ export async function siparisTeslimHakedisKaydet(siparis: any): Promise<{ kuryeH
   const temizId = belgeIdTemizle(hamId);
   if (!temizId || !canliFirebaseAktifMi()) return { kuryeHakedis: 0, mutfakHakedis: 0 };
 
-  const [komisyonAyarlari, tabanUcret, mutfaklar] = await Promise.all([
-    koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari').catch(() => []),
-    tabanKuryeUcretiGetir(),
-    koleksiyonGetir<any>('mutfaklar').catch(() => [])
-  ]);
+  const komisyonAyarlari = await koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari').catch(() => []);
+  const tabanUcret = await tabanKuryeUcretiGetir();
+  const mutfaklar = await koleksiyonGetir<any>('mutfaklar').catch(() => []);
 
   const siparisKodu = String(siparis?.siparis_kodu || siparis?.siparisKodu || hamId);
   const simdi = new Date().toISOString();
@@ -198,11 +196,9 @@ export async function talepOdemeHareketiKaydet(talep: HakedisCekimTalebi): Promi
 
 export async function gecmisKayitlariDeftereSenkronizeEt(): Promise<number> {
   if (!canliFirebaseAktifMi()) return 0;
-  const [siparisler, talepler, mevcutHareketler] = await Promise.all([
-    tumSiparisleriGetir().catch(() => []),
-    koleksiyonGetir<HakedisCekimTalebi>('hakedis_talepleri').catch(() => []),
-    koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').catch(() => [])
-  ]);
+  const siparisler = await tumSiparisleriGetir().catch(() => []);
+  const talepler = await koleksiyonGetir<HakedisCekimTalebi>('hakedis_talepleri').catch(() => []);
+  const mevcutHareketler = await koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').catch(() => []);
 
   const normalizeHareketler = (mevcutHareketler || []).map(hakedisHareketiNormalizeEt);
   const mevcutIdler = new Set(normalizeHareketler.map((h) => h.id));

@@ -1,7 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from '@/src/veritabani/FirebaseIstemcisi';
-import { firestoreYetkiHatasiBildir, IslemTipi } from '@/src/veritabani/FirebaseHataYoneticisi';
+import { belgeGetir, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import {
   androidOrtamindaMi,
   apkGuncelleIndirVeKur,
@@ -189,8 +187,7 @@ export function useApkGuncelleme() {
         let surumHaritasi: Record<string, number> = {};
         let etkinRepo = zorlaRepo ? githubRepoNormalizeEt(zorlaRepo) : '';
         try {
-          const ayarSnap = await getDoc(doc(db, APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI));
-          const ayarVeri = ayarSnap.exists() ? ayarSnap.data() : undefined;
+          const ayarVeri = await belgeGetir<Record<string, any>>(APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI);
           const hamHarita = ayarVeri?.surumHaritasi;
           if (hamHarita && typeof hamHarita === 'object') {
             for (const [k, v] of Object.entries(hamHarita as Record<string, unknown>)) {
@@ -217,25 +214,16 @@ export function useApkGuncelleme() {
             const guncelHaritaEntries = Object.entries({
               ...surumHaritasi,
               [yerelSha]: yerelMetaVeri.surumKodu,
-            })
+            } as Record<string, number>)
               .sort(([, a], [, b]) => b - a)
               .slice(0, 10);
             surumHaritasi = Object.fromEntries(guncelHaritaEntries);
-            void setDoc(
-              doc(db, APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI),
-              {
-                surumHaritasi,
-                guncellemeTarihi: new Date().toISOString(),
-              },
-              { merge: true }
-            ).catch(() => {});
+            void belgeKaydet(APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI, {
+              surumHaritasi,
+              guncellemeTarihi: new Date().toISOString(),
+            }).catch(() => {});
           }
-        } catch (okumaHatasi) {
-          firestoreYetkiHatasiBildir(
-            okumaHatasi,
-            IslemTipi.GET,
-            `${APK_AYAR_KOLEKSIYONU}/${APK_AYAR_BELGESI}`
-          );
+        } catch {
           if (!etkinRepo) {
             etkinRepo = envRepo || VARSAYILAN_GITHUB_REPO;
           }
@@ -466,11 +454,14 @@ export function useApkGuncelleme() {
         setKaydediliyor(true);
         setHata(null);
         try {
-          await setDoc(
-            doc(db, APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI),
-            { githubRepo: '', guncellemeTarihi: new Date().toISOString() },
-            { merge: true }
-          );
+          const kayitOk = await belgeKaydet(APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI, {
+            githubRepo: '',
+            guncellemeTarihi: new Date().toISOString(),
+          });
+          if (!kayitOk) {
+            setHata('GitHub deposu kaydedilemedi.');
+            return false;
+          }
           setGithubRepo('');
           setGithubIndirmeUrl(null);
           setGithubSurumAdi(null);
@@ -479,11 +470,6 @@ export function useApkGuncelleme() {
           setGithubGuncellemeHazir(false);
           return true;
         } catch (e) {
-          firestoreYetkiHatasiBildir(
-            e,
-            IslemTipi.WRITE,
-            `${APK_AYAR_KOLEKSIYONU}/${APK_AYAR_BELGESI}`
-          );
           setHata(e instanceof Error ? e.message : 'GitHub deposu kaydedilemedi.');
           return false;
         } finally {
@@ -500,22 +486,20 @@ export function useApkGuncelleme() {
       setKaydediliyor(true);
       setHata(null);
       try {
-        await setDoc(
-          doc(db, APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI),
-          { githubRepo: norm, guncellemeTarihi: new Date().toISOString() },
-          { merge: true }
-        );
+        const kayitOk = await belgeKaydet(APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI, {
+          githubRepo: norm,
+          guncellemeTarihi: new Date().toISOString(),
+        });
+        if (!kayitOk) {
+          setHata('GitHub deposu kaydedilemedi.');
+          return false;
+        }
         await simdiKontrolEt(norm);
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('afyon_apk_repo_guncellendi'));
         }
         return true;
       } catch (e) {
-        firestoreYetkiHatasiBildir(
-          e,
-          IslemTipi.WRITE,
-          `${APK_AYAR_KOLEKSIYONU}/${APK_AYAR_BELGESI}`
-        );
         setHata(e instanceof Error ? e.message : 'GitHub deposu kaydedilemedi.');
         return false;
       } finally {

@@ -55,10 +55,8 @@ export const YonetimOdemeSecenekleri: React.FC = () => {
       form.varsayilanYontem
     );
 
-    const [secenekOk, paytrOk] = await Promise.all([
-      odemeSecenekleriniKaydet({ ...form, varsayilanYontem: duzeltilmisVarsayilan }),
-      paytrAyarlariniKaydet({ ...canliPaytr, onlineOdemeAktif: onlineAktif }),
-    ]);
+    const secenekOk = await odemeSecenekleriniKaydet({ ...form, varsayilanYontem: duzeltilmisVarsayilan });
+    const paytrOk = await paytrAyarlariniKaydet({ ...canliPaytr, onlineOdemeAktif: onlineAktif });
 
     if (secenekOk && paytrOk) {
       void hukukiDelilDamgalaVeKaydet({

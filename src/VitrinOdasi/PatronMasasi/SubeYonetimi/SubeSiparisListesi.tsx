@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ShoppingBag, Plus } from 'lucide-react';
+import { ShoppingBag, Plus, Trash2 } from 'lucide-react';
 import { SubeSiparisKarti } from './SubeSiparisKarti';
 import { SubeHizliSiparisModali } from './SubeHizliSiparisModali';
 import { subeSiparisServisi } from '@/src/MalzemeCekmeceleri/Sube/subeSiparisServisi';
+import { tamamlananAktifSiparisleriTemizle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/siparisArsivServisi';
 import { SubeSiparisTipi } from '@/src/veritabani/VeriTipleri';
 
 interface SiparisListesiProps {
@@ -11,13 +12,31 @@ interface SiparisListesiProps {
 }
 
 export const SubeSiparisListesi: React.FC<SiparisListesiProps> = ({ seciliSubeId, subeAdi }) => {
-  const { siparisler, yukleniyor, durumGuncelle, siparisEkle } = subeSiparisServisi(seciliSubeId);
+  const { siparisler, yukleniyor, islemHatasi, arsivlenebilirAktifSayisi, durumGuncelle, siparisEkle } = subeSiparisServisi(seciliSubeId);
   const [filtre, setFiltre] = useState<'tumu' | SubeSiparisTipi['durum']>('tumu');
   const [modalAcik, setModalAcik] = useState(false);
+  const [arsivTemizleniyor, setArsivTemizleniyor] = useState(false);
+  const [arsivBilgisi, setArsivBilgisi] = useState<string | null>(null);
 
   const filtrelenmis = filtre === 'tumu' ? siparisler : siparisler.filter(s => s.durum === filtre);
   const teslimEdilenler = siparisler.filter(s => s.durum === 'teslim_edildi');
   const subeCirosu = teslimEdilenler.reduce((toplam, s) => toplam + s.toplam_tutar, 0);
+
+  const subeArsivTemizle = async () => {
+    if (arsivTemizleniyor) return;
+    setArsivTemizleniyor(true);
+    setArsivBilgisi(null);
+    try {
+      const sonuc = await tamamlananAktifSiparisleriTemizle({ koleksiyon: 'sube_siparisleri', enAzYasDakika: 120 });
+      setArsivBilgisi(
+        sonuc.taranan === 0
+          ? 'Vitrin teslim sonrası puanlama ekranı için son 2 saatten yeni siparişler korundu.'
+          : `${sonuc.temizlenen} eski şube siparişi MariaDB kontrolü sonrası Firestore'dan temizlendi.`
+      );
+    } finally {
+      setArsivTemizleniyor(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -31,11 +50,33 @@ export const SubeSiparisListesi: React.FC<SiparisListesiProps> = ({ seciliSubeId
             Günlük Teslimat: <span className="text-white font-bold">{teslimEdilenler.length} Adet</span> • Ciro: <span className="text-emerald-400 font-bold">{subeCirosu} ₺</span>
           </p>
         </div>
-        <button type="button" onClick={() => setModalAcik(true)}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-purple-950 font-black text-xs hover:brightness-110 self-start sm:self-auto cursor-pointer">
-          <Plus className="w-4 h-4" /><span>Hızlı Tezgâh Siparişi</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {arsivlenebilirAktifSayisi > 0 && (
+            <button type="button" disabled={arsivTemizleniyor} onClick={subeArsivTemizle}
+              title="En az 2 saat (120 dk) geçmiş tamamlanan şube siparişlerini MariaDB doğrulaması sonrası temizler"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-950/80 border border-purple-700/60 text-amber-300 font-bold text-xs hover:bg-purple-900 disabled:opacity-50 cursor-pointer">
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{arsivTemizleniyor ? 'Temizleniyor...' : `2+ Saat Eski Temizle (${arsivlenebilirAktifSayisi})`}</span>
+            </button>
+          )}
+          <button type="button" onClick={() => setModalAcik(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-purple-950 font-black text-xs hover:brightness-110 cursor-pointer">
+            <Plus className="w-4 h-4" /><span>Hızlı Tezgâh Siparişi</span>
+          </button>
+        </div>
       </div>
+
+      {arsivBilgisi && (
+        <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs font-bold">
+          {arsivBilgisi}
+        </div>
+      )}
+
+      {islemHatasi && (
+        <div className="p-2.5 rounded-xl bg-rose-950/70 border border-rose-500/60 text-rose-200 text-xs font-bold">
+          {islemHatasi}
+        </div>
+      )}
 
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-bold">
         {(['tumu', 'hazirlaniyor', 'teslime_hazir', 'teslim_edildi', 'iptal'] as const).map(d => (

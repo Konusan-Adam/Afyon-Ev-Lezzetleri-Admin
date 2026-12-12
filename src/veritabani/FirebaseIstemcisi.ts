@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { getFirestore } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -13,16 +13,3 @@ export const canliFirebaseAktifMi = (): boolean => {
   return Boolean(firebaseConfig.projectId && firebaseConfig.apiKey);
 };
 
-async function baglantiTestiYap() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (hata) {
-    if (hata instanceof Error && hata.message.includes('the client is offline')) {
-      console.warn('Firebase çevrimdışı, lütfen yapılandırmanızı kontrol ediniz.');
-    }
-  }
-}
-
-if (typeof window !== 'undefined') {
-  baglantiTestiYap();
-}

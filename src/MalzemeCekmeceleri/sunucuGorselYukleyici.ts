@@ -43,15 +43,38 @@ export function gorselUrlGuvenliYap(url?: string): string {
 }
 
 /**
+ * Türkçe karakterleri SEO dostu harflere dönüştürür ve slug üretir.
+ */
+function seoSlugUret(metin?: string): string {
+  if (!metin) return '';
+  return String(metin)
+    .toLowerCase()
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ı/g, 'i')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 45);
+}
+
+/**
  * Görseli istemci tarafında WebP formatına dönüştürüp doğrudan cPanel sunucusuna aktarır.
  */
 export async function sunucuyaGorselYukle(
   dosya: File,
-  klasor: GorselKlasorTipi = 'yemekler'
+  klasor: GorselKlasorTipi = 'yemekler',
+  baslikVeyaAd?: string
 ): Promise<YuklemeSonucu> {
   if (!dosyaGorselMi(dosya)) {
     return { basarili: false, hata: 'Lütfen geçerli bir görsel dosyası seçin (PNG, JPG, WEBP).' };
   }
+
+  const slug = seoSlugUret(baslikVeyaAd);
+  const zamanDamgasi = Date.now();
+  const ozelDosyaAdi = slug ? `afyon-${slug}-${zamanDamgasi}.webp` : `afyon_${klasor}_${zamanDamgasi}.webp`;
 
   // 1. Görseli optimize et (Canvas -> WebP Blob & Base64)
   const optimizasyonSonucu = await new Promise<{ blob: Blob; veriUrl: string; dosyaAdi: string } | null>((resolve) => {
@@ -89,13 +112,12 @@ export async function sunucuyaGorselYukle(
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(resim, 0, 0, genislik, yukseklik);
 
-        const optimizeDosyaAdi = `afyon_${klasor}_${Date.now()}.webp`;
         const veriUrl = tuval.toDataURL('image/webp', 0.85);
 
         tuval.toBlob(
           (blob) => {
             if (blob) {
-              resolve({ blob, veriUrl, dosyaAdi: optimizeDosyaAdi });
+              resolve({ blob, veriUrl, dosyaAdi: ozelDosyaAdi });
             } else {
               resolve(null);
             }
@@ -114,7 +136,7 @@ export async function sunucuyaGorselYukle(
   });
 
   const yuklenecekDosya = optimizasyonSonucu?.blob || dosya;
-  const nihaiDosyaAdi = optimizasyonSonucu?.dosyaAdi || `afyon_${klasor}_${Date.now()}_${dosya.name}`;
+  const nihaiDosyaAdi = optimizasyonSonucu?.dosyaAdi || ozelDosyaAdi;
   const base64Verisi = optimizasyonSonucu?.veriUrl;
 
   // 1. ÖNCELİK: Doğrudan DirectAdmin cPanel sunucusuna POST (CORS & WebP uyumlu)

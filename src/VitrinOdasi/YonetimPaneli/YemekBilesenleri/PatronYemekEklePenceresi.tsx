@@ -8,6 +8,7 @@ import { type SecenekGrubu } from '@/src/MalzemeCekmeceleri/UrunSecenekleri/Urun
 import { porsiyonBelirle } from '@/src/MalzemeCekmeceleri/OnSiparisVePorsiyon/PorsiyonServisi';
 import { YemekSecenekDuzenleyici } from '@/src/VitrinOdasi/Bilesenler/UrunSecenekleri/YemekSecenekDuzenleyici';
 import { YemekGorselSecici } from '@/src/VitrinOdasi/MutfakPaneli/YemekGorselSecici';
+import { YemekBesinVeTarifAlanlari, malzemeListesineCevir } from './YemekBesinVeTarifAlanlari';
 
 interface PatronYemekEklePenceresiOzellikleri {
   mutfaklar: Mutfak[];
@@ -42,6 +43,10 @@ export const PatronYemekEklePenceresi: React.FC<PatronYemekEklePenceresiOzellikl
   const [gorselUrl, setGorselUrl] = useState('');
   const [gorselYukleniyor, setGorselYukleniyor] = useState(false);
   const [secenekGruplari, setSecenekGruplari] = useState<SecenekGrubu[]>([]);
+  const [alerjenler, setAlerjenler] = useState<string[]>([]);
+  const [kaloriBilgisi, setKaloriBilgisi] = useState('');
+  const [malzemelerMetni, setMalzemelerMetni] = useState('');
+  const [tarif, setTarif] = useState('');
   const [hata, setHata] = useState('');
 
   const kaydet = async (e: React.FormEvent) => {
@@ -86,6 +91,10 @@ export const PatronYemekEklePenceresi: React.FC<PatronYemekEklePenceresiOzellikl
       onay_durumu: onayDurumu,
       onayli_mi: onayDurumu === 'onaylandi',
       secenek_gruplari: secenekGruplari || [],
+      alerjenler,
+      kalori_bilgisi: kaloriBilgisi.trim(),
+      malzemeler: malzemeListesineCevir(malzemelerMetni),
+      tarif: tarif.trim(),
     };
 
     if (stokTipi === 'sinirli') {
@@ -345,9 +354,21 @@ export const PatronYemekEklePenceresi: React.FC<PatronYemekEklePenceresiOzellikl
             onChange={setSecenekGruplari}
           />
 
+          {/* Besin Değerleri, Alerjenler, Malzemeler ve Tarif */}
+          <YemekBesinVeTarifAlanlari
+            alerjenler={alerjenler}
+            kaloriBilgisi={kaloriBilgisi}
+            malzemelerMetni={malzemelerMetni}
+            tarif={tarif}
+            onAlerjenlerDegistir={setAlerjenler}
+            onKaloriBilgisiDegistir={setKaloriBilgisi}
+            onMalzemelerMetniDegistir={setMalzemelerMetni}
+            onTarifDegistir={setTarif}
+          />
+
           {/* Açıklama */}
           <div>
-            <label className="block text-gray-300 font-semibold mb-1">Lezzet Tarifi & Malzeme Notu</label>
+            <label className="block text-gray-300 font-semibold mb-1">Kısa Vitrin Açıklaması</label>
             <textarea
               rows={2}
               value={aciklama}

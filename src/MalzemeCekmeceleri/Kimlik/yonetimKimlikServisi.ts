@@ -89,6 +89,16 @@ export async function yonetimDurumGetir(): Promise<YonetimDurumSonucu> {
 
   try {
     const fsDurum = await firestoreDurumGetir();
+    if ((fsDurum as any).baglantiHatasi) {
+      return {
+        basarili: false,
+        ilkKurulumGerekli: false,
+        totpAktifMi: false,
+        kritikIslemOtpZorunlu: false,
+        maskeliTelefon: '',
+        baglantiHatasi: true,
+      };
+    }
     yonetimGuvenlikBayraklariniGuncelle({
       totpAktifMi: fsDurum.totpAktifMi,
       kritikIslemOtpZorunlu: fsDurum.kritikIslemOtpZorunlu,

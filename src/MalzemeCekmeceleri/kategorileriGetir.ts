@@ -58,9 +58,6 @@ function tekilKategorileriAyarla(liste: Kategori[]): Kategori[] {
   return sonuc.sort((a, b) => (a.sira ?? 0) - (b.sira ?? 0));
 }
 
-let otomatikKategoriTohumlandi = false;
-let tohumlamaDevamEdiyor = false;
-
 function altKategorileriTemizleVeSirala(fbAlt: AltKategori[]): AltKategori[] {
   const gorulenAltlar = new Set<string>();
   const tekilAltlar = (fbAlt || []).filter(alt => {
@@ -79,28 +76,14 @@ export const kategorileriGetir = () => {
   const verileriYenile = useCallback(async () => {
     if (canliFirebaseAktifMi()) {
       try {
-        const [fbKat, fbAlt] = await Promise.all([
-          koleksiyonGetir<Kategori>('kategoriler'),
-          koleksiyonGetir<AltKategori>('alt_kategoriler')
-        ]);
-        if (fbKat.length > 0) {
-          setKategoriler(tekilKategorileriAyarla(fbKat));
-        } else if (!otomatikKategoriTohumlandi && !tohumlamaDevamEdiyor) {
-          otomatikKategoriTohumlandi = true;
-          tohumlamaDevamEdiyor = true;
-          try {
-            await kategorileriStandartSifirla();
-          } finally {
-            tohumlamaDevamEdiyor = false;
-          }
-        }
-        if (fbAlt.length > 0) {
-          setAltKategoriler(altKategorileriTemizleVeSirala(fbAlt));
-        }
+        const fbKat = await koleksiyonGetir<Kategori>('kategoriler');
+        const fbAlt = await koleksiyonGetir<AltKategori>('alt_kategoriler');
+        setKategoriler(fbKat.length > 0 ? tekilKategorileriAyarla(fbKat) : []);
+        setAltKategoriler(fbAlt.length > 0 ? altKategorileriTemizleVeSirala(fbAlt) : []);
         setYukleniyor(false);
         return;
       } catch (hata) {
-        console.warn('Firebase kategori okuma hatası:', hata);
+        console.warn('Kategori okuma hatası:', hata);
       }
     }
 
@@ -117,18 +100,7 @@ export const kategorileriGetir = () => {
         'kategoriler',
         (fbKat) => {
           if (!aktif) return;
-          if (fbKat && fbKat.length > 0) {
-            otomatikKategoriTohumlandi = true;
-            setKategoriler(tekilKategorileriAyarla(fbKat));
-          } else if (!otomatikKategoriTohumlandi && !tohumlamaDevamEdiyor) {
-            otomatikKategoriTohumlandi = true;
-            tohumlamaDevamEdiyor = true;
-            kategorileriStandartSifirla().finally(() => {
-              tohumlamaDevamEdiyor = false;
-            });
-          } else {
-            setKategoriler([]);
-          }
+          setKategoriler(fbKat && fbKat.length > 0 ? tekilKategorileriAyarla(fbKat) : []);
           setYukleniyor(false);
         },
         () => {

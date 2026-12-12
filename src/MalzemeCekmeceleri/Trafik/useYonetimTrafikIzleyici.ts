@@ -39,6 +39,7 @@ export function useYonetimTrafikIzleyici({
   const guncelBilgiRef = useRef({ sayfaBasligi, kullaniciEtiketi });
   const paketZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sonTiklamaZamaniRef = useRef<{ metin: string; ms: number }>({ metin: '', ms: 0 });
+  const sonFirebaseYazmaMsRef = useRef<number>(0);
 
   guncelBilgiRef.current = { sayfaBasligi, kullaniciEtiketi };
 
@@ -128,7 +129,12 @@ export function useYonetimTrafikIzleyici({
       }).catch(() => {});
     }
 
-    if (canliFirebaseAktifMi()) {
+    const firebaseYazabilirMi =
+      canliFirebaseAktifMi() &&
+      (olay === 'giris' || olay === 'cikis' || simdi - sonFirebaseYazmaMsRef.current >= 30_000);
+
+    if (firebaseYazabilirMi) {
+      sonFirebaseYazmaMsRef.current = simdi;
       const belge = tanimsizlariTemizle({
         oturumId: oturumIdRef.current,
         kaynak: 'yonetim',

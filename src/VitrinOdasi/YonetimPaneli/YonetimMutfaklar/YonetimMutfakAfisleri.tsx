@@ -163,10 +163,8 @@ export const YonetimMutfakAfisleri: React.FC = () => {
       )
     );
 
-    await Promise.all([
-      afisSiraGuncelle(afis.id, yeniMevcutSira),
-      afisSiraGuncelle(komsu.id, yeniKomsuSira),
-    ]);
+    await afisSiraGuncelle(afis.id, yeniMevcutSira);
+    await afisSiraGuncelle(komsu.id, yeniKomsuSira);
   };
 
   return (

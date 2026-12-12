@@ -1,6 +1,8 @@
 import { collection, getCountFromServer } from 'firebase/firestore';
 import { canliFirebaseAktifMi, firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
 import { belgeGetir, belgeKaydet, koleksiyonGetirDetayli } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { firebaseCanliKoleksiyonMu } from '@/src/veritabani/HibritDagitimKurali';
+import { mariaDbKoleksiyonGetirDetayli, mariaDbTopluAktar } from '@/src/veritabani/MariaDbServisi';
 
 export interface YedeklemeAyarlari {
   hedefUrl: string;
@@ -14,23 +16,39 @@ export interface YedeklemeAyarlari {
 export const YEDEKLENECEK_KOLEKSIYONLAR = [
   'mutfaklar',
   'yemekler',
+  'coklu_menuler',
   'kullanicilar',
+  'misafir_kullanicilar',
+  'musteri_adresleri',
+  'musteri_favorileri',
+  'musteriler',
+  'kuryeler',
   'siparisler',
+  'tamamlanan_siparisler',
   'faturalar',
+  'tedarikci_hakedisleri',
   'hakedis_talepleri',
   'hakedis_hareketleri',
+  'odeme_talepleri',
+  'paytr_oturumlari',
   'mutfak_afisleri',
   'sube_siparisleri',
   'sube_stoklari',
   'gel_al_subeleri',
   'kategoriler',
+  'alt_kategoriler',
   'komisyon_ayarlari',
   'kampanyalar',
+  'kuponlar',
+  'kupon_kullanimlari',
+  'degerlendirmeler',
+  'yorumlar',
+  'kacirilan_siparisler',
   'genel_ayarlar',
   'reklam_ayarlari',
   'sistem_ayarlari',
   'hukuki_onay_loglari',
-  'sozlesmeler'
+  'sozlesmeler',
 ] as const;
 
 const YEREL_YEDEK_AYARLARI_KEY = 'afyon_yedekleme_ayarlari_v1';
@@ -97,19 +115,21 @@ export const koleksiyonSayilariniGetir = async (): Promise<{
     return { kayitIstatistikleri: ozet, erisimEngelliKoleksiyonlar };
   }
 
-  const sonuclar = await Promise.allSettled(
-    YEDEKLENECEK_KOLEKSIYONLAR.map(async (kol) => {
-      const sayacSnap = await getCountFromServer(collection(firebaseVeritabani, kol));
-      return { kol, sayi: sayacSnap.data().count };
-    })
-  );
-
-  for (let i = 0; i < sonuclar.length; i++) {
-    const kol = YEDEKLENECEK_KOLEKSIYONLAR[i];
-    const item = sonuclar[i];
-    if (item.status === 'fulfilled') {
-      ozet[kol] = item.value.sayi;
-    } else {
+  for (const kol of YEDEKLENECEK_KOLEKSIYONLAR) {
+    try {
+      if (firebaseCanliKoleksiyonMu(kol)) {
+        const sayacSnap = await getCountFromServer(collection(firebaseVeritabani, kol));
+        ozet[kol] = sayacSnap.data().count;
+      } else {
+        const mariaSonuc = await mariaDbKoleksiyonGetirDetayli<any>(kol, 2000);
+        if (mariaSonuc.hataOlustu) {
+          ozet[kol] = 0;
+          erisimEngelliKoleksiyonlar.push(kol);
+        } else {
+          ozet[kol] = mariaSonuc.veriler.length;
+        }
+      }
+    } catch {
       ozet[kol] = 0;
       erisimEngelliKoleksiyonlar.push(kol);
     }
@@ -124,22 +144,24 @@ export const tumVeritabaniPaketiniOlustur = async () => {
   const erisimEngelliKoleksiyonlar: string[] = [];
 
   if (canliFirebaseAktifMi()) {
-    const sonuclar = await Promise.allSettled(
-      YEDEKLENECEK_KOLEKSIYONLAR.map(async (kol) => {
-        const sonuc = await koleksiyonGetirDetayli<any>(kol);
-        return { kol, sonuc };
-      })
-    );
-    for (let i = 0; i < sonuclar.length; i++) {
-      const kol = YEDEKLENECEK_KOLEKSIYONLAR[i];
-      const item = sonuclar[i];
-      if (item.status === 'fulfilled') {
-        paket[kol] = item.value.sonuc.veriler || [];
-        ozet[kol] = (item.value.sonuc.veriler || []).length;
-        if (item.value.sonuc.yetkiHatasi) {
-          erisimEngelliKoleksiyonlar.push(kol);
+    for (const kol of YEDEKLENECEK_KOLEKSIYONLAR) {
+      try {
+        if (firebaseCanliKoleksiyonMu(kol)) {
+          const sonuc = await koleksiyonGetirDetayli<any>(kol);
+          paket[kol] = sonuc.veriler || [];
+          ozet[kol] = (sonuc.veriler || []).length;
+          if (sonuc.yetkiHatasi) {
+            erisimEngelliKoleksiyonlar.push(kol);
+          }
+        } else {
+          const mariaSonuc = await mariaDbKoleksiyonGetirDetayli<any>(kol, 2000);
+          paket[kol] = mariaSonuc.veriler || [];
+          ozet[kol] = (mariaSonuc.veriler || []).length;
+          if (mariaSonuc.hataOlustu) {
+            erisimEngelliKoleksiyonlar.push(kol);
+          }
         }
-      } else {
+      } catch {
         paket[kol] = [];
         ozet[kol] = 0;
         erisimEngelliKoleksiyonlar.push(kol);
@@ -165,13 +187,25 @@ export const yedekDosyasindanGeriYukle = async (
   for (const kol of Object.keys(kaynak)) {
     if (!Array.isArray(kaynak[kol])) continue;
     yuklenenKoleksiyon++;
-    for (const kayit of kaynak[kol]) {
-      if (kol === 'kullanicilar' && ['super_admin', 'admin', 'yonetici'].includes(kayit?.rol)) {
-        continue;
+    const gecerliKayitlar = kaynak[kol]
+      .filter((kayit: any) => !(kol === 'kullanicilar' && ['super_admin', 'admin', 'yonetici'].includes(kayit?.rol)))
+      .map((kayit: any) => {
+        const temizId = String(kayit?.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        return temizId ? { ...kayit, id: temizId } : null;
+      })
+      .filter(Boolean) as Array<Record<string, any>>;
+
+    if (!firebaseCanliKoleksiyonMu(kol)) {
+      for (let i = 0; i < gecerliKayitlar.length; i += 100) {
+        const parca = gecerliKayitlar.slice(i, i + 100);
+        const basarili = await mariaDbTopluAktar(kol, parca);
+        if (basarili) yuklenenKayit += parca.length;
       }
-      const temizId = String(kayit?.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
-      if (!temizId) continue;
-      const basarili = await belgeKaydet(kol, temizId, kayit);
+      continue;
+    }
+
+    for (const kayit of gecerliKayitlar) {
+      const basarili = await belgeKaydet(kol, kayit.id, kayit);
       if (basarili) yuklenenKayit++;
     }
   }

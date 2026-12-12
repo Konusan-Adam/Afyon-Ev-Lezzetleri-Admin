@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
-import { firestoreYetkiHatasiBildir, IslemTipi } from '@/src/veritabani/FirebaseHataYoneticisi';
+import { belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 
 export type VurguTipi = 'uyari' | 'bilgi' | 'acil';
 
@@ -37,16 +35,15 @@ export function useCanliSistemUyariBandi() {
 
   useEffect(() => {
     let aktif = true;
-    const docRef = doc(firebaseVeritabani, 'genel_ayarlar', 'sistem_uyari_bandi');
 
-    const abonelikDurdur = onSnapshot(
-      docRef,
-      (snap) => {
+    const abonelikDurdur = koleksiyonuCanliDinle<any>(
+      'genel_ayarlar',
+      (belgeler) => {
         if (!aktif) return;
-        if (snap.exists()) {
-          const veri = snap.data();
+        const veri = (belgeler || []).find((b) => b.id === 'sistem_uyari_bandi');
+        if (veri) {
           const birlesik: SistemUyariBandiAyari = {
-            id: snap.id,
+            id: veri.id,
             aktif_mi: typeof veri.aktif_mi === 'boolean' ? veri.aktif_mi : VARSAYILAN_UYARI_BANDI.aktif_mi,
             metin: typeof veri.metin === 'string' && veri.metin ? veri.metin : VARSAYILAN_UYARI_BANDI.metin,
             vurgu_tipi: ['uyari', 'bilgi', 'acil'].includes(veri.vurgu_tipi) ? veri.vurgu_tipi : 'uyari',
@@ -56,14 +53,10 @@ export function useCanliSistemUyariBandi() {
           try {
             localStorage.setItem(YEREL_UYARI_ANAHTARI, JSON.stringify(birlesik));
           } catch {}
-        } else {
-          setAyar(VARSAYILAN_UYARI_BANDI);
         }
         setYukleniyor(false);
       },
-      (hata) => {
-        console.warn('Sistem uyarı bandı canlı dinleme hatası:', hata);
-        firestoreYetkiHatasiBildir(hata, IslemTipi.GET, 'genel_ayarlar/sistem_uyari_bandi');
+      () => {
         if (aktif) setYukleniyor(false);
       }
     );
@@ -75,7 +68,6 @@ export function useCanliSistemUyariBandi() {
   }, []);
 
   const ayariKaydet = async (yeniVeri: Partial<SistemUyariBandiAyari>): Promise<boolean> => {
-    const docRef = doc(firebaseVeritabani, 'genel_ayarlar', 'sistem_uyari_bandi');
     const guncelPaket = {
       aktif_mi: yeniVeri.aktif_mi ?? ayar.aktif_mi,
       metin: (yeniVeri.metin ?? ayar.metin).trim() || VARSAYILAN_UYARI_BANDI.metin,
@@ -88,14 +80,7 @@ export function useCanliSistemUyariBandi() {
       localStorage.setItem(YEREL_UYARI_ANAHTARI, JSON.stringify(guncelPaket));
     } catch {}
 
-    try {
-      await setDoc(docRef, guncelPaket, { merge: true });
-      return true;
-    } catch (hata) {
-      console.error('Sistem uyarı bandı kaydetme hatası:', hata);
-      firestoreYetkiHatasiBildir(hata, IslemTipi.WRITE, 'genel_ayarlar/sistem_uyari_bandi');
-      return false;
-    }
+    return belgeKaydet('genel_ayarlar', 'sistem_uyari_bandi', guncelPaket);
   };
 
   return {

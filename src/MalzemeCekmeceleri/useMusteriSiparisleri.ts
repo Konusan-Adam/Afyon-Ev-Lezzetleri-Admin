@@ -51,7 +51,7 @@ function siparisListesiniTekillestirVeBirlestir(fbSiparisler: any[]): TestSipari
         iptal_kaynagi: d.iptal_kaynagi,
         iptal_gerekcesi: d.iptal_gerekcesi,
         stok_dusuldu_mu: d.stok_dusuldu_mu,
-        durum_aciklamasi: d.durum_aciklamasi || (d.durum === 'iptal' ? 'Sipariş İptal Edildi.' : 'Siparişiniz hazırlanıyor.'),
+        durum_aciklamasi: d.durum_aciklamasi || ((d.durum === 'iptal' || d.durum === 'iptal_edildi') ? 'Sipariş İptal Edildi.' : 'Siparişiniz hazırlanıyor.'),
         toplam_tutar: Number(d.toplam_tutar || d.tutar) || 0,
         teslimat_ucreti: Number(d.teslimat_ucreti) || 0,
         odeme_yontemi: d.odeme_yontemi || 'kapida_nakit',

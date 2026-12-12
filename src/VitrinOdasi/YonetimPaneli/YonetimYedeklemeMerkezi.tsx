@@ -311,9 +311,9 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
 
           {engelliTablolar.length > 0 && (
             <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-[11px] text-amber-200 space-y-1">
-              <div className="font-bold text-amber-300">Canlı Kural Kısıtı Algılandı</div>
+              <div className="font-bold text-amber-300">Tablo Erişim Uyarısı</div>
               <p>
-                Canlı Firebase kuralları şu {engelliTablolar.length} tabloya okumayı kapattığı için yedeklemede atlandı:{' '}
+                Erişim veya kota kısıtı nedeniyle şu {engelliTablolar.length} tablo yedeklemede atlandı:{' '}
                 <span className="font-mono text-amber-100">{engelliTablolar.join(', ')}</span>
               </p>
             </div>

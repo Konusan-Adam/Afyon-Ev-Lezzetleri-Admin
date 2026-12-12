@@ -15,6 +15,10 @@ export function siparisUrunTutariBul(siparis: any): number {
   return Math.max(0, Number(acikUrunTutari.toFixed(2)));
 }
 
+function subeSiparisiMi(s: any): boolean {
+  return s?.kaynak_koleksiyon === 'sube_siparisleri' || (Boolean(s?.sube_id) && !s?.mutfak_id);
+}
+
 export function siparisleriBirlestir(aktifListe: any[], tamamlananListe: any[]): any[] {
   const harita = new Map<string, any>();
   for (const s of aktifListe || []) {
@@ -24,6 +28,7 @@ export function siparisleriBirlestir(aktifListe: any[], tamamlananListe: any[]):
     }
   }
   for (const s of tamamlananListe || []) {
+    if (subeSiparisiMi(s)) continue;
     const anahtar = siparisAnahtari(s);
     if (!anahtar) continue;
     const mevcut = harita.get(anahtar);

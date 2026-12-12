@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { ShoppingBag, Clock, CheckCircle2, Bike, XCircle, X } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { ShoppingBag, Clock, CheckCircle2, Bike, XCircle, X, Trash2 } from 'lucide-react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { tumSiparisleriCanliDinle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { siparisiTamamlananlaraArsivle, tamamlananAktifSiparisleriTemizle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/siparisArsivServisi';
 import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import { siparistenOtomatikBelgeKes, siparistenIadeBelgesiKes } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
 import { siparisTeslimHakedisKaydet, siparisIptalHakedisGeriAl } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriServisi';
@@ -36,6 +37,9 @@ export const YonetimSiparisler: React.FC = () => {
   const [iptalModalSiparis, setIptalModalSiparis] = useState<YonetimSiparis | null>(null);
   const [adminIptalGerekcesi, setAdminIptalGerekcesi] = useState('Yönetici / Sevk masası tarafından iptal edildi.');
   const [islemHatasi, setIslemHatasi] = useState<string | null>(null);
+  const [arsivTemizleniyor, setArsivTemizleniyor] = useState(false);
+  const [arsivMesaji, setArsivMesaji] = useState<string | null>(null);
+  const hamSiparisHaritasiRef = useRef<Map<string, any>>(new Map());
 
   useEffect(() => {
     let aktif = true;
@@ -61,14 +65,24 @@ export const YonetimSiparisler: React.FC = () => {
     const abonelikDurdur = tumSiparisleriCanliDinle((fbSiparisler) => {
       if (!aktif) return;
       if (!fbSiparisler || fbSiparisler.length === 0) {
+        hamSiparisHaritasiRef.current = new Map();
         setSiparisler5([]);
         return;
       }
+      const yeniHarita = new Map<string, any>();
+      fbSiparisler.forEach((s) => {
+        if (s?.id) yeniHarita.set(String(s.id), s);
+      });
+      hamSiparisHaritasiRef.current = yeniHarita;
+
       const donusturulen: YonetimSiparis[] = fbSiparisler.map((s) => {
         const hamDurum = String(s.durum || '').toLowerCase();
         const hamAsama = String(s.asama || '').toLowerCase();
         const normalizeDurum: YonetimSiparis['durum'] =
-          hamDurum === 'iptal' || hamAsama === 'iptal'
+          hamDurum === 'iptal' ||
+          hamDurum === 'iptal_edildi' ||
+          hamAsama === 'iptal' ||
+          hamAsama === 'iptal_edildi'
             ? 'iptal'
             : hamDurum === 'teslim_edildi' || hamAsama === 'teslim_edildi'
             ? 'teslim_edildi'
@@ -137,28 +151,52 @@ export const YonetimSiparisler: React.FC = () => {
     setSiparisler5(siparisler.map(s => s.id === id ? { ...s, durum: yeniDurum, durumMetni: durumAciklama } : s));
 
     try {
-      const sonuclar = await Promise.all(
-        hedefKoleksiyonlar.map((koleksiyonAdi) =>
-          belgeKaydet(koleksiyonAdi, id, {
-            durum: yeniDurum === 'kuryede' ? 'yolda' : yeniDurum,
-            ...(yeniDurum === 'iptal'
-              ? {
-                  asama: 'iptal',
-                  iptal_kaynagi: 'admin',
-                  iptal_gerekcesi: temizGerekce,
-                }
-              : { asama: yeniDurum }),
-            durum_aciklamasi: durumAciklama,
-            durumAciklamasi: durumAciklama,
-            guncellenme_tarihi: new Date().toISOString()
-          })
-        )
-      );
+      const guncelZaman = new Date().toISOString();
+      const guncellemeVerisi: Record<string, any> = {
+        durum: yeniDurum === 'kuryede' ? 'yolda' : yeniDurum,
+        ...(yeniDurum === 'iptal'
+          ? {
+              asama: 'iptal',
+              iptal_kaynagi: 'admin',
+              iptal_gerekcesi: temizGerekce,
+            }
+          : { asama: yeniDurum }),
+        durum_aciklamasi: durumAciklama,
+        durumAciklamasi: durumAciklama,
+        guncellenme_tarihi: guncelZaman,
+      };
 
-      if (sonuclar.some((basarili) => !basarili)) {
-        setSiparisler5(oncekiSiparisler);
-        setIslemHatasi(`#${id} siparişi veritabanında güncellenemedi.`);
-        return;
+      const tamamlandi = yeniDurum === 'teslim_edildi' || yeniDurum === 'iptal';
+      if (tamamlandi) {
+        const arsiv = await siparisiTamamlananlaraArsivle({
+          id,
+          kaynakKoleksiyon: 'siparisler',
+          tamVeri: hamSiparisHaritasiRef.current.get(id),
+          guncellemeAlani: guncellemeVerisi,
+        });
+        if (!arsiv.arsivlendi) {
+          setSiparisler5(oncekiSiparisler);
+          setIslemHatasi(`#${id} siparişi MariaDB arşivine yazılamadı. İşlem geri alındı.`);
+          return;
+        }
+      }
+
+      // Aktif Firestore belgesini HEMEN silme (Vitrin teslim sonrası puanlama/durum ekranı için), varsa yalnızca güncelle
+      const guncellenecekKoleksiyonlar = tamamlandi
+        ? hedefKoleksiyonlar.filter((k) => k === 'siparisler')
+        : hedefKoleksiyonlar;
+
+      if (guncellenecekKoleksiyonlar.length > 0) {
+        const sonuclar: boolean[] = [];
+        for (const koleksiyonAdi of guncellenecekKoleksiyonlar) {
+          sonuclar.push(await belgeKaydet(koleksiyonAdi, id, guncellemeVerisi));
+        }
+
+        if (sonuclar.some((basarili) => !basarili)) {
+          setSiparisler5(oncekiSiparisler);
+          setIslemHatasi(`#${id} siparişi veritabanında güncellenemedi.`);
+          return;
+        }
       }
 
       // 🔔 Durum Bildirimi Ekle
@@ -229,9 +267,10 @@ export const YonetimSiparisler: React.FC = () => {
         ? 'yolda'
         : hedefSiparis?.durum || 'hazirlaniyor';
 
-      const sonuclar = await Promise.all(
-        hedefKoleksiyonlar.map((koleksiyonAdi) =>
-          belgeKaydet(koleksiyonAdi, siparisId, {
+      const sonuclar: boolean[] = [];
+      for (const koleksiyonAdi of hedefKoleksiyonlar) {
+        sonuclar.push(
+          await belgeKaydet(koleksiyonAdi, siparisId, {
             durum: durumMetniAlan,
             ...(kuryeAdi
               ? {
@@ -250,8 +289,8 @@ export const YonetimSiparisler: React.FC = () => {
                 }),
             guncellenme_tarihi: new Date().toISOString()
           })
-        )
-      );
+        );
+      }
 
       if (sonuclar.some((basarili) => !basarili)) {
         setSiparisler5(oncekiSiparisler);
@@ -275,19 +314,84 @@ export const YonetimSiparisler: React.FC = () => {
     }
   };
 
+  const arsivlenebilirAktifSayisi = siparisler.filter(
+    (s) => (s.durum === 'teslim_edildi' || s.durum === 'iptal') && s.kaynakKoleksiyonlar.includes('siparisler')
+  ).length;
+
+  const firestoreArsivTemizle = async (enAzYasDakika: number) => {
+    if (arsivTemizleniyor) return;
+    setArsivTemizleniyor(true);
+    setArsivMesaji(null);
+    setIslemHatasi(null);
+    try {
+      const sonuc = await tamamlananAktifSiparisleriTemizle({
+        koleksiyon: 'siparisler',
+        enAzYasDakika,
+      });
+      if (sonuc.taranan === 0) {
+        setArsivMesaji(
+          `Vitrin teslim sonrası puanlama ekranı için son ${enAzYasDakika} dk içindeki kayıtlar korundu; temizlenecek daha eski sipariş yok.`
+        );
+      } else {
+        setArsivMesaji(
+          `${sonuc.taranan} kayıt doğrulandı (${sonuc.arsivlenen} yeni MariaDB arşivi), ${sonuc.temizlenen} sipariş Firestore'dan temizlendi.`
+        );
+      }
+    } catch {
+      setIslemHatasi('Firestore arşiv temizliği sırasında hata oluştu.');
+    } finally {
+      setArsivTemizleniyor(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Üst Bilgi */}
-      <div className="p-4 rounded-2xl bg-[#180A1F] border border-[#3E1646] flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="p-4 rounded-2xl bg-[#180A1F] border border-[#3E1646] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <ShoppingBag className="w-5 h-5 text-amber-400" />
           <h3 className="font-bold text-white text-sm">Canlı Sevk, Kurye Atama & Sipariş Durum Kontrolü</h3>
         </div>
-        <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1.5 bg-emerald-950/40 px-3 py-1 rounded-full border border-emerald-900/40">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-          Tam Yetkili Sevk Masası (%100 Canlı)
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {arsivlenebilirAktifSayisi > 0 && (
+            <>
+              <button
+                type="button"
+                disabled={arsivTemizleniyor}
+                onClick={() => firestoreArsivTemizle(120)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-purple-200 text-xs font-bold disabled:opacity-50 cursor-pointer"
+                title="MariaDB'ye arşivlenmiş ve en az 2 saat (120 dk) geçmiş aktif Firestore siparişlerini temizler"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-amber-400" />
+                <span>{arsivTemizleniyor ? 'Temizleniyor...' : `2+ Saat Eski Temizle (${arsivlenebilirAktifSayisi})`}</span>
+              </button>
+              <button
+                type="button"
+                disabled={arsivTemizleniyor}
+                onClick={() => firestoreArsivTemizle(60)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold disabled:opacity-50 cursor-pointer"
+                title="En az 1 saat (60 dk) geçmiş tamamlanan aktif Firestore siparişlerini MariaDB kontrolünden sonra temizler"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>1+ Saat Eski Temizle</span>
+              </button>
+            </>
+          )}
+          <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1.5 bg-emerald-950/40 px-3 py-1 rounded-full border border-emerald-900/40">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+            Tam Yetkili Sevk Masası (%100 Canlı)
+          </span>
+        </div>
       </div>
+
+      {arsivMesaji && (
+        <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{arsivMesaji}</span>
+          <button type="button" onClick={() => setArsivMesaji(null)} className="text-emerald-300 hover:text-white cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {islemHatasi && (
         <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-500/60 text-rose-200 text-xs font-bold flex items-center justify-between gap-2">
