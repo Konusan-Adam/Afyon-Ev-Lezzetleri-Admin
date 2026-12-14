@@ -9,6 +9,7 @@ import {
   sesMotorunuUyandir,
   sesMotoruCalisiyorMu,
 } from './Android/ZilSesiOynatici';
+import { tamamlananListedenEskileriTemizle } from './SiparisVeOdeme/siparisArsivServisi';
 
 // Sayfa yenilemelerinde veya bileşen unmount/mount anlarında aynı siparişin tekrar çalmasını önleyen modül hafızası
 const calinanSiparisKimlikleri = new Set<string>();
@@ -60,6 +61,7 @@ export function usePatronCanliAlarmMerkezi() {
           if (id) calinanSiparisKimlikleri.add(id);
         });
         ilkSiparisYuklendiRef.current = true;
+        void tamamlananListedenEskileriTemizle('siparisler', siparisListesi, 180);
         return;
       }
 

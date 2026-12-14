@@ -17,19 +17,36 @@ export interface HibritVeritabaniTeshisRaporu {
     yemekler: boolean;
     kategoriler: boolean;
     tamamlanan_siparisler: boolean;
+    canli_trafik: boolean;
   };
   firebaseCanliSonuclari: {
     siparisler: boolean;
     sube_siparisleri: boolean;
     kacirilan_siparisler: boolean;
     patron_bildirimleri: boolean;
-    canli_trafik: boolean;
   };
 }
 
-let onbelleklenmisTeshisRaporu: HibritVeritabaniTeshisRaporu | null = null;
-let sonTeshisZamaniMs = 0;
-const TESHIS_ONBELLEK_SURESI_MS = 10 * 60 * 1000; // 10 dakika
+const TESHIS_OTURUM_ANAHTARI = 'afyon_hibrit_teshis_raporu_v1';
+const TESHIS_ONBELLEK_SURESI_MS = 60 * 60 * 1000; // 60 dakika
+
+function oturumdanTeshisOku(): { rapor: HibritVeritabaniTeshisRaporu; zamanMs: number } | null {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const ham = sessionStorage.getItem(TESHIS_OTURUM_ANAHTARI);
+    if (!ham) return null;
+    const cozumlenen = JSON.parse(ham);
+    if (cozumlenen?.rapor && Number.isFinite(cozumlenen?.zamanMs)) {
+      if (Date.now() - cozumlenen.zamanMs < TESHIS_ONBELLEK_SURESI_MS) {
+        return cozumlenen;
+      }
+    }
+  } catch {}
+  return null;
+}
+
+let onbelleklenmisTeshisRaporu: HibritVeritabaniTeshisRaporu | null = oturumdanTeshisOku()?.rapor ?? null;
+let sonTeshisZamaniMs = oturumdanTeshisOku()?.zamanMs ?? 0;
 
 export const VeritabaniBaglantiPaneli: React.FC = () => {
   const [rapor, setRapor] = useState<HibritVeritabaniTeshisRaporu | null>(onbelleklenmisTeshisRaporu);
@@ -37,9 +54,18 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
 
   const testiCalistir = async (zorla = false) => {
     const simdi = Date.now();
-    if (!zorla && onbelleklenmisTeshisRaporu && simdi - sonTeshisZamaniMs < TESHIS_ONBELLEK_SURESI_MS) {
-      setRapor(onbelleklenmisTeshisRaporu);
-      return;
+    if (!zorla) {
+      const tazeOturum = oturumdanTeshisOku();
+      if (tazeOturum) {
+        onbelleklenmisTeshisRaporu = tazeOturum.rapor;
+        sonTeshisZamaniMs = tazeOturum.zamanMs;
+        setRapor(tazeOturum.rapor);
+        return;
+      }
+      if (onbelleklenmisTeshisRaporu && simdi - sonTeshisZamaniMs < TESHIS_ONBELLEK_SURESI_MS) {
+        setRapor(onbelleklenmisTeshisRaporu);
+        return;
+      }
     }
 
     setTestEdiliyor(true);
@@ -71,17 +97,17 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
       const yemOk = await mariaKolTestEt('yemekler');
       const katOk = await mariaKolTestEt('kategoriler');
       const tamOk = await mariaKolTestEt('tamamlanan_siparisler');
+      const trafikOk = await mariaKolTestEt('canli_trafik');
 
-      const [sipOk, subeSipOk, kacirilanOk, patBildOk, trafikOk] = await Promise.all([
+      const [sipOk, subeSipOk, kacirilanOk, patBildOk] = await Promise.all([
         fbTekKayitTestEt('siparisler'),
         fbTekKayitTestEt('sube_siparisleri'),
         fbTekKayitTestEt('kacirilan_siparisler'),
         fbTekKayitTestEt('patron_bildirimleri'),
-        fbTekKayitTestEt('canli_trafik'),
       ]);
 
-      const mariaDbBagli = saglikOk && (mutOk || yemOk || katOk || tamOk);
-      const firebaseBagli = sipOk || subeSipOk || kacirilanOk || patBildOk || trafikOk;
+      const mariaDbBagli = saglikOk && (mutOk || yemOk || katOk || tamOk || trafikOk);
+      const firebaseBagli = sipOk || subeSipOk || kacirilanOk || patBildOk;
       const hepsiBagli = mariaDbBagli && firebaseBagli;
 
       const yeniRapor: HibritVeritabaniTeshisRaporu = {
@@ -90,7 +116,7 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
         firebaseBagli,
         projeAdi: aktifProjeEtiketi,
         mesaj: hepsiBagli
-          ? 'Hibrit mimari aktif: Katalog & arşiv MariaDB, 10 anlık canlı akış Firebase Firestore üzerinde çalışıyor.'
+          ? 'Hibrit mimari aktif: Katalog, arşiv & canlı trafik MariaDB, anlık sipariş akışları Firebase Firestore üzerinde çalışıyor.'
           : mariaDbBagli
           ? 'MariaDB API aktif; Firebase canlı akışında kota veya erişim sınırlaması algılandı.'
           : 'Veritabanı erişiminde gecikme veya bağlantı uyarısı var.',
@@ -100,18 +126,24 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
           yemekler: yemOk,
           kategoriler: katOk,
           tamamlanan_siparisler: tamOk,
+          canli_trafik: trafikOk,
         },
         firebaseCanliSonuclari: {
           siparisler: sipOk,
           sube_siparisleri: subeSipOk,
           kacirilan_siparisler: kacirilanOk,
           patron_bildirimleri: patBildOk,
-          canli_trafik: trafikOk,
         },
       };
 
       onbelleklenmisTeshisRaporu = yeniRapor;
       sonTeshisZamaniMs = Date.now();
+      try {
+        sessionStorage.setItem(
+          TESHIS_OTURUM_ANAHTARI,
+          JSON.stringify({ rapor: yeniRapor, zamanMs: sonTeshisZamaniMs })
+        );
+      } catch {}
       setRapor(yeniRapor);
     } catch {
       const hataRaporu: HibritVeritabaniTeshisRaporu = {
@@ -120,8 +152,8 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
         firebaseBagli: false,
         projeAdi: aktifProjeEtiketi,
         mesaj: 'Bağlantı testi sırasında beklenmeyen bir hata oluştu.',
-        mariaDbSonuclari: { saglik: false, mutfaklar: false, yemekler: false, kategoriler: false, tamamlanan_siparisler: false },
-        firebaseCanliSonuclari: { siparisler: false, sube_siparisleri: false, kacirilan_siparisler: false, patron_bildirimleri: false, canli_trafik: false },
+        mariaDbSonuclari: { saglik: false, mutfaklar: false, yemekler: false, kategoriler: false, tamamlanan_siparisler: false, canli_trafik: false },
+        firebaseCanliSonuclari: { siparisler: false, sube_siparisleri: false, kacirilan_siparisler: false, patron_bildirimleri: false },
       };
       setRapor(hataRaporu);
     } finally {

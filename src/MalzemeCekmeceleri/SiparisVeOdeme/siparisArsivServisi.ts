@@ -118,3 +118,80 @@ export async function tamamlananAktifSiparisleriTemizle(secenek?: {
 
   return { taranan, arsivlenen, temizlenen };
 }
+
+const devamEdenOtoTemizlikler = new Set<AktifSiparisKoleksiyonu>();
+const OTO_ARSIV_BEKLEME_MS = 60 * 60 * 1000;
+
+/**
+ * Canlı dinleyiciden ZATEN gelmiş olan belge listesini kullanarak (sıfır ekstra Firestore okuması ile)
+ * belirtilen süreyi aşmış tamamlanmış/iptal siparişleri MariaDB'ye doğrular/kaydeder ve Firestore'dan siler.
+ */
+export async function tamamlananListedenEskileriTemizle(
+  kol: AktifSiparisKoleksiyonu,
+  aktifBelgeler: any[],
+  enAzYasDakika = 180
+): Promise<number> {
+  if (!Array.isArray(aktifBelgeler) || aktifBelgeler.length === 0) return 0;
+  if (devamEdenOtoTemizlikler.has(kol)) return 0;
+
+  const beklemeAnahtari = `afyon_oto_arsiv_son_ms_${kol}`;
+  try {
+    const sonCalisma = Number(localStorage.getItem(beklemeAnahtari) || 0);
+    if (Date.now() - sonCalisma < OTO_ARSIV_BEKLEME_MS) return 0;
+  } catch {}
+
+  const simdiMs = Date.now();
+  const adaylar = aktifBelgeler
+    .filter((s) => {
+      if (!s?.id || !siparisTamamlandiMi(s)) return false;
+      const zamanMetni = String(s.guncellenme_tarihi || s.teslim_tarihi || s.olusturma_tarihi || '');
+      const ts = Date.parse(zamanMetni);
+      if (!Number.isFinite(ts)) return false;
+      return simdiMs - ts >= enAzYasDakika * 60_000;
+    })
+    .slice(0, 25);
+
+  if (adaylar.length === 0) return 0;
+
+  devamEdenOtoTemizlikler.add(kol);
+  try {
+    localStorage.setItem(beklemeAnahtari, String(simdiMs));
+  } catch {}
+
+  let temizlenen = 0;
+  try {
+    const adayIdler = adaylar.map((s) => String(s.id));
+    const mariaMevcutlar = await mariaDbSorgula<Record<string, any>>({
+      koleksiyon: 'tamamlanan_siparisler',
+      belge_idleri: adayIdler,
+      maks: 100,
+    });
+    const mariaIdSet = new Set((mariaMevcutlar || []).map((m) => String(m.id)));
+
+    for (const s of adaylar) {
+      const id = String(s.id);
+      if (!mariaIdSet.has(id)) {
+        const yazildi = await mariaDbBelgeKaydet(
+          'tamamlanan_siparisler',
+          id,
+          {
+            ...s,
+            id,
+            kaynak_koleksiyon: kol,
+            arsivlenme_tarihi: s.arsivlenme_tarihi || new Date().toISOString(),
+          },
+          true
+        );
+        if (!yazildi) continue;
+      }
+
+      const silindi = await belgeSil(kol, id);
+      if (silindi) temizlenen++;
+    }
+  } catch {
+  } finally {
+    devamEdenOtoTemizlikler.delete(kol);
+  }
+
+  return temizlenen;
+}

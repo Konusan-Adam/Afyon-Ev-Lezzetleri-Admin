@@ -1,16 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  collection,
-  query,
-  orderBy,
-  limit,
-  onSnapshot,
-  getDocs,
-  writeBatch,
-  doc,
-} from 'firebase/firestore';
-import { firebaseVeritabani, canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { yetkiliFetch } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
+import { mariaDbKoleksiyonGetir, mariaDbBelgeSil } from '@/src/veritabani/MariaDbServisi';
 import type {
   CanliTrafikRaporu,
   CanliZiyaretciOturumu,
@@ -19,7 +9,8 @@ import type {
 } from '@/src/VitrinOdasi/YonetimPaneli/TrafikIzleme/TrafikTipleri';
 
 const AKTIF_ESIK_MS = 95 * 1000;
-const SUNUCU_YENILEME_MS = 10_000;
+const YENILEME_ARALIGI_MS = 15_000;
+const MARIADB_TRAFIK_LIMITI = 60;
 
 function etkilesimleriBirlestir(ilk: string[] = [], ikinci: string[] = []): string[] {
   const kume = new Set<string>();
@@ -250,13 +241,15 @@ export function useCanliTrafikRaporu() {
   const [sonYenilemeMs, setSonYenilemeMs] = useState<number>(Date.now());
   const [simdiMs, setSimdiMs] = useState<number>(Date.now());
 
+  const sonPaylasimliOkumaMsRef = useRef<number>(0);
+
   const sunucudanGetir = useCallback(async () => {
     try {
       const yanit = await yetkiliFetch(`/api/trafik/rapor?t=${Date.now()}`, {
         cache: 'no-store',
       });
       if (!yanit.ok) {
-        setHata('Sunucu trafik verisi alınamadı, paylaşımlı kayıtlar gösteriliyor.');
+        setHata('Sunucu trafik verisi alınamadı, MariaDB kayıtları gösteriliyor.');
         return;
       }
       const veri = await yanit.json();
@@ -272,90 +265,93 @@ export function useCanliTrafikRaporu() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!canliFirebaseAktifMi()) return;
+  const paylasimliOturumlariGetir = useCallback(async (zorla = false) => {
+    if (!zorla && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const simdi = Date.now();
+    if (!zorla && simdi - sonPaylasimliOkumaMsRef.current < 10_000) return;
 
-    const sorgu = query(
-      collection(firebaseVeritabani, 'canli_trafik'),
-      orderBy('sonGorulmeMs', 'desc'),
-      limit(100)
-    );
-
-    const durdur = onSnapshot(
-      sorgu,
-      (snap) => {
-        const liste: CanliZiyaretciOturumu[] = [];
-        snap.docs.forEach((d) => {
-          const norm = oturumuNormallestir({ id: d.id, ...d.data() } as any, 'paylasimli');
-          if (norm) liste.push(norm);
-        });
-        setPaylasimliOturumlar(liste);
-        setYukleniyor(false);
-        setSonYenilemeMs(Date.now());
-      },
-      () => {
-        setYukleniyor(false);
-      }
-    );
-
-    return () => durdur();
+    sonPaylasimliOkumaMsRef.current = simdi;
+    try {
+      const mariaVeriler = await mariaDbKoleksiyonGetir<any>('canli_trafik', MARIADB_TRAFIK_LIMITI);
+      const liste: CanliZiyaretciOturumu[] = [];
+      (mariaVeriler || []).forEach((d) => {
+        const norm = oturumuNormallestir(d, 'paylasimli');
+        if (norm) liste.push(norm);
+      });
+      setPaylasimliOturumlar(liste);
+      setSonYenilemeMs(Date.now());
+    } catch {
+    } finally {
+      setYukleniyor(false);
+    }
   }, []);
 
   useEffect(() => {
-    sunucudanGetir();
-    const saatZamanlayici = setInterval(() => setSimdiMs(Date.now()), 5000);
-    if (!otomatikYenile) {
-      return () => clearInterval(saatZamanlayici);
+    void sunucudanGetir();
+    void paylasimliOturumlariGetir(true);
+
+    const saatZamanlayici = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        setSimdiMs(Date.now());
+      }
+    }, 5000);
+
+    const gorunurlukDinle = () => {
+      if (document.visibilityState === 'visible' && otomatikYenile) {
+        void sunucudanGetir();
+        void paylasimliOturumlariGetir(false);
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', gorunurlukDinle);
     }
-    const sunucuZamanlayici = setInterval(sunucudanGetir, SUNUCU_YENILEME_MS);
+
+    if (!otomatikYenile) {
+      return () => {
+        clearInterval(saatZamanlayici);
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', gorunurlukDinle);
+        }
+      };
+    }
+
+    // MariaDB api.php ve Express üzerinden 15 saniyede bir hafif çekim
+    const periyodikZamanlayici = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void sunucudanGetir();
+        void paylasimliOturumlariGetir(false);
+      }
+    }, YENILEME_ARALIGI_MS);
+
     return () => {
       clearInterval(saatZamanlayici);
-      clearInterval(sunucuZamanlayici);
+      clearInterval(periyodikZamanlayici);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', gorunurlukDinle);
+      }
     };
-  }, [otomatikYenile, sunucudanGetir]);
+  }, [otomatikYenile, sunucudanGetir, paylasimliOturumlariGetir]);
 
   const simdiYenile = useCallback(async () => {
     setYenileniyor(true);
     setSimdiMs(Date.now());
     try {
-      const gorevler: Promise<unknown>[] = [sunucudanGetir()];
-      if (canliFirebaseAktifMi()) {
-        const sorgu = query(
-          collection(firebaseVeritabani, 'canli_trafik'),
-          orderBy('sonGorulmeMs', 'desc'),
-          limit(100)
-        );
-        gorevler.push(
-          getDocs(sorgu).then((snap) => {
-            const liste: CanliZiyaretciOturumu[] = [];
-            snap.docs.forEach((d) => {
-              const norm = oturumuNormallestir({ id: d.id, ...d.data() } as any, 'paylasimli');
-              if (norm) liste.push(norm);
-            });
-            setPaylasimliOturumlar(liste);
-          })
-        );
-      }
-      await Promise.allSettled(gorevler);
+      await Promise.allSettled([sunucudanGetir(), paylasimliOturumlariGetir(true)]);
       setSonYenilemeMs(Date.now());
     } finally {
       setTimeout(() => setYenileniyor(false), 300);
     }
-  }, [sunucudanGetir]);
+  }, [sunucudanGetir, paylasimliOturumlariGetir]);
 
   const kayitlariTemizle = useCallback(async () => {
     setTemizleniyor(true);
     try {
       await yetkiliFetch('/api/trafik/temizle', { method: 'POST' }).catch(() => {});
-      if (canliFirebaseAktifMi()) {
-        const snap = await getDocs(
-          query(collection(firebaseVeritabani, 'canli_trafik'), limit(100))
+      const mariaVeriler = await mariaDbKoleksiyonGetir<any>('canli_trafik', 100);
+      if (Array.isArray(mariaVeriler) && mariaVeriler.length > 0) {
+        await Promise.allSettled(
+          mariaVeriler.map((d) => (d?.id ? mariaDbBelgeSil('canli_trafik', String(d.id)) : Promise.resolve(false)))
         );
-        if (!snap.empty) {
-          const batch = writeBatch(firebaseVeritabani);
-          snap.docs.forEach((d) => batch.delete(doc(firebaseVeritabani, 'canli_trafik', d.id)));
-          await batch.commit();
-        }
       }
       setPaylasimliOturumlar([]);
       await sunucudanGetir();

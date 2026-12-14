@@ -33,6 +33,35 @@ export interface PatronBildirimi {
 }
 
 const YEREL_PATRON_BILDIRIMLERI_KEY = 'afyon_patron_canli_bildirimler_v1';
+const SON_BILDIRIM_BUDAMA_KEY = 'afyon_son_bildirim_budama_ms';
+const BILDIRIM_BUDAMA_BEKLEME_MS = 60 * 60 * 1000;
+const MAKS_CANLI_BILDIRIM = 30;
+let bildirimBudamaCalisiyor = false;
+
+function eskiBildirimleriOtomatikBudamaYap(siraliBildirimler: PatronBildirimi[]): void {
+  if (!canliFirebaseAktifMi() || bildirimBudamaCalisiyor) return;
+  if (siraliBildirimler.length <= MAKS_CANLI_BILDIRIM) return;
+
+  try {
+    const sonBudama = Number(localStorage.getItem(SON_BILDIRIM_BUDAMA_KEY) || 0);
+    if (Date.now() - sonBudama < BILDIRIM_BUDAMA_BEKLEME_MS) return;
+    localStorage.setItem(SON_BILDIRIM_BUDAMA_KEY, String(Date.now()));
+  } catch {}
+
+  const fazlaliklar = siraliBildirimler
+    .slice(MAKS_CANLI_BILDIRIM)
+    .filter((b, indeks) => b?.id && (b.okundu_mu || indeks >= 15))
+    .slice(0, 25);
+
+  if (fazlaliklar.length === 0) return;
+
+  bildirimBudamaCalisiyor = true;
+  Promise.allSettled(fazlaliklar.map((b) => belgeSil('patron_bildirimleri', b.id)))
+    .catch(() => {})
+    .finally(() => {
+      bildirimBudamaCalisiyor = false;
+    });
+}
 
 import { sesMotorunuUyandir } from './Android/ZilSesiOynatici';
 
@@ -167,11 +196,12 @@ export const patronBildirimiEkle = (
 export const patronBildirimleriniOkunduIsaretle = (): void => {
   try {
     const mevcut = patronBildirimleriniGetir();
-    const guncel = mevcut.map(b => ({ ...b, okundu_mu: true }));
+    const okunmamislar = mevcut.filter((b) => !b.okundu_mu);
+    const guncel = mevcut.map((b) => ({ ...b, okundu_mu: true }));
     localStorage.setItem(YEREL_PATRON_BILDIRIMLERI_KEY, JSON.stringify(guncel));
     
-    if (canliFirebaseAktifMi()) {
-      guncel.forEach(b => {
+    if (canliFirebaseAktifMi() && okunmamislar.length > 0) {
+      okunmamislar.slice(0, 30).forEach((b) => {
         belgeKaydet('patron_bildirimleri', b.id, { okundu_mu: true }).catch(() => {});
       });
     }
@@ -248,10 +278,12 @@ export function usePatronBildirimleri() {
             }
 
             sirali.forEach(b => bilinenIdlerRef.current.add(b.id));
-            setBildirimler(sirali);
+            const tutulacak = sirali.slice(0, 50);
+            setBildirimler(tutulacak);
             try {
-              localStorage.setItem(YEREL_PATRON_BILDIRIMLERI_KEY, JSON.stringify(sirali));
+              localStorage.setItem(YEREL_PATRON_BILDIRIMLERI_KEY, JSON.stringify(tutulacak));
             } catch {}
+            eskiBildirimleriOtomatikBudamaYap(sirali);
           } else {
             ilkYuklemeBittiRef.current = true;
           }

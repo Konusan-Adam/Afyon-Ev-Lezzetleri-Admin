@@ -48,10 +48,18 @@ function firebaseAyariniOku(): FirebaseConfigDosyasi {
   return {};
 }
 
+const PHP_API_GIZLI_ANAHTARI =
+  process.env.VITE_PHP_API_GIZLI_ANAHTARI || '5v2rJMA9-afyonevlezzetleri-5v2rJMA9';
+
 export async function firestoreKasasiniYukle(): Promise<KasaVerisi | null> {
   try {
     const url = `${MARIADB_API_URL}?islem=belge_getir&koleksiyon=${encodeURIComponent(KASA_KOLEKSIYON)}&belge_id=${encodeURIComponent(KASA_BELGE_ID)}`;
-    const yanit = await fetch(url, { method: 'GET' });
+    const yanit = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
+      },
+    });
     if (!yanit.ok) return null;
     const json = (await yanit.json()) as { durum?: string; veri?: Record<string, any> | null };
     if (json?.durum !== 'basarili' || !json.veri) return null;
@@ -104,7 +112,10 @@ export async function firestoreKasasiniKaydet(veri: KasaVerisi): Promise<void> {
 
     await fetch(`${MARIADB_API_URL}?islem=belge_kaydet`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
+      },
       body: JSON.stringify({
         koleksiyon: KASA_KOLEKSIYON,
         belge_id: KASA_BELGE_ID,

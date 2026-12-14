@@ -92,6 +92,22 @@ interface PaylasimliDinleyiciKaydi {
 const DINLEYICI_BEKLEME_MS = 10000;
 const canliDinleyiciHavuzu = new Map<string, PaylasimliDinleyiciKaydi>();
 
+function canliDinlemeLimitiGetir(koleksiyonAdi: string): number {
+  switch (koleksiyonAdi) {
+    case 'patron_bildirimleri':
+      return 40;
+    case 'kacirilan_siparisler':
+      return 35;
+    case 'kurye_konumlari':
+      return 40;
+    case 'siparisler':
+    case 'sube_siparisleri':
+      return 50;
+    default:
+      return 50;
+  }
+}
+
 export function koleksiyonuCanliDinle<T>(
   koleksiyonAdi: string,
   geriCagirim: (veriler: T[]) => void,
@@ -140,7 +156,10 @@ export function koleksiyonuCanliDinle<T>(
     };
 
     try {
-      const canliSorgu = query(collection(firebaseVeritabani, koleksiyonAdi), limit(75));
+      const canliSorgu = query(
+        collection(firebaseVeritabani, koleksiyonAdi),
+        limit(canliDinlemeLimitiGetir(koleksiyonAdi))
+      );
       yeniKayit.durdur = onSnapshot(
         canliSorgu,
         (snap) => {

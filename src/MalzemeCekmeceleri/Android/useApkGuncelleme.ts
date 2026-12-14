@@ -187,7 +187,7 @@ export function useApkGuncelleme() {
         let surumHaritasi: Record<string, number> = {};
         let etkinRepo = zorlaRepo ? githubRepoNormalizeEt(zorlaRepo) : '';
         try {
-          const ayarVeri = await belgeGetir<Record<string, any>>(APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI);
+          const ayarVeri = await belgeGetir<Record<string, any>>(APK_AYAR_KOLEKSIYONU, APK_AYAR_BELGESI).catch(() => null);
           const hamHarita = ayarVeri?.surumHaritasi;
           if (hamHarita && typeof hamHarita === 'object') {
             for (const [k, v] of Object.entries(hamHarita as Record<string, unknown>)) {

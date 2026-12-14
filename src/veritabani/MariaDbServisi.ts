@@ -48,23 +48,38 @@ async function guvenliJsonOku(yanit: Response): Promise<Record<string, any> | nu
   }
 }
 
+const PHP_API_GIZLI_ANAHTARI = 
+  (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_PHP_API_GIZLI_ANAHTARI) ||
+  '5v2rJMA9-afyonevlezzetleri-5v2rJMA9';
+
 async function mariaDbPost(islem: string, govde: Record<string, unknown>): Promise<Record<string, any> | null> {
-  const yanit = await fetch(`${MARIADB_API_URL}?islem=${encodeURIComponent(islem)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(tanimsizAlanlariTemizle(govde)),
-  });
-  const json = await guvenliJsonOku(yanit);
-  if (!yanit.ok) {
-    return json || { durum: 'hata', mesaj: `HTTP ${yanit.status}` };
+  try {
+    const yanit = await fetch(`${MARIADB_API_URL}?islem=${encodeURIComponent(islem)}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
+      },
+      body: JSON.stringify(tanimsizAlanlariTemizle(govde)),
+    });
+    const json = await guvenliJsonOku(yanit);
+    if (!yanit.ok) {
+      return json || { durum: 'hata', mesaj: `HTTP ${yanit.status}` };
+    }
+    return json;
+  } catch (hata) {
+    console.warn(`MariaDB ${islem} post bağlantı uyarısı:`, hata);
+    return { durum: 'hata', mesaj: 'Sunucu bağlantı hatası' };
   }
-  return json;
 }
 
 export async function mariaDbSaglikKontrol(): Promise<MariaDbSaglikSonucu> {
   try {
     const yanit = await fetch(`${MARIADB_API_URL}?islem=saglik`, {
       method: 'GET',
+      headers: {
+        'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
+      },
       cache: 'no-store',
     });
     const json = await guvenliJsonOku(yanit);
@@ -95,7 +110,13 @@ export async function mariaDbKoleksiyonGetirDetayli<T>(
 ): Promise<MariaDbKoleksiyonSonucu<T>> {
   try {
     const url = `${MARIADB_API_URL}?islem=koleksiyon_getir&koleksiyon=${encodeURIComponent(koleksiyon)}&maks=${encodeURIComponent(String(maks))}`;
-    const yanit = await fetch(url, { method: 'GET', cache: 'no-store' });
+    const yanit = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
+      },
+      cache: 'no-store',
+    });
     const json = await guvenliJsonOku(yanit);
     if (yanit.ok && json?.durum === 'basarili' && Array.isArray(json.veriler)) {
       return { veriler: json.veriler as T[], hataOlustu: false };
@@ -118,7 +139,13 @@ export async function mariaDbBelgeGetirDetayli<T>(
 ): Promise<MariaDbBelgeSonucu<T>> {
   try {
     const url = `${MARIADB_API_URL}?islem=belge_getir&koleksiyon=${encodeURIComponent(koleksiyon)}&belge_id=${encodeURIComponent(belgeId)}`;
-    const yanit = await fetch(url, { method: 'GET', cache: 'no-store' });
+    const yanit = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
+      },
+      cache: 'no-store',
+    });
     const json = await guvenliJsonOku(yanit);
     if (yanit.ok && json?.durum === 'basarili') {
       return { veri: (json.veri as T | null) ?? null, baglantiHatasi: false };

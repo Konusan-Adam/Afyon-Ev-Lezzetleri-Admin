@@ -3,7 +3,11 @@ import { SubeSiparisi } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
 import { patronZilSesiCal, patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import { siparistenOtomatikBelgeKes } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
-import { siparisiTamamlananlaraArsivle, siparisTamamlandiMi } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/siparisArsivServisi';
+import {
+  siparisiTamamlananlaraArsivle,
+  siparisTamamlandiMi,
+  tamamlananListedenEskileriTemizle,
+} from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/siparisArsivServisi';
 import { mariaDbSorgula, mariaDbSubeStokIslem } from '@/src/veritabani/MariaDbServisi';
 
 function subeSiparisleriBirlestir(aktifListe: SubeSiparisi[], tamamlananListe: any[]): SubeSiparisi[] {
@@ -55,6 +59,7 @@ export function subeSiparisServisi(seciliSubeId?: string) {
           aktifler = Array.isArray(guncel) ? guncel : [];
           aktifFirestoreSetRef.current = new Set(aktifler.map((s) => String(s.id)));
           yayinla();
+          void tamamlananListedenEskileriTemizle('sube_siparisleri', aktifler, 180);
         },
         () => {
           if (!iptal) setYukleniyor(false);

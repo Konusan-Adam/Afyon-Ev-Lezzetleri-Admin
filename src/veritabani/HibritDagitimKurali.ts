@@ -14,7 +14,6 @@ export const FIREBASE_CANLI_KOLEKSIYONLAR = new Set<string>([
   'ortak_sepet_katilimcilari',
   'sepet_elemanlari',
   'patron_bildirimleri',
-  'canli_trafik',
 ]);
 
 export function firebaseCanliKoleksiyonMu(koleksiyonAdi: string): boolean {

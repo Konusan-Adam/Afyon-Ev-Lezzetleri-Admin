@@ -1,6 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { doc, setDoc } from 'firebase/firestore';
-import { firebaseVeritabani, canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
 import { apkSunucuAdresiniAl, yetkiliFetch } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import { istemciCihazBilgisiniAl, yonetimOturumKimligiAl } from './istemciCihazCozumle';
 import { aramaGirdisiniCozumle, tiklananElemanEtiketiniCozumle } from './tiklamaHedefiCozumle';
@@ -12,14 +10,6 @@ interface YonetimTrafikIzleyiciParametreleri {
 
 const NABIZ_ARALIGI_MS = 60_000;
 const ETKILESIM_PAKET_BEKLEME_MS = 6_500;
-
-function tanimsizlariTemizle(obj: Record<string, unknown>): Record<string, unknown> {
-  const temiz: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined) temiz[k] = v;
-  }
-  return temiz;
-}
 
 export function useYonetimTrafikIzleyici({
   sayfaBasligi,
@@ -39,7 +29,6 @@ export function useYonetimTrafikIzleyici({
   const guncelBilgiRef = useRef({ sayfaBasligi, kullaniciEtiketi });
   const paketZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sonTiklamaZamaniRef = useRef<{ metin: string; ms: number }>({ metin: '', ms: 0 });
-  const sonFirebaseYazmaMsRef = useRef<number>(0);
 
   guncelBilgiRef.current = { sayfaBasligi, kullaniciEtiketi };
 
@@ -67,7 +56,6 @@ export function useYonetimTrafikIzleyici({
       paketZamanlayiciRef.current = null;
     }
 
-    const simdi = Date.now();
     const hedefSayfa = (guncelBilgiRef.current.sayfaBasligi || '/admin').slice(0, 160);
     const cihazBilgisi = istemciCihazBilgisiniAl();
 
@@ -127,42 +115,6 @@ export function useYonetimTrafikIzleyici({
         body: sunucuYuku,
         keepalive: olay === 'cikis',
       }).catch(() => {});
-    }
-
-    const firebaseYazabilirMi =
-      canliFirebaseAktifMi() &&
-      (olay === 'giris' || olay === 'cikis' || simdi - sonFirebaseYazmaMsRef.current >= 30_000);
-
-    if (firebaseYazabilirMi) {
-      sonFirebaseYazmaMsRef.current = simdi;
-      const belge = tanimsizlariTemizle({
-        oturumId: oturumIdRef.current,
-        kaynak: 'yonetim',
-        tur: cihazBilgisi.tur,
-        botAdi: cihazBilgisi.botAdi,
-        durum: olay === 'cikis' ? 'cikti' : 'aktif',
-        ip: gercekIpRef.current,
-        cihaz: cihazBilgisi.cihaz,
-        tarayici: cihazBilgisi.tarayici,
-        isletimSistemi: cihazBilgisi.isletimSistemi,
-        ekran: cihazBilgisi.ekran,
-        dil: cihazBilgisi.dil,
-        sonSayfa: hedefSayfa,
-        gezilenSayfalar: gezilenSayfalarRef.current,
-        sonEtkilesim: sonEtkilesimMetniRef.current || `${hedefSayfa} görüntülendi`,
-        sonEtkilesimler: sonEtkilesimlerRef.current.slice(-25),
-        tiklamaSayisi: tiklamaSayisiRef.current,
-        geldigiYer,
-        kullaniciEtiketi: guncelBilgiRef.current.kullaniciEtiketi?.slice(0, 100),
-        userAgent: cihazBilgisi.userAgent,
-        ilkGirisMs: ilkGirisMsRef.current,
-        sonGorulmeMs: simdi,
-        cikisMs: olay === 'cikis' ? simdi : undefined,
-        sayfaSayisi: Math.max(1, sayfaSayisiRef.current),
-        istekSayisi: Math.max(1, istekSayisiRef.current),
-      });
-
-      setDoc(doc(firebaseVeritabani, 'canli_trafik', oturumIdRef.current), belge, { merge: true }).catch(() => {});
     }
   };
 

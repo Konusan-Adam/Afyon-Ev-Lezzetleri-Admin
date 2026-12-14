@@ -12,9 +12,9 @@ export const TrafikVitrinKurulumKutusu: React.FC = () => {
     (typeof window !== 'undefined' ? window.location.origin : '');
   const hedefUcu = `${tabanUrl}/api/trafik/bildir`;
 
-  const vitrinKomutu = `Ana Vitrin projesine telefon ve masaüstü ziyaretçilerinin hangi sayfaya girdiğini ve nereye tıkladığını Admin "Canlı Ziyaretçi & Bot" masasına kota dostu şekilde anlık gönderecek takip kancası ekle:
-1. Ortak Firestore koleksiyonu: "canli_trafik/{oturumId}" (uygulama zaten aynı Firebase DB'yi kullanıyor). Ek olarak erişilebilirse ${hedefUcu} adresine de POST text/plain at.
-2. Tüm sayfa geçişlerini, tıklanan buton/kart/mutfak/yemek isimlerini, sepete ekleme ve arama (şifre/telefon alanları hariç) işlemlerini hafızada biriktirip kota dostu şekilde 6-7 saniyede bir tek toplu yazım halinde (ve sayfa değişiminde / 60 sn nabızda / pagehide çıkışında) gönder.
+  const vitrinKomutu = `Ana Vitrin projesine telefon ve masaüstü ziyaretçilerinin hangi sayfaya girdiğini ve nereye tıkladığını Admin "Canlı Ziyaretçi & Bot" masasına kota dostu şekilde gönderecek takip kancası ekle:
+1. Uç Noktalar: Trafik bildirimlerini doğrudan MariaDB cPanel api.php (${tabanUrl ? tabanUrl + '/api/trafik/bildir' : 'api.php'}) ve/veya ${hedefUcu} adresine POST olarak gönder. Firestore "canli_trafik" koleksiyonu kota tüketimini sıfırlamak için tamamen devre dışı bırakılmıştır.
+2. Tüm sayfa geçişlerini, tıklanan buton/kart/mutfak/yemek isimlerini, sepete ekleme ve arama (şifre/telefon alanları hariç) işlemlerini hafızada biriktirip toplu gönder; sekme gizliyken (document.visibilityState === 'hidden') nabız atma.
 3. Gönderilecek alanlar (undefined gönderme):
    - oturumId ("vit_" + timestamp + random, yalnızca [a-zA-Z0-9_-])
    - kaynak: "vitrin", tur: "musteri" | "bot" | "supheli_bot", durum: "aktif" | "cikti"
