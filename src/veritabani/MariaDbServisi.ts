@@ -1,4 +1,4 @@
-import { MARIADB_API_URL } from './HibritDagitimKurali';
+import { MARIADB_API_URL, canliYoklamaKoleksiyonuMu } from './HibritDagitimKurali';
 
 export interface MariaDbKoleksiyonSonucu<T> {
   veriler: T[];
@@ -299,6 +299,7 @@ interface MariaDinleyiciHavuzuKaydi {
   aboneler: Set<MariaAbone>;
   ilkVeriAlindi: boolean;
   sonVeri: any[];
+  sonVeriImzasi?: string;
   sonHata: boolean;
   zamanlayici?: ReturnType<typeof setInterval>;
   kapatmaZamanlayici?: ReturnType<typeof setTimeout>;
@@ -306,7 +307,10 @@ interface MariaDinleyiciHavuzuKaydi {
   yukleniyor: boolean;
 }
 
-const POLLING_ARALIGI_MS = 25_000;
+const CANLI_POLLING_ARALIGI_MS = 1_500;
+const SABIT_POLLING_ARALIGI_MS = 15_000;
+const CANLI_OKUMA_LIMITI = 500;
+const SABIT_OKUMA_LIMITI = 2000;
 const HAVUZ_BEKLEME_MS = 10_000;
 const mariaDinleyiciHavuzu = new Map<string, MariaDinleyiciHavuzuKaydi>();
 
@@ -318,13 +322,24 @@ async function kaydiGuncelle(koleksiyonAdi: string, kayit: MariaDinleyiciHavuzuK
   if (sekmeGizliMi() || kayit.yukleniyor || kayit.aboneler.size === 0) return;
   kayit.yukleniyor = true;
   try {
-    const sonuc = await mariaDbKoleksiyonGetirDetayli<any>(koleksiyonAdi);
+    const maks = canliYoklamaKoleksiyonuMu(koleksiyonAdi) ? CANLI_OKUMA_LIMITI : SABIT_OKUMA_LIMITI;
+    const sonuc = await mariaDbKoleksiyonGetirDetayli<any>(koleksiyonAdi, maks);
     if (!sonuc.hataOlustu) {
-      kayit.sonVeri = sonuc.veriler;
-      kayit.ilkVeriAlindi = true;
+      let yeniImza = '';
+      try {
+        yeniImza = JSON.stringify(sonuc.veriler);
+      } catch {
+        yeniImza = String(Date.now());
+      }
+      const degistiMi = !kayit.ilkVeriAlindi || kayit.sonVeriImzasi !== yeniImza;
       kayit.sonHata = false;
-      for (const abone of [...kayit.aboneler]) {
-        if (abone.aktif) abone.veriCagirimi(sonuc.veriler);
+      if (degistiMi) {
+        kayit.sonVeri = sonuc.veriler;
+        kayit.sonVeriImzasi = yeniImza;
+        kayit.ilkVeriAlindi = true;
+        for (const abone of [...kayit.aboneler]) {
+          if (abone.aktif) abone.veriCagirimi(sonuc.veriler);
+        }
       }
     } else {
       kayit.sonHata = true;
@@ -396,11 +411,14 @@ export function mariaDbKoleksiyonuCanliDinle<T>(
       sonHata: false,
       yukleniyor: false,
     };
+    const aralikMs = canliYoklamaKoleksiyonuMu(koleksiyonAdi)
+      ? CANLI_POLLING_ARALIGI_MS
+      : SABIT_POLLING_ARALIGI_MS;
     yeniKayit.zamanlayici = setInterval(() => {
       if (!sekmeGizliMi()) {
         void kaydiGuncelle(koleksiyonAdi, yeniKayit);
       }
-    }, POLLING_ARALIGI_MS);
+    }, aralikMs);
     mariaDinleyiciHavuzu.set(koleksiyonAdi, yeniKayit);
     kayit = yeniKayit;
     if (!sekmeGizliMi()) {

@@ -1,36 +1,33 @@
 import React, { useState, useEffect } from 'react';
-import { RefreshCw, CheckCircle2, ShieldCheck, Flame, Database } from 'lucide-react';
-import { collection, getDocs, limit, query } from 'firebase/firestore';
-import { canliFirebaseAktifMi, firebaseVeritabani } from '@/src/veritabani/FirebaseIstemcisi';
+import { RefreshCw, CheckCircle2, ShieldCheck, Database, Activity } from 'lucide-react';
 import { mariaDbKoleksiyonGetirDetayli, mariaDbSaglikKontrol } from '@/src/veritabani/MariaDbServisi';
-import firebaseConfig from '../../../firebase-applet-config.json';
 
-export interface HibritVeritabaniTeshisRaporu {
+export interface MariaDbTeshisRaporu {
   bagliMi: boolean;
   mariaDbBagli: boolean;
-  firebaseBagli: boolean;
-  projeAdi: string;
   mesaj: string;
-  mariaDbSonuclari: {
+  kaliciKatmanSonuclari: {
     saglik: boolean;
     mutfaklar: boolean;
     yemekler: boolean;
     kategoriler: boolean;
     tamamlanan_siparisler: boolean;
-    canli_trafik: boolean;
   };
-  firebaseCanliSonuclari: {
+  canliYoklamaSonuclari: {
     siparisler: boolean;
     sube_siparisleri: boolean;
+    kurye_konumlari: boolean;
     kacirilan_siparisler: boolean;
     patron_bildirimleri: boolean;
+    ortak_sepetler: boolean;
+    canli_trafik: boolean;
   };
 }
 
-const TESHIS_OTURUM_ANAHTARI = 'afyon_hibrit_teshis_raporu_v1';
+const TESHIS_OTURUM_ANAHTARI = 'afyon_mariadb_teshis_raporu_v2';
 const TESHIS_ONBELLEK_SURESI_MS = 60 * 60 * 1000; // 60 dakika
 
-function oturumdanTeshisOku(): { rapor: HibritVeritabaniTeshisRaporu; zamanMs: number } | null {
+function oturumdanTeshisOku(): { rapor: MariaDbTeshisRaporu; zamanMs: number } | null {
   try {
     if (typeof sessionStorage === 'undefined') return null;
     const ham = sessionStorage.getItem(TESHIS_OTURUM_ANAHTARI);
@@ -45,11 +42,11 @@ function oturumdanTeshisOku(): { rapor: HibritVeritabaniTeshisRaporu; zamanMs: n
   return null;
 }
 
-let onbelleklenmisTeshisRaporu: HibritVeritabaniTeshisRaporu | null = oturumdanTeshisOku()?.rapor ?? null;
+let onbelleklenmisTeshisRaporu: MariaDbTeshisRaporu | null = oturumdanTeshisOku()?.rapor ?? null;
 let sonTeshisZamaniMs = oturumdanTeshisOku()?.zamanMs ?? 0;
 
 export const VeritabaniBaglantiPaneli: React.FC = () => {
-  const [rapor, setRapor] = useState<HibritVeritabaniTeshisRaporu | null>(onbelleklenmisTeshisRaporu);
+  const [rapor, setRapor] = useState<MariaDbTeshisRaporu | null>(onbelleklenmisTeshisRaporu);
   const [testEdiliyor, setTestEdiliyor] = useState<boolean>(false);
 
   const testiCalistir = async (zorla = false) => {
@@ -69,70 +66,67 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
     }
 
     setTestEdiliyor(true);
-    const aktifProjeEtiketi = firebaseConfig?.projectId
-      ? `${firebaseConfig.projectId}${firebaseConfig.firestoreDatabaseId ? ` (${firebaseConfig.firestoreDatabaseId})` : ''}`
-      : 'Yapılandırılmamış';
 
     try {
-      const fbAktif = canliFirebaseAktifMi();
-
-      const fbTekKayitTestEt = async (kolAdi: string): Promise<boolean> => {
-        if (!fbAktif) return false;
-        try {
-          await getDocs(query(collection(firebaseVeritabani, kolAdi), limit(1)));
-          return true;
-        } catch {
-          return false;
-        }
-      };
-
       const mariaKolTestEt = async (kolAdi: string): Promise<boolean> => {
         const res = await mariaDbKoleksiyonGetirDetayli(kolAdi, 1);
         return !res.hataOlustu;
       };
 
-      const saglik = await mariaDbSaglikKontrol();
-      const saglikOk = saglik.basarili;
-      const mutOk = await mariaKolTestEt('mutfaklar');
-      const yemOk = await mariaKolTestEt('yemekler');
-      const katOk = await mariaKolTestEt('kategoriler');
-      const tamOk = await mariaKolTestEt('tamamlanan_siparisler');
-      const trafikOk = await mariaKolTestEt('canli_trafik');
-
-      const [sipOk, subeSipOk, kacirilanOk, patBildOk] = await Promise.all([
-        fbTekKayitTestEt('siparisler'),
-        fbTekKayitTestEt('sube_siparisleri'),
-        fbTekKayitTestEt('kacirilan_siparisler'),
-        fbTekKayitTestEt('patron_bildirimleri'),
+      const [
+        saglik,
+        mutOk,
+        yemOk,
+        katOk,
+        tamOk,
+        sipOk,
+        subeSipOk,
+        kuryeOk,
+        kacirilanOk,
+        patBildOk,
+        ortakSepetOk,
+        trafikOk,
+      ] = await Promise.all([
+        mariaDbSaglikKontrol(),
+        mariaKolTestEt('mutfaklar'),
+        mariaKolTestEt('yemekler'),
+        mariaKolTestEt('kategoriler'),
+        mariaKolTestEt('tamamlanan_siparisler'),
+        mariaKolTestEt('siparisler'),
+        mariaKolTestEt('sube_siparisleri'),
+        mariaKolTestEt('kurye_konumlari'),
+        mariaKolTestEt('kacirilan_siparisler'),
+        mariaKolTestEt('patron_bildirimleri'),
+        mariaKolTestEt('ortak_sepetler'),
+        mariaKolTestEt('canli_trafik'),
       ]);
 
-      const mariaDbBagli = saglikOk && (mutOk || yemOk || katOk || tamOk || trafikOk);
-      const firebaseBagli = sipOk || subeSipOk || kacirilanOk || patBildOk;
-      const hepsiBagli = mariaDbBagli && firebaseBagli;
+      const saglikOk = saglik.basarili;
+      const mariaDbBagli =
+        saglikOk &&
+        (mutOk || yemOk || katOk || tamOk || sipOk || subeSipOk || kuryeOk || trafikOk);
 
-      const yeniRapor: HibritVeritabaniTeshisRaporu = {
-        bagliMi: mariaDbBagli || firebaseBagli,
+      const yeniRapor: MariaDbTeshisRaporu = {
+        bagliMi: mariaDbBagli,
         mariaDbBagli,
-        firebaseBagli,
-        projeAdi: aktifProjeEtiketi,
-        mesaj: hepsiBagli
-          ? 'Hibrit mimari aktif: Katalog, arşiv & canlı trafik MariaDB, anlık sipariş akışları Firebase Firestore üzerinde çalışıyor.'
-          : mariaDbBagli
-          ? 'MariaDB API aktif; Firebase canlı akışında kota veya erişim sınırlaması algılandı.'
-          : 'Veritabanı erişiminde gecikme veya bağlantı uyarısı var.',
-        mariaDbSonuclari: {
+        mesaj: mariaDbBagli
+          ? '%100 MariaDB PHP API aktif: Tüm koleksiyonlar (siparişler, kurye konumları, sepetler, bildirimler, canlı trafik) doğrudan MariaDB üzerinden çalışıyor. Firestore tamamen kapalı.'
+          : 'MariaDB API erişiminde gecikme veya bağlantı uyarısı var.',
+        kaliciKatmanSonuclari: {
           saglik: saglikOk,
           mutfaklar: mutOk,
           yemekler: yemOk,
           kategoriler: katOk,
           tamamlanan_siparisler: tamOk,
-          canli_trafik: trafikOk,
         },
-        firebaseCanliSonuclari: {
+        canliYoklamaSonuclari: {
           siparisler: sipOk,
           sube_siparisleri: subeSipOk,
+          kurye_konumlari: kuryeOk,
           kacirilan_siparisler: kacirilanOk,
           patron_bildirimleri: patBildOk,
+          ortak_sepetler: ortakSepetOk,
+          canli_trafik: trafikOk,
         },
       };
 
@@ -146,14 +140,26 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
       } catch {}
       setRapor(yeniRapor);
     } catch {
-      const hataRaporu: HibritVeritabaniTeshisRaporu = {
+      const hataRaporu: MariaDbTeshisRaporu = {
         bagliMi: false,
         mariaDbBagli: false,
-        firebaseBagli: false,
-        projeAdi: aktifProjeEtiketi,
-        mesaj: 'Bağlantı testi sırasında beklenmeyen bir hata oluştu.',
-        mariaDbSonuclari: { saglik: false, mutfaklar: false, yemekler: false, kategoriler: false, tamamlanan_siparisler: false, canli_trafik: false },
-        firebaseCanliSonuclari: { siparisler: false, sube_siparisleri: false, kacirilan_siparisler: false, patron_bildirimleri: false },
+        mesaj: 'MariaDB bağlantı testi sırasında beklenmeyen bir hata oluştu.',
+        kaliciKatmanSonuclari: {
+          saglik: false,
+          mutfaklar: false,
+          yemekler: false,
+          kategoriler: false,
+          tamamlanan_siparisler: false,
+        },
+        canliYoklamaSonuclari: {
+          siparisler: false,
+          sube_siparisleri: false,
+          kurye_konumlari: false,
+          kacirilan_siparisler: false,
+          patron_bildirimleri: false,
+          ortak_sepetler: false,
+          canli_trafik: false,
+        },
       };
       setRapor(hataRaporu);
     } finally {
@@ -165,7 +171,7 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
     void testiCalistir(false);
   }, []);
 
-  const aktifDurum = Boolean(rapor?.mariaDbBagli && rapor?.firebaseBagli);
+  const aktifDurum = Boolean(rapor?.mariaDbBagli);
 
   return (
     <div className="bg-[#180A1F] border border-[#3E1646] rounded-2xl p-4 sm:p-6 space-y-4">
@@ -174,23 +180,21 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${
             aktifDurum ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
           }`}>
-            <Flame className="w-5 h-5" />
+            <Database className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-white font-bold text-sm sm:text-base">Hibrit Veritabanı Teşhis Paneli (MariaDB + Firebase)</h3>
+              <h3 className="text-white font-bold text-sm sm:text-base">MariaDB Veritabanı Teşhis Paneli (%100 PHP API)</h3>
               <span className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold border ${
                 aktifDurum
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                  : rapor?.mariaDbBagli
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                   : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
               }`}>
-                {aktifDurum ? '🟢 HİBRİT SİSTEM AKTİF' : rapor?.mariaDbBagli ? '🟡 MARIADB AKTİF / FİREBASE KISITLI' : '🔴 BAĞLANTI UYARISI'}
+                {aktifDurum ? '🟢 %100 MARIADB AKTİF (FİREBASE KAPALI)' : '🔴 MARIADB BAĞLANTI UYARISI'}
               </span>
             </div>
             <p className="text-xs text-purple-300 mt-0.5">
-              Katalog, kullanıcı, finans ve arşiv MariaDB sunucusunda; yalnızca anlık canlı akışlar Firebase Firestore üzerinde çalışır.
+              Tüm koleksiyonlar doğrudan cPanel MariaDB api.php üzerinden çalışır; canlı ekranlar sekme gizliyken duran 8 sn hafif yoklama kullanır.
             </p>
           </div>
         </div>
@@ -218,18 +222,18 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
               <span>{rapor.mesaj}</span>
             </div>
             <div className="text-[11px] opacity-80 mt-1 flex flex-wrap gap-x-4 gap-y-1">
-              <span>MariaDB API: <span className="font-mono text-white font-bold">api.afyonevlezzetleri.com.tr</span></span>
-              <span>Canlı Firebase Projesi: <span className="font-mono text-white font-bold">{rapor.projeAdi}</span></span>
+              <span>MariaDB API: <span className="font-mono text-white font-bold">api.afyonevlezzetleri.com.tr/api.php</span></span>
+              <span>Firestore Kota Kullanımı: <span className="font-mono text-emerald-300 font-bold">0 (Tamamen Devre Dışı)</span></span>
             </div>
           </div>
 
           <div className="space-y-2">
             <div className="text-[11px] font-bold text-purple-300 flex items-center gap-1.5">
               <Database className="w-3.5 h-3.5 text-emerald-400" />
-              <span>MariaDB Kalıcı Katman (Katalog, Finans, Arşiv)</span>
+              <span>MariaDB Katalog ve Arşiv Katmanı</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              {Object.entries(rapor.mariaDbSonuclari).map(([alan, ok]) => (
+              {Object.entries(rapor.kaliciKatmanSonuclari).map(([alan, ok]) => (
                 <div key={alan} className="bg-[#240D2F] border border-[#3E1646] rounded-xl p-3 flex items-center justify-between">
                   <span className="text-xs text-purple-200 font-semibold truncate mr-1">{alan}</span>
                   <span className={`text-[10px] px-2 py-0.5 rounded font-bold shrink-0 ${
@@ -244,17 +248,17 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
 
           <div className="space-y-2">
             <div className="text-[11px] font-bold text-purple-300 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-400" />
-              <span>Firebase Canlı Katman (Anlık Akışlar)</span>
+              <Activity className="w-3.5 h-3.5 text-emerald-400" />
+              <span>MariaDB Canlı Operasyon Katmanı (8 sn Akıllı Yoklama)</span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              {Object.entries(rapor.firebaseCanliSonuclari).map(([koleksiyon, ok]) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {Object.entries(rapor.canliYoklamaSonuclari).map(([koleksiyon, ok]) => (
                 <div key={koleksiyon} className="bg-[#240D2F] border border-[#3E1646] rounded-xl p-3 flex items-center justify-between">
                   <span className="text-xs text-purple-200 font-semibold truncate mr-1">{koleksiyon}</span>
                   <span className={`text-[10px] px-2 py-0.5 rounded font-bold shrink-0 ${
-                    ok ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-300'
+                    ok ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-300'
                   }`}>
-                    {ok ? 'Canlı' : 'Kota/Beklemede'}
+                    {ok ? 'Aktif (MariaDB)' : 'Hata'}
                   </span>
                 </div>
               ))}

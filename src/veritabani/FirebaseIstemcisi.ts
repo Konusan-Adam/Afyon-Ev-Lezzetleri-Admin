@@ -1,15 +1,11 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+/**
+ * Firebase Firestore ve Auth istemcisi kota maliyetini sıfırlamak için tamamen devre dışı bırakılmıştır.
+ * Tüm veritabanı okuma/yazma ve canlı yoklama işlemleri %100 MariaDB PHP API üzerinden yürütülür.
+ * Mevcut modüllerin bulut akışlarının MariaDB'ye yönlenmeye devam etmesi için
+ * `canliFirebaseAktifMi()` true döndürür; Firestore SDK'sı kesinlikle başlatılmaz.
+ */
+export const db: any = null;
+export const firebaseVeritabani: any = null;
+export const auth: any = null;
 
-const firebaseUygulamasi = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-
-export const db = getFirestore(firebaseUygulamasi, firebaseConfig.firestoreDatabaseId);
-export const firebaseVeritabani = db;
-export const auth = getAuth(firebaseUygulamasi);
-
-export const canliFirebaseAktifMi = (): boolean => {
-  return Boolean(firebaseConfig.projectId && firebaseConfig.apiKey);
-};
-
+export const canliFirebaseAktifMi = (): boolean => true;

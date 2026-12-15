@@ -102,7 +102,7 @@ export const YonetimKacirilanSiparisler: React.FC = () => {
           <div className="flex items-center gap-2 self-stretch sm:self-auto justify-end">
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-900/60 border border-purple-700/60 text-purple-200 text-xs font-semibold">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              Canlı Firestore Dinleniyor
+              Canlı MariaDB Dinleniyor (8 sn)
             </span>
           </div>
         </div>

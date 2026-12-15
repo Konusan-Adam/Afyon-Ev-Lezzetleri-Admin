@@ -40,7 +40,7 @@ export function firestoreHataBilgisiOlustur(
       emailVerified: aktifKullanici?.emailVerified ?? null,
       isAnonymous: aktifKullanici?.isAnonymous ?? null,
       tenantId: aktifKullanici?.tenantId ?? null,
-      providerInfo: aktifKullanici?.providerData?.map((p) => ({
+      providerInfo: aktifKullanici?.providerData?.map((p: any) => ({
         providerId: p.providerId,
         email: p.email,
       })) || [],

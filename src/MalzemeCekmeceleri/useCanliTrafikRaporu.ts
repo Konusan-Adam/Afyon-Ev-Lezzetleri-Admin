@@ -9,8 +9,8 @@ import type {
 } from '@/src/VitrinOdasi/YonetimPaneli/TrafikIzleme/TrafikTipleri';
 
 const AKTIF_ESIK_MS = 95 * 1000;
-const YENILEME_ARALIGI_MS = 15_000;
-const MARIADB_TRAFIK_LIMITI = 60;
+const YENILEME_ARALIGI_MS = 1_500;
+const MARIADB_TRAFIK_LIMITI = 150;
 
 function etkilesimleriBirlestir(ilk: string[] = [], ikinci: string[] = []): string[] {
   const kume = new Set<string>();
@@ -268,7 +268,7 @@ export function useCanliTrafikRaporu() {
   const paylasimliOturumlariGetir = useCallback(async (zorla = false) => {
     if (!zorla && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const simdi = Date.now();
-    if (!zorla && simdi - sonPaylasimliOkumaMsRef.current < 10_000) return;
+    if (!zorla && simdi - sonPaylasimliOkumaMsRef.current < 1_000) return;
 
     sonPaylasimliOkumaMsRef.current = simdi;
     try {
@@ -315,7 +315,7 @@ export function useCanliTrafikRaporu() {
       };
     }
 
-    // MariaDB api.php ve Express üzerinden 15 saniyede bir hafif çekim
+    // MariaDB api.php ve Express üzerinden 8 saniyede bir hafif çekim
     const periyodikZamanlayici = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         void sunucudanGetir();

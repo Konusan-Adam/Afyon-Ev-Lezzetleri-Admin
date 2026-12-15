@@ -47,10 +47,10 @@ export const YonetimFooter: React.FC = () => {
     const basarili = await footerAyariniFirestoreKaydet(ayar);
     setKaydediliyor(false);
     if (basarili) {
-      setBasariliMesaji('Footer ayarları Firestore veritabanına kaydedildi ve canlı vitrine yansıtıldı!');
+      setBasariliMesaji('Footer ayarları MariaDB veritabanına kaydedildi ve canlı vitrine yansıtıldı!');
       setTimeout(() => setBasariliMesaji(null), 3500);
     } else {
-      setHataMesaji('Firestore kaydı sırasında bir hata oluştu. Lütfen bağlantıyı kontrol edip tekrar deneyin.');
+      setHataMesaji('MariaDB kaydı sırasında bir hata oluştu. Lütfen bağlantıyı kontrol edip tekrar deneyin.');
     }
   };
 
@@ -62,10 +62,10 @@ export const YonetimFooter: React.FC = () => {
     const basarili = await footerAyariniFirestoreKaydet(VARSAYILAN_FOOTER_AYARI);
     setKaydediliyor(false);
     if (basarili) {
-      setBasariliMesaji('Fabrika ayarlarına dönüldü ve Firestore güncellendi.');
+      setBasariliMesaji('Fabrika ayarlarına dönüldü ve MariaDB güncellendi.');
       setTimeout(() => setBasariliMesaji(null), 3000);
     } else {
-      setHataMesaji('Fabrika ayarları Firestore’a kaydedilemedi.');
+      setHataMesaji('Fabrika ayarları MariaDB’ye kaydedilemedi.');
     }
   };
 
@@ -82,7 +82,7 @@ export const YonetimFooter: React.FC = () => {
             <h3 className="font-extrabold text-white text-base flex items-center gap-2 flex-wrap">
               <span>Footer (Alt Bilgi) Tam Kontrol Masası</span>
               <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-bold">
-                {yukleniyor ? 'Firestore Yükleniyor...' : '%100 Canlı Firestore'}
+                {yukleniyor ? 'MariaDB Yükleniyor...' : '%100 MariaDB Aktif'}
               </span>
             </h3>
             <p className="text-xs text-purple-300">
