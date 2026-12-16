@@ -16,8 +16,10 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -35,7 +37,9 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class MainActivity extends Activity {
@@ -45,6 +49,7 @@ public class MainActivity extends Activity {
     private static final int IZIN_ISTEK_KODU = 3401;
 
     private WebView webGorunumu;
+    private boolean sistemIzinleriSorulduMu = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -64,13 +69,14 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
 
-        bildirimIzniniKontrolEt();
+        tumZorunluIzinleriKontrolEtVeIste();
 
         webGorunumu = new WebView(this);
         WebSettings ayarlar = webGorunumu.getSettings();
         ayarlar.setJavaScriptEnabled(true);
         ayarlar.setDomStorageEnabled(true);
         ayarlar.setDatabaseEnabled(true);
+        ayarlar.setGeolocationEnabled(true);
         ayarlar.setAllowFileAccess(false);
         ayarlar.setAllowContentAccess(true);
         ayarlar.setMediaPlaybackRequiresUserGesture(false);
@@ -86,6 +92,21 @@ public class MainActivity extends Activity {
             public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
                 result.confirm();
                 return true;
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> {
+                    try {
+                        request.grant(request.getResources());
+                    } catch (Exception ignored) {
+                    }
+                });
+            }
+
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                callback.invoke(origin, true, false);
             }
         });
 
@@ -113,14 +134,70 @@ public class MainActivity extends Activity {
         webGorunumu.loadUrl("https://" + SANAL_ALAN_ADI + "/index.html");
     }
 
-    private void bildirimIzniniKontrolEt() {
+    private void tumZorunluIzinleriKontrolEtVeIste() {
+        List<String> eksikIzinler = new ArrayList<>();
+
         if (Build.VERSION.SDK_INT >= 33) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                try {
-                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, IZIN_ISTEK_KODU);
-                } catch (Exception ignored) {
-                }
+                eksikIzinler.add(Manifest.permission.POST_NOTIFICATIONS);
             }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                eksikIzinler.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            }
+            if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                eksikIzinler.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+            }
+        }
+
+        if (!eksikIzinler.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                requestPermissions(eksikIzinler.toArray(new String[0]), IZIN_ISTEK_KODU);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+
+        kritikSistemIzinleriniIste();
+    }
+
+    private void kritikSistemIzinleriniIste() {
+        if (sistemIzinleriSorulduMu) return;
+        sistemIzinleriSorulduMu = true;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                    Intent pilIntent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    pilIntent.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(pilIntent);
+                    return;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null && !nm.canUseFullScreenIntent()) {
+                    Intent tamEkranIntent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
+                    tamEkranIntent.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(tamEkranIntent);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == IZIN_ISTEK_KODU) {
+            kritikSistemIzinleriniIste();
         }
     }
 
@@ -313,8 +390,6 @@ public class MainActivity extends Activity {
                     }
                 } catch (Exception ignored) {
                 }
-            } else if (!"ozel".equals(seciliKimlik) && ozelDosya.exists()) {
-                // Hazir sese gecildiginde gereksiz ozel dosyayi koruyabilir veya bos birakabiliriz
             }
         }
 

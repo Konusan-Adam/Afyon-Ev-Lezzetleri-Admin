@@ -9,9 +9,9 @@
   "githubReleaseId": null,
   "minSdk": 24,
   "targetSdk": 34,
-  "boyutByte": 3288374,
-  "boyutMb": 3.14,
-  "sha256": "61cb8151f188ea1c75c2108c3b91297a44acaf41e8f8aabc7edfa51e4981e955",
+  "boyutByte": 3196419,
+  "boyutMb": 3.05,
+  "sha256": "d75e219a9808d7119b9aa4048d0dd23ddea8a42f9e76ba4a8c4935231f1c5eff",
   "imzaliMi": true,
   "imzaAraci": "apk_sign_ts",
   "imzaYontemleri": [
@@ -21,8 +21,8 @@
   ],
   "imzaBlokBoyutu": 3218,
   "derlemeModu": "mevcut-sablon-guncelleme",
-  "webDosyaSayisi": 32,
+  "webDosyaSayisi": 33,
   "gomuluApkSayisi": 0,
   "indirmeYolu": "/api/apk/indir/afyon-admin.apk",
-  "olusturmaTarihi": "2026-12-16T16:18:39.255Z"
+  "olusturmaTarihi": "2026-12-16T17:33:51.705Z"
 }
