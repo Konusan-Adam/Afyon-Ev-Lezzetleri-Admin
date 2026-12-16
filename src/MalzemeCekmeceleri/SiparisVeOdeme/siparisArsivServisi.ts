@@ -1,4 +1,4 @@
-import { belgeGetir, belgeSil, koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeGetir, belgeSil, koleksiyonGetir } from '@/src/veritabani/VeritabaniServisi';
 import { mariaDbBelgeKaydet, mariaDbSorgula } from '@/src/veritabani/MariaDbServisi';
 
 export type AktifSiparisKoleksiyonu = 'siparisler' | 'sube_siparisleri';

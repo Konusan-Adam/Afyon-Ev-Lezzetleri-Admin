@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useKomisyonYonetimi } from '@/src/MalzemeCekmeceleri/useKomisyonYonetimi';
 import { mutfaklariGetir } from '@/src/MalzemeCekmeceleri/Mutfak/mutfaklariGetir';
 import { KomisyonAyarTipi, MutfakTipi } from '@/src/veritabani/VeriTipleri';
-import { belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeKaydet, belgeSil } from '@/src/veritabani/VeritabaniServisi';
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';
 import { GenelKomisyonKarti } from './KomisyonBilesenleri/GenelKomisyonKarti';
 import { KomisyonKuralFormu } from './KomisyonBilesenleri/KomisyonKuralFormu';

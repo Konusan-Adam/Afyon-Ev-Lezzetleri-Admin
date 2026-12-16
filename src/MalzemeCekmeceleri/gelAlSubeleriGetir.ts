@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { GelAlSubesi, SubeStokTipi } from '@/src/veritabani/VeriTipleri';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/VeritabaniServisi';
 import { mariaDbSorgula } from '@/src/veritabani/MariaDbServisi';
 
 async function subeyeBagliStoklariSil(subeId: string): Promise<void> {

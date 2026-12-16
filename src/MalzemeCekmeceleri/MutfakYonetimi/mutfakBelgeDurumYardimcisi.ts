@@ -27,6 +27,18 @@ export function muafiyetBeyaniOku(belgeler: any, mutfak?: any): BeyanDurumu {
   return 'belirsiz';
 }
 
+export function gidaKayitBeyaniOku(belgeler: any, mutfak?: any): BeyanDurumu {
+  const hamBeyan = String(belgeler?.gidaKayitBeyan ?? mutfak?.gidaKayitBeyan ?? '').toLowerCase();
+  const varMiBayrak = belgeler?.gidaKayitVarMi ?? mutfak?.gidaKayitVarMi;
+  if (varMiBayrak === false || ALACAGIM_DEGERLER.has(hamBeyan)) {
+    return 'alacagim';
+  }
+  if (varMiBayrak === true || Boolean(belgeler?.gidaKayitNo) || Boolean(belgeler?.gidaKayitBelgeGorseliUrl)) {
+    return 'var';
+  }
+  return 'belirsiz';
+}
+
 export function hijyenGercektenOnayliMi(mutfak: { hijyen_onayli_mi?: boolean; belgeler?: any }): boolean {
   const beyan = hijyenBeyaniOku(mutfak.belgeler, mutfak);
   if (beyan === 'alacagim') return false;
@@ -41,4 +53,12 @@ export function muafiyetGercektenOnayliMi(mutfak: { esnaf_muafiyet_onayli_mi?: b
   const durum = String(mutfak.belgeler?.muafiyetOnayDurumu ?? '').toLowerCase();
   if (GECERSIZ_DURUMLAR.has(durum)) return false;
   return Boolean(mutfak.esnaf_muafiyet_onayli_mi);
+}
+
+export function gidaKayitGercektenOnayliMi(mutfak: { gida_kayit_onayli_mi?: boolean; belgeler?: any }): boolean {
+  const beyan = gidaKayitBeyaniOku(mutfak.belgeler, mutfak);
+  if (beyan === 'alacagim') return false;
+  const durum = String(mutfak.belgeler?.gidaKayitOnayDurumu ?? '').toLowerCase();
+  if (GECERSIZ_DURUMLAR.has(durum)) return false;
+  return Boolean(mutfak.gida_kayit_onayli_mi);
 }

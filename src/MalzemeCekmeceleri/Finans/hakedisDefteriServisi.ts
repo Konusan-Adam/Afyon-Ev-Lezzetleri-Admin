@@ -1,5 +1,5 @@
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { belgeGetir, belgeKaydet, koleksiyonGetir } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { belgeGetir, belgeKaydet, koleksiyonGetir } from '@/src/veritabani/VeritabaniServisi';
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
 import { komisyonHesapla } from '@/src/MalzemeCekmeceleri/komisyonServisi';

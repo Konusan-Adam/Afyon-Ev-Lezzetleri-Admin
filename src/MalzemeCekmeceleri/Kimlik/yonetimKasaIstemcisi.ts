@@ -1,5 +1,4 @@
 import QRCode from 'qrcode';
-import firebaseConfig from '../../../firebase-applet-config.json';
 import {
   mariaDbBelgeGetirDetayli,
   mariaDbBelgeKaydet,
@@ -11,6 +10,7 @@ const PBKDF2_TUR = 150_000;
 const BASE32_ALFABE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const KASA_KOLEKSIYON = 'yonetim_guvenlik_kasasi';
 const KASA_BELGE_ID = 'super_admin';
+const KASA_TOHUM_PROJE_KIMLIGI = 'tfy-smart-fishing-511521';
 
 export interface IstemciKasaVerisi {
   id: string;
@@ -106,7 +106,7 @@ export async function istemciSifreDogrula(sifre: string, tuz: string, beklenenOz
 
 async function v2AnahtarAl(telefon: string, sifreTuzu: string): Promise<CryptoKey> {
   const enc = new TextEncoder();
-  const tohum = `${firebaseConfig.projectId || 'afyon'}:${telefon}:${sifreTuzu}`;
+  const tohum = `${KASA_TOHUM_PROJE_KIMLIGI}:${telefon}:${sifreTuzu}`;
   const hamAnahtar = await window.crypto.subtle.digest('SHA-256', enc.encode(tohum));
   return window.crypto.subtle.importKey('raw', hamAnahtar, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
@@ -224,7 +224,7 @@ async function kasaDetayliOku(): Promise<{
   return { kasa: sonuc.veri, baglantiHatasi: sonuc.baglantiHatasi };
 }
 
-export async function firestoreKasaOku(): Promise<IstemciKasaVerisi | null> {
+export async function kasaOku(): Promise<IstemciKasaVerisi | null> {
   const { kasa } = await kasaDetayliOku();
   return kasa;
 }
@@ -244,7 +244,7 @@ function profilUret(telefon: string) {
   };
 }
 
-export async function firestoreDurumGetir() {
+export async function kasaDurumGetir() {
   const { kasa, baglantiHatasi } = await kasaDetayliOku();
   if (baglantiHatasi) {
     return {
@@ -275,10 +275,10 @@ export async function firestoreDurumGetir() {
   };
 }
 
-export async function firestoreIlkKurulumYap(telefon: string, sifre: string) {
+export async function kasaIlkKurulumYap(telefon: string, sifre: string) {
   const { kasa: mevcut, baglantiHatasi } = await kasaDetayliOku();
   if (baglantiHatasi) {
-    return { basarili: false, hata: 'MariaDB güvenlik kasasına bağlanılamadı.' };
+    return { basarili: false, hata: 'MySQL güvenlik kasasına bağlanılamadı.' };
   }
   if (mevcut) {
     return { basarili: false, hata: 'Süper Admin hesabı zaten kurulu.' };
@@ -298,7 +298,7 @@ export async function firestoreIlkKurulumYap(telefon: string, sifre: string) {
   };
   const kaydedildi = await mariaDbBelgeKaydet(KASA_KOLEKSIYON, KASA_BELGE_ID, yeniKasa, true);
   if (!kaydedildi) {
-    return { basarili: false, hata: 'Yönetici kasası MariaDB sunucusuna kaydedilemedi.' };
+    return { basarili: false, hata: 'Yönetici kasası MySQL sunucusuna kaydedilemedi.' };
   }
   await apkYerelOturumuKaydet(temizTel, yeniKasa.sifreTuzu);
   return {
@@ -309,7 +309,7 @@ export async function firestoreIlkKurulumYap(telefon: string, sifre: string) {
   };
 }
 
-export async function firestoreGirisDogrula(
+export async function kasaGirisDogrula(
   telefon: string,
   sifre: string,
   secenek?: { totpKodu?: string; kurtarmaKodu?: string }
@@ -387,14 +387,14 @@ export async function firestoreGirisDogrula(
   };
 }
 
-export async function firestoreSifreSifirla(param: {
+export async function kasaSifreSifirla(param: {
   telefon: string;
   yeniSifre: string;
   mevcutSifre?: string;
   totpKodu?: string;
   kurtarmaKodu?: string;
 }): Promise<{ basarili: boolean; hata?: string }> {
-  const kasa = await firestoreKasaOku();
+  const kasa = await kasaOku();
   const temizTel = telefonuOnBirHaneliyeCevir(param.telefon);
   if (!kasa || kasa.telefon !== temizTel) {
     return { basarili: false, hata: 'Yetkisiz şifre sıfırlama denemesi.' };
@@ -440,8 +440,8 @@ export async function firestoreSifreSifirla(param: {
   return { basarili: true };
 }
 
-export async function firestoreTotpKurulumBaslat() {
-  const kasa = await firestoreKasaOku();
+export async function kasaTotpKurulumBaslat() {
+  const kasa = await kasaOku();
   if (!kasa) return { basarili: false, hata: 'Yönetici kasası bulunamadı.' };
   const gizliAnahtar = base32Uret(20);
   const etiket = encodeURIComponent(`AfyonEvLezzetleri:${kasa.telefon}`);
@@ -461,8 +461,8 @@ export async function firestoreTotpKurulumBaslat() {
   return { basarili: true, gizliAnahtar, qrVeriUrl };
 }
 
-export async function firestoreTotpKurulumOnayla(kod: string) {
-  const kasa = await firestoreKasaOku();
+export async function kasaTotpKurulumOnayla(kod: string) {
+  const kasa = await kasaOku();
   if (!kasa?.bekleyenTotpSifreli) return { basarili: false, hata: 'Aktif OTP kurulum oturumu bulunamadı.' };
   const bekleyenGizli = await v2Coz(kasa.bekleyenTotpSifreli, kasa.telefon, kasa.sifreTuzu);
   if (!(await totpDogrula(bekleyenGizli, kod))) {
@@ -492,8 +492,8 @@ export async function firestoreTotpKurulumOnayla(kod: string) {
   return { basarili: true, kurtarmaKodlari: duzKodlar };
 }
 
-export async function firestoreKritikOtpDogrula(kod: string) {
-  const kasa = await firestoreKasaOku();
+export async function kasaKritikOtpDogrula(kod: string) {
+  const kasa = await kasaOku();
   if (!kasa || !kasa.totpAktifMi) return { basarili: true, otpAtlandi: true };
   const gizli = await v2Coz(kasa.totpGizliSifreli, kasa.telefon, kasa.sifreTuzu);
   if (await totpDogrula(gizli, kod)) return { basarili: true, otpAtlandi: false };
@@ -518,18 +518,18 @@ export async function firestoreKritikOtpDogrula(kod: string) {
   return { basarili: false, hata: 'OTP veya kurtarma kodu hatalı.' };
 }
 
-export async function firestoreTotpAyarGuncelle(param: {
+export async function kasaTotpAyarGuncelle(param: {
   eylem?: 'kapat';
   kritikIslemOtpZorunlu?: boolean;
   kod?: string;
 }) {
-  const kasa = await firestoreKasaOku();
+  const kasa = await kasaOku();
   if (!kasa) return { basarili: false, hata: 'Yönetici kasası bulunamadı.' };
   const gizli = await v2Coz(kasa.totpGizliSifreli, kasa.telefon, kasa.sifreTuzu);
 
   if (param.eylem === 'kapat') {
     const dogru = (await totpDogrula(gizli, param.kod || '')) ||
-      (await firestoreKritikOtpDogrula(param.kod || '')).basarili;
+      (await kasaKritikOtpDogrula(param.kod || '')).basarili;
     if (!dogru) return { basarili: false, hata: 'OTP korumasını kapatmak için geçerli kod giriniz.' };
     const kayitOk = await mariaDbBelgeKaydet(
       KASA_KOLEKSIYON,
@@ -551,7 +551,7 @@ export async function firestoreTotpAyarGuncelle(param: {
   if (typeof param.kritikIslemOtpZorunlu === 'boolean' && kasa.totpAktifMi) {
     if (!param.kritikIslemOtpZorunlu) {
       const dogru = (await totpDogrula(gizli, param.kod || '')) ||
-        (await firestoreKritikOtpDogrula(param.kod || '')).basarili;
+        (await kasaKritikOtpDogrula(param.kod || '')).basarili;
       if (!dogru) return { basarili: false, hata: 'Kritik işlem OTP kilidini kapatmak için geçerli kod giriniz.' };
     }
     const kayitOk = await mariaDbBelgeKaydet(

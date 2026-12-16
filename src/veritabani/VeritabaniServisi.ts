@@ -1,14 +1,14 @@
-import { canliFirebaseAktifMi } from './FirebaseIstemcisi';
-import { canliYoklamaKoleksiyonuMu } from './HibritDagitimKurali';
 import {
+  canliYoklamaKoleksiyonuMu,
+  mariaDbAktifSiparisleriGetir,
   mariaDbBelgeGetir,
   mariaDbBelgeKaydet,
   mariaDbBelgeSil,
+  mariaDbFcmTokenKaydet,
   mariaDbKoleksiyonGetirDetayli,
   mariaDbKoleksiyonuCanliDinle,
+  mariaDbSiparisOlusturAtomik,
 } from './MariaDbServisi';
-
-export { canliFirebaseAktifMi };
 
 export interface KoleksiyonGetirSonucu<T> {
   veriler: T[];
@@ -30,8 +30,11 @@ function tanimsizAlanlariTemizle(obj: any): any {
 }
 
 function varsayilanOkumaLimiti(koleksiyonAdi: string): number {
-  return canliYoklamaKoleksiyonuMu(koleksiyonAdi) ? 150 : 1000;
+  return canliYoklamaKoleksiyonuMu(koleksiyonAdi) ? 500 : 1000;
 }
+
+export const canliVeritabaniAktifMi = (): boolean => true;
+export const canliFirebaseAktifMi = (): boolean => true;
 
 export async function koleksiyonGetirDetayli<T>(koleksiyonAdi: string): Promise<KoleksiyonGetirSonucu<T>> {
   const sonuc = await mariaDbKoleksiyonGetirDetayli<T>(koleksiyonAdi, varsayilanOkumaLimiti(koleksiyonAdi));
@@ -63,3 +66,9 @@ export async function belgeGetir<T>(koleksiyonAdi: string, belgeId: string): Pro
 export async function belgeSil(koleksiyonAdi: string, belgeId: string): Promise<boolean> {
   return mariaDbBelgeSil(koleksiyonAdi, belgeId);
 }
+
+export {
+  mariaDbAktifSiparisleriGetir,
+  mariaDbSiparisOlusturAtomik,
+  mariaDbFcmTokenKaydet,
+};

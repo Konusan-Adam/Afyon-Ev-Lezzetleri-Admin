@@ -13,6 +13,7 @@ export interface MutfakTipi {
   gorsel_url?: string;
   hijyen_onayli_mi?: boolean;
   esnaf_muafiyet_onayli_mi?: boolean;
+  gida_kayit_onayli_mi?: boolean;
   onayli_mi?: boolean;
   onay_durumu?: string;
   acik_mi?: boolean;

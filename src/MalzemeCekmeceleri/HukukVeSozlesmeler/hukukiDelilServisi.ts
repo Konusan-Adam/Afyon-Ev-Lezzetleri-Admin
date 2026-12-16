@@ -1,5 +1,5 @@
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 import { sha256MetinOzetiHesapla } from './hukukiDelilCiktiServisi';
 import { DamgaDurumu, HukukiIslemTuru, HukukiOnayLogu } from './tipler';
 

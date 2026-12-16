@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { TestSiparis } from '@/src/veritabani/GercekVeriYardimcisi';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import { tumSiparisleriCanliDinle, tumSiparisleriGetir } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 
 const SIPARIS_YEREL_DEPO_ANAHTARI = 'afyon_ev_lezzetleri_siparisleri_v1';

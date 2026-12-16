@@ -164,7 +164,7 @@ export const HakedisYonetimMerkezi: React.FC = () => {
                 tekilOnaylaAc={setSeciliTekil}
                 reddet={async (id) => {
                   const ok = await talepDurumGuncelle(id, 'reddedildi', 'IBAN veya TCKN doğrulaması yapılamadı.', false);
-                  if (!ok) bildirimVer('Talep reddedilemedi (Firestore hatası).');
+                  if (!ok) bildirimVer('Talep reddedilemedi (Veritabanı hatası).');
                 }} />
             ))}
           </div>
@@ -180,7 +180,7 @@ export const HakedisYonetimMerkezi: React.FC = () => {
               `${seciliTekil.mutfak_adi || seciliTekil.kurye_adi || 'Alıcı'} için ${seciliTekil.tutar.toLocaleString('tr-TR')} ₺ hakediş ödemesini onaylamak üzeresiniz.`,
               async () => {
                 const ok = await talepDurumGuncelle(id, 'odendi', not, true);
-                bildirimVer(ok ? 'Ödeme onaylandı ve Gider Pusulası Fatura Merkezi’ne işlendi.' : 'Ödeme Firestore’a kaydedilemedi.');
+                bildirimVer(ok ? 'Ödeme onaylandı ve Gider Pusulası Fatura Merkezi’ne işlendi.' : 'Ödeme veritabanına kaydedilemedi.');
               }
             );
           }}

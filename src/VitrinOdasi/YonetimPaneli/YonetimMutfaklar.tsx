@@ -27,8 +27,8 @@ import {
   type MutfakFiltreDurumu,
 } from './YonetimMutfaklar/MobilMutfakAracCubugu';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/VeritabaniServisi';
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';
 
 export interface MutfakYonlendirmeBilgisi {
@@ -351,6 +351,77 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
         hedefTipi: 'mutfak_vergi_muafiyet',
         mutfakAdi: hedefMutfak.ad || '',
         aksiyon: yeniMuafiyet ? 'muafiyet_onaylandi' : 'muafiyet_onayi_kaldirildi',
+      },
+    });
+  };
+
+  const gidaKayitDurumDegistir = async (mutfakId: string) => {
+    const { gidaKayitBeyaniOku, gidaKayitGercektenOnayliMi, hijyenGercektenOnayliMi, muafiyetGercektenOnayliMi } = await import('@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi');
+    const hedefMutfak = mutfakListesi.find(m => m.id === mutfakId);
+    if (!hedefMutfak) return;
+
+    const beyan = gidaKayitBeyaniOku(hedefMutfak.belgeler, hedefMutfak);
+    const hataliOnay = Boolean(hedefMutfak.gida_kayit_onayli_mi) && beyan === 'alacagim';
+    if (beyan === 'alacagim' && !hataliOnay) return;
+
+    const yeniGidaKayit = hataliOnay ? false : !gidaKayitGercektenOnayliMi(hedefMutfak);
+    const yeniBelgeDurum = yeniGidaKayit ? 'onaylandi' : beyan === 'alacagim' ? 'yuklenmedi' : 'reddedildi';
+    const yeniOnayli = Boolean(hedefMutfak.onayli_mi) || (yeniGidaKayit && hijyenGercektenOnayliMi(hedefMutfak) && muafiyetGercektenOnayliMi(hedefMutfak));
+    const yeniOnayDurumu = yeniOnayli ? 'onaylandi' : (hedefMutfak.onay_durumu || 'beklemede');
+    const guncelBelgeler = {
+      ...(hedefMutfak.belgeler || {}),
+      gidaKayitOnayDurumu: yeniBelgeDurum as any,
+    };
+
+    setMutfakListesi(onceki => onceki.map(m =>
+      m.id === mutfakId
+        ? {
+            ...m,
+            gida_kayit_onayli_mi: yeniGidaKayit,
+            onayli_mi: yeniOnayli,
+            onay_durumu: yeniOnayDurumu as any,
+            belgeler: guncelBelgeler as any,
+          }
+        : m
+    ));
+
+    if (seciliMutfakBelge?.id === mutfakId) {
+      setSeciliMutfakBelge(onceki => onceki ? {
+        ...onceki,
+        gida_kayit_onayli_mi: yeniGidaKayit,
+        onayli_mi: yeniOnayli,
+        onay_durumu: yeniOnayDurumu as any,
+        belgeler: guncelBelgeler as any,
+      } : null);
+    }
+
+    if (canliFirebaseAktifMi()) {
+      try {
+        await belgeKaydet('mutfaklar', mutfakId, {
+          gida_kayit_onayli_mi: yeniGidaKayit,
+          onayli_mi: yeniOnayli,
+          onay_durumu: yeniOnayDurumu,
+          belgeler: guncelBelgeler,
+        });
+        await belgeKaydet('kullanicilar', mutfakId, {
+          onayli_mi: yeniOnayli,
+          onay_durumu: yeniOnayDurumu,
+        });
+      } catch (err) {
+        console.warn('Mutfak gıda kayıt onay kaydetme hatası:', err);
+      }
+    }
+
+    void hukukiDelilDamgalaVeKaydet({
+      islemTuru: 'ozel_onay',
+      sozlesmeTuru: 'yetkili_hesap_onayi',
+      sozlesmeVersiyonu: '1.0.0',
+      ilgiliKayitId: mutfakId,
+      onaylandiMi: yeniGidaKayit,
+      ekDetay: {
+        hedefTipi: 'mutfak_gida_kayit_belgesi',
+        mutfakAdi: hedefMutfak.ad || '',
+        aksiyon: yeniGidaKayit ? 'gida_kayit_onaylandi' : 'gida_kayit_onayi_kaldirildi',
       },
     });
   };
@@ -774,6 +845,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
         onKapat={() => setSeciliMutfakBelge(null)}
         onHijyenDegistir={hijyenDurumDegistir}
         onMuafiyetDegistir={muafiyetDurumDegistir}
+        onGidaKayitDegistir={gidaKayitDurumDegistir}
       />
 
     </div>

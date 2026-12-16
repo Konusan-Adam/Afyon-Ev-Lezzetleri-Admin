@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Users, Search, Wallet, Phone, Mail, Plus, Trash2, Edit3, AlertTriangle, X } from 'lucide-react';
 import { TestMusteri } from '@/src/veritabani/GercekVeriYardimcisi';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import {
   koleksiyonuCanliDinle,
   belgeKaydet,
   belgeSil,
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 
 type MusteriKaydi = TestMusteri & { askida_mi?: boolean };
 

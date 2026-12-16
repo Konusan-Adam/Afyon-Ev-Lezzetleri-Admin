@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, belgeKaydet, belgeSil, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonGetir, belgeKaydet, belgeSil, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 
 export interface AltKategori {
   id: string;

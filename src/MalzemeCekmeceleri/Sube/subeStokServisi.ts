@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { GelAlSubesi, SubeStokTipi } from '@/src/veritabani/VeriTipleri';
-import { canliFirebaseAktifMi, belgeGetir, belgeKaydet, belgeSil, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi, belgeGetir, belgeKaydet, belgeSil, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 import { patronZilSesiCal, patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import { mariaDbSubeStokIslem, SubeStokKalem } from '@/src/veritabani/MariaDbServisi';
 

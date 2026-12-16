@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { LezzetDanismaniAyarlari, VARSAYILAN_DANISMAN_AYARLARI } from './LezzetDanismaniTipleri';
-import { belgeGetir, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeGetir, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 
 const YEREL_HAFIZA_ANAHTARI = 'afyon_lezzet_danismani_ayarlari';
 

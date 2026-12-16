@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 import {
   FooterAyar,
   footerAyarBirlestir,
@@ -23,7 +23,7 @@ function tanimsizlariTemizle(deger: unknown): unknown {
 export function useCanliFooterAyarlari() {
   const [ayar, setAyar] = useState<FooterAyar>(() => footerAyariniGetir());
   const [yukleniyor, setYukleniyor] = useState<boolean>(true);
-  const [firestoreBagli, setFirestoreBagli] = useState<boolean>(false);
+  const [veritabaniBagli, setVeritabaniBagli] = useState<boolean>(false);
 
   useEffect(() => {
     let aktif = true;
@@ -32,7 +32,7 @@ export function useCanliFooterAyarlari() {
       'genel_ayarlar',
       (belgeler) => {
         if (!aktif) return;
-        setFirestoreBagli(true);
+        setVeritabaniBagli(true);
         const veri = (belgeler || []).find((b) => b.id === 'footer_ayarlari');
         if (veri) {
           const birlesik = footerAyarBirlestir(veri as Partial<FooterAyar>);
@@ -62,7 +62,7 @@ export function useCanliFooterAyarlari() {
     };
   }, []);
 
-  const footerAyariniFirestoreKaydet = async (yeniAyar: FooterAyar): Promise<boolean> => {
+  const footerAyariniVeritabaninaKaydet = async (yeniAyar: FooterAyar): Promise<boolean> => {
     const guncelPaket = footerAyarBirlestir({
       ...yeniAyar,
       guncellenme_tarihi: new Date().toISOString(),
@@ -78,7 +78,7 @@ export function useCanliFooterAyarlari() {
   return {
     ayar,
     yukleniyor,
-    firestoreBagli,
-    footerAyariniFirestoreKaydet,
+    veritabaniBagli,
+    footerAyariniVeritabaninaKaydet,
   };
 }

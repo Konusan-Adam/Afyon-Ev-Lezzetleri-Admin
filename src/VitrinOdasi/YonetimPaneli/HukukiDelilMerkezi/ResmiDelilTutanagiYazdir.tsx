@@ -98,7 +98,7 @@ export const ResmiDelilTutanagiYazdir: React.FC<ResmiDelilTutanagiYazdirProps> =
                   <div><strong>TR Yerel Saat:</strong> <span className="font-mono">{log.tarihSaat}</span></div>
                   <div><strong>Sunucu UTC:</strong> <span className="font-mono">{log.sunucuUtc || '-'}</span></div>
                   <div className="sm:col-span-2">
-                    <strong>Firestore Sunucu Kayıt Zamanı:</strong>{' '}
+                    <strong>Sunucu Kayıt Zamanı:</strong>{' '}
                     <span className="font-mono">{sunucuZamaniBicimlendir(log.sunucuKayitZamani)}</span>
                   </div>
                   <div className="sm:col-span-2 break-all">

@@ -2,16 +2,16 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-// Canli mod: Baslangic tohumlamasi kapali, veriler dogrudan Firestore'dan yonetilir.
-
 import { geriTusuKorumasiniBaslat } from './MalzemeCekmeceleri/GeriTusuKorumasi';
 import { arkaPlanCanliTutucuBaslat } from './MalzemeCekmeceleri/ArkaPlanCanliTutucu';
 import { HataSiniri } from './VitrinOdasi/Bilesenler/HataSiniri';
+import { fcmOnPlanDinleyicisiniBaslat } from './veritabani/FcmBildirimServisi';
 
 // Service Worker kaydı (Arka plan masaüstü sesli bildirimler ve PWA için)
 if (typeof window !== 'undefined') {
   geriTusuKorumasiniBaslat();
   arkaPlanCanliTutucuBaslat();
+  fcmOnPlanDinleyicisiniBaslat();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

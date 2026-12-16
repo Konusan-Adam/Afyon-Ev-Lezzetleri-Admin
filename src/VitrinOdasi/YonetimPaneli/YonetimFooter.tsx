@@ -29,7 +29,7 @@ import { FooterSozlesmeLinkleri } from './FooterYonetimBilesenleri/FooterSozlesm
 type AltSekme = 'tumu' | 'genel' | 'rozetler' | 'sosyal' | 'kolonlar' | 'ozel_hizmetler' | 'iletisim' | 'sozlesmeler';
 
 export const YonetimFooter: React.FC = () => {
-  const { ayar: canliAyar, yukleniyor, footerAyariniFirestoreKaydet } = useCanliFooterAyarlari();
+  const { ayar: canliAyar, yukleniyor, footerAyariniVeritabaninaKaydet } = useCanliFooterAyarlari();
   const [ayar, setAyar] = useState<FooterAyar>(canliAyar);
   const [kaydediliyor, setKaydediliyor] = useState<boolean>(false);
   const [basariliMesaji, setBasariliMesaji] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export const YonetimFooter: React.FC = () => {
     if (kaydediliyor) return;
     setKaydediliyor(true);
     setHataMesaji(null);
-    const basarili = await footerAyariniFirestoreKaydet(ayar);
+    const basarili = await footerAyariniVeritabaninaKaydet(ayar);
     setKaydediliyor(false);
     if (basarili) {
       setBasariliMesaji('Footer ayarları MariaDB veritabanına kaydedildi ve canlı vitrine yansıtıldı!');
@@ -59,7 +59,7 @@ export const YonetimFooter: React.FC = () => {
     setKaydediliyor(true);
     setHataMesaji(null);
     setAyar(VARSAYILAN_FOOTER_AYARI);
-    const basarili = await footerAyariniFirestoreKaydet(VARSAYILAN_FOOTER_AYARI);
+    const basarili = await footerAyariniVeritabaninaKaydet(VARSAYILAN_FOOTER_AYARI);
     setKaydediliyor(false);
     if (basarili) {
       setBasariliMesaji('Fabrika ayarlarına dönüldü ve MariaDB güncellendi.');

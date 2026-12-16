@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { UtensilsCrossed, Plus, Search, Tag, Trash2, Edit3, Check, X, Store, Sparkles, Clock, CheckCircle2, XCircle, Layers } from 'lucide-react';
 import { Yemek, Mutfak } from '@/src/veritabani/VeriTipleri';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/VeritabaniServisi';
 import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
 import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import { PatronYemekEklePenceresi } from './YemekBilesenleri/PatronYemekEklePenceresi';

@@ -31,7 +31,7 @@ export const SubeSiparisListesi: React.FC<SiparisListesiProps> = ({ seciliSubeId
       setArsivBilgisi(
         sonuc.taranan === 0
           ? 'Vitrin teslim sonrası puanlama ekranı için son 2 saatten yeni siparişler korundu.'
-          : `${sonuc.temizlenen} eski şube siparişi MariaDB kontrolü sonrası Firestore'dan temizlendi.`
+          : `${sonuc.temizlenen} eski şube siparişi kontrol sonrası aktif listeden temizlendi.`
       );
     } finally {
       setArsivTemizleniyor(false);

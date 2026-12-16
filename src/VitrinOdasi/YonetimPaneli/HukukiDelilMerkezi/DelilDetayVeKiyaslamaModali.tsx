@@ -181,7 +181,7 @@ export const DelilDetayVeKiyaslamaModali: React.FC<DelilDetayVeKiyaslamaModaliPr
                 <span className="col-span-2 font-mono text-white">{log.tarihSaat}</span>
                 <span className="text-gray-400">Sunucu UTC:</span>
                 <span className="col-span-2 font-mono text-gray-200">{log.sunucuUtc || '-'}</span>
-                <span className="text-gray-400">Firestore Zamanı:</span>
+                <span className="text-gray-400">Sunucu Zamanı:</span>
                 <span className="col-span-2 font-mono text-gray-200">{sunucuZamaniBicimlendir(log.sunucuKayitZamani)}</span>
                 <span className="text-gray-400">IP Adresi:</span>
                 <span className="col-span-2 font-mono text-amber-200">{log.ipAdresi}</span>

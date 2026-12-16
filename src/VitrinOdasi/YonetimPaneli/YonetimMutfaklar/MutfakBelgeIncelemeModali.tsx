@@ -2,6 +2,8 @@ import React from 'react';
 import { Award, ExternalLink, FileCheck2, ShieldCheck, X } from 'lucide-react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import {
+  gidaKayitBeyaniOku,
+  gidaKayitGercektenOnayliMi,
   hijyenBeyaniOku,
   hijyenGercektenOnayliMi,
   muafiyetBeyaniOku,
@@ -13,6 +15,7 @@ interface MutfakBelgeIncelemeModaliProps {
   onKapat: () => void;
   onHijyenDegistir: (mutfakId: string) => void;
   onMuafiyetDegistir: (mutfakId: string) => void;
+  onGidaKayitDegistir: (mutfakId: string) => void;
 }
 
 export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps> = ({
@@ -20,16 +23,20 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
   onKapat,
   onHijyenDegistir,
   onMuafiyetDegistir,
+  onGidaKayitDegistir,
 }) => {
   if (!mutfak) return null;
 
   const b = mutfak.belgeler || {};
   const hijyenBeyan = hijyenBeyaniOku(b);
   const muafiyetBeyan = muafiyetBeyaniOku(b);
+  const gidaKayitBeyan = gidaKayitBeyaniOku(b);
   const hijyenGercekOnay = hijyenGercektenOnayliMi(mutfak);
   const muafiyetGercekOnay = muafiyetGercektenOnayliMi(mutfak);
+  const gidaKayitGercekOnay = gidaKayitGercektenOnayliMi(mutfak);
   const hijyenHataliOnay = Boolean(mutfak.hijyen_onayli_mi) && hijyenBeyan === 'alacagim';
   const muafiyetHataliOnay = Boolean(mutfak.esnaf_muafiyet_onayli_mi) && muafiyetBeyan === 'alacagim';
+  const gidaKayitHataliOnay = Boolean(mutfak.gida_kayit_onayli_mi) && gidaKayitBeyan === 'alacagim';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
@@ -117,6 +124,41 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
               className="w-full py-2 rounded-xl bg-purple-900/60 hover:bg-purple-800 disabled:opacity-45 disabled:cursor-not-allowed text-purple-100 text-xs font-bold cursor-pointer mt-2"
             >
               {muafiyetHataliOnay ? 'Hatalı Muafiyet Onayını Kaldır' : muafiyetGercekOnay ? 'Muafiyet Onayını Kaldır' : muafiyetBeyan === 'alacagim' ? 'Belge Olmadığı İçin Onaylanamaz' : 'Muafiyeti Onayla'}
+            </button>
+          </div>
+
+          {/* Gıda Kayıt / İşletme Belgesi */}
+          <div className="bg-[#240C28] p-3.5 rounded-2xl border border-purple-900/50 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-bold text-white">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>Gıda Kayıt / İşletme Belgesi (Tarım Md.)</span>
+              </div>
+              <span className={`text-[11px] font-bold ${gidaKayitGercekOnay ? 'text-emerald-300' : gidaKayitBeyan === 'alacagim' ? 'text-rose-300' : 'text-amber-300'}`}>
+                {gidaKayitGercekOnay ? 'Onaylı' : gidaKayitBeyan === 'alacagim' ? 'Belge Yok (Alacağım)' : 'Onay Bekliyor'}
+              </span>
+            </div>
+            <div className="text-[11px] text-gray-300 space-y-1 pt-1">
+              <div>Mutfak Beyanı: <strong className={gidaKayitBeyan === 'alacagim' ? 'text-amber-300' : 'text-white'}>{gidaKayitBeyan === 'alacagim' ? 'Hayır, yok (Alacağım)' : gidaKayitBeyan === 'var' ? 'Evet, belgem var' : 'Belirtilmedi'}</strong></div>
+              {gidaKayitBeyan !== 'alacagim' && (
+                <>
+                  <div>Belge / Kayıt No: <span className="font-mono text-amber-200">{b.gidaKayitNo || 'Girilmedi'}</span></div>
+                  <div>Kurum / Tarih: {b.gidaKayitKurum || 'Tarım ve Orman İl Md.'} · {b.gidaKayitTarihi || '-'}</div>
+                </>
+              )}
+              {b.gidaKayitBelgeGorseliUrl && (
+                <a href={b.gidaKayitBelgeGorseliUrl} target="_blank" rel="noopener noreferrer" className="text-amber-300 underline inline-flex items-center gap-1">
+                  <ExternalLink className="w-3 h-3" /> Belge Görselini Aç
+                </a>
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={gidaKayitBeyan === 'alacagim' && !gidaKayitHataliOnay}
+              onClick={() => onGidaKayitDegistir(mutfak.id)}
+              className="w-full py-2 rounded-xl bg-purple-900/60 hover:bg-purple-800 disabled:opacity-45 disabled:cursor-not-allowed text-purple-100 text-xs font-bold cursor-pointer mt-2"
+            >
+              {gidaKayitHataliOnay ? 'Hatalı Gıda Kayıt Onayını Kaldır' : gidaKayitGercekOnay ? 'Gıda Kayıt Onayını Kaldır' : gidaKayitBeyan === 'alacagim' ? 'Belge Olmadığı İçin Onaylanamaz' : 'Gıda Kayıt Belgesini Onayla'}
             </button>
           </div>
         </div>

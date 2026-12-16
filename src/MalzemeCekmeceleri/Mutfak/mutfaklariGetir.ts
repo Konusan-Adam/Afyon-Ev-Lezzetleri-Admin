@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
-import { koleksiyonuCanliDinle, canliFirebaseAktifMi } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle, canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import { mutfakGorseliniSabitle } from './resmiMutfakLogosu';
 
 export function mutfakOnayliMi(m: any): boolean {

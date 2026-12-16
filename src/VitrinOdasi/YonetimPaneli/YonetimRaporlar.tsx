@@ -4,7 +4,7 @@ import { useMusteriSiparisleri } from '@/src/MalzemeCekmeceleri/useMusteriSipari
 import { useKomisyonYonetimi } from '@/src/MalzemeCekmeceleri/useKomisyonYonetimi';
 import { siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
-import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 
 export const YonetimRaporlar: React.FC = () => {
   const { siparisler } = useMusteriSiparisleri();

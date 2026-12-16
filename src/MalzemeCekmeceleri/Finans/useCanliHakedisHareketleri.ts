@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 import {
   DefterBakiyeOzeti,
   HakedisHareketi,

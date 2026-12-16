@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 
 export interface MutfakAfisiKaydi {
   id: string;

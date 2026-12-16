@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { belgeGetir, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeGetir, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 
 export type OdemeSecenekTipi = 'kapida_nakit' | 'kapida_kart' | 'online_cuzdan';
 

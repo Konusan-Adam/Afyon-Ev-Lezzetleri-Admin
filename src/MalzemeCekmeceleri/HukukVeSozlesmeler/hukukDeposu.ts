@@ -1,6 +1,6 @@
 import { HukukiSozlesme, HukukiOnayLogu, SozlesmeTuru } from './tipler';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonGetir, belgeKaydet, belgeSil } from '@/src/veritabani/VeritabaniServisi';
 import { hukukiDelilDamgalaVeKaydet } from './hukukiDelilServisi';
 
 const YEREL_SOZLESMELER_ANAHTARI = 'afyon_hukuki_sozlesmeler_v3';

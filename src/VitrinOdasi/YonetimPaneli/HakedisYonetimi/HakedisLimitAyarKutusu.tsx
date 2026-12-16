@@ -32,7 +32,7 @@ export const HakedisLimitAyarKutusu: React.FC<AyarKutusuProps> = ({ limitler, on
       setKaydedildi(true);
       setTimeout(() => setKaydedildi(false), 3000);
     } else {
-      setHataMesaji('Limit Firestore’a kaydedilemedi.');
+      setHataMesaji('Limit veritabanına kaydedilemedi.');
     }
   };
 

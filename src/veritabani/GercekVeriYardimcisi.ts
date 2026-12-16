@@ -1,4 +1,4 @@
-// Canlı Firebase tabanlı veri arayüzleri
+// Canlı veritabanı (MariaDB API) tabanlı veri arayüzleri
 
 export interface TestSiparis {
   id: string;

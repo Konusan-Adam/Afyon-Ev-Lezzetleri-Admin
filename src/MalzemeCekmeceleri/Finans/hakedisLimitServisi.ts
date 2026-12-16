@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import {
   belgeKaydet,
   koleksiyonuCanliDinle
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';
 
 export interface HakedisLimitAyarlari {

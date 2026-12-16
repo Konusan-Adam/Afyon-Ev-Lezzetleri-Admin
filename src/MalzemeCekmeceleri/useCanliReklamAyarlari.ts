@@ -8,7 +8,7 @@ import {
 import { 
   koleksiyonuCanliDinle, 
   belgeKaydet 
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 
 export const VARSAYILAN_REKLAM_VERILERI: ReklamAyarlari = {
   tepeBantAktif: false,

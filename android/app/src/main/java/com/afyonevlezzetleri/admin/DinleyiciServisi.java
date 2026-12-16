@@ -58,11 +58,8 @@ public class DinleyiciServisi extends Service {
     private static final long MIN_KONTROL_ARASI_MS = 45_000L;
     private static final int SORGU_LIMITI = 10;
 
-    private static final String FIRESTORE_PROJE = "tfy-smart-fishing-511521";
-    private static final String FIRESTORE_VERITABANI = "ai-studio-afyonevlezzetler-373e291d-b34e-4126-ac5e-613533550d71";
-    private static final String FIRESTORE_RUN_QUERY_URL =
-            "https://firestore.googleapis.com/v1/projects/" + FIRESTORE_PROJE +
-            "/databases/" + FIRESTORE_VERITABANI + "/documents:runQuery";
+    private static final String MARIADB_API_URL = "https://api.afyonevlezzetleri.com.tr/api.php";
+    private static final String MARIADB_API_KEY = "5v2rJMA9-afyonevlezzetleri-5v2rJMA9";
 
     private ScheduledExecutorService zamanlayici;
     private final ExecutorService anlikKontrolHavuzu = Executors.newSingleThreadExecutor();
@@ -164,7 +161,7 @@ public class DinleyiciServisi extends Service {
         dozeKontrolunuPlanla();
 
         if (EYLEM_DOZE_KONTROL.equals(eylem)) {
-            anlikKontrolHavuzu.execute(this::firestoreKontrolEt);
+            anlikKontrolHavuzu.execute(this::mariaDbKontrolEt);
         }
 
         return START_STICKY;
@@ -175,7 +172,7 @@ public class DinleyiciServisi extends Service {
             return;
         }
         zamanlayici = Executors.newSingleThreadScheduledExecutor();
-        zamanlayici.scheduleWithFixedDelay(this::firestoreKontrolEt, 5, NORMAL_KONTROL_ARALIGI_SN, TimeUnit.SECONDS);
+        zamanlayici.scheduleWithFixedDelay(this::mariaDbKontrolEt, 5, NORMAL_KONTROL_ARALIGI_SN, TimeUnit.SECONDS);
     }
 
     private PendingIntent dozeKontrolPendingOlustur() {
@@ -213,7 +210,7 @@ public class DinleyiciServisi extends Service {
         }
     }
 
-    private synchronized void firestoreKontrolEt() {
+    private synchronized void mariaDbKontrolEt() {
         PowerManager.WakeLock taramaKilidi = null;
         try {
             SharedPreferences tercihler = getSharedPreferences(MainActivity.TERCIH_DOSYASI, MODE_PRIVATE);
@@ -224,7 +221,7 @@ public class DinleyiciServisi extends Service {
             boolean onPlanda = tercihler.getBoolean("uygulama_on_planda", false);
             boolean ekranAcik = pm != null && pm.isInteractive();
 
-            // Uygulama ekranı açıkken WebView canlı onSnapshot zaten aktif; REST sorgusu atma
+            // Uygulama ekrani acikken WebView canli yoklamasi zaten aktif; cift sorgu atma
             if (ilkTaramaTamamlandi && onPlanda && ekranAcik) {
                 return;
             }
@@ -244,16 +241,8 @@ public class DinleyiciServisi extends Service {
             String subeId = tercihler.getString("sube_id", "");
             String kullaniciId = tercihler.getString("kullanici_id", "");
 
-            if ("kurye".equals(rol)) {
-                koleksiyonuDenetle("siparisler", kullaniciId, subeId, rol);
-            } else if ("sube".equals(rol)) {
-                koleksiyonuDenetle("siparisler", kullaniciId, subeId, rol);
-                koleksiyonuDenetle("kacirilan_siparisler", kullaniciId, subeId, "admin");
-            } else {
-                koleksiyonuDenetle("patron_bildirimleri", kullaniciId, subeId, "admin");
-                koleksiyonuDenetle("siparisler", kullaniciId, subeId, "admin");
-                koleksiyonuDenetle("kacirilan_siparisler", kullaniciId, subeId, "admin");
-            }
+            aktifSiparisleriDenetle(kullaniciId, subeId, rol);
+            bildirimleriDenetle();
 
             if (!ilkTaramaTamamlandi) {
                 ilkTaramaTamamlandi = true;
@@ -269,29 +258,16 @@ public class DinleyiciServisi extends Service {
         }
     }
 
-    private void koleksiyonuDenetle(String koleksiyonAdi, String kullaniciId, String subeId, String rol) {
+    private void aktifSiparisleriDenetle(String kullaniciId, String subeId, String rol) {
         HttpURLConnection baglanti = null;
         try {
-            URL url = new URL(FIRESTORE_RUN_QUERY_URL);
+            URL url = new URL(MARIADB_API_URL + "?islem=aktif_siparisler_getir");
             baglanti = (HttpURLConnection) url.openConnection();
-            baglanti.setRequestMethod("POST");
-            baglanti.setDoOutput(true);
+            baglanti.setRequestMethod("GET");
             baglanti.setConnectTimeout(6000);
             baglanti.setReadTimeout(6000);
-            baglanti.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-
-            String sorguGovdesi = new JSONObject()
-                    .put("structuredQuery", new JSONObject()
-                            .put("from", new JSONArray().put(new JSONObject().put("collectionId", koleksiyonAdi)))
-                            .put("orderBy", new JSONArray().put(new JSONObject()
-                                    .put("field", new JSONObject().put("fieldPath", "__name__"))
-                                    .put("direction", "DESCENDING")))
-                            .put("limit", SORGU_LIMITI))
-                    .toString();
-
-            try (OutputStream cikti = baglanti.getOutputStream()) {
-                cikti.write(sorguGovdesi.getBytes(StandardCharsets.UTF_8));
-            }
+            baglanti.setRequestProperty("Accept", "application/json");
+            baglanti.setRequestProperty("X-Api-Key", MARIADB_API_KEY);
 
             if (baglanti.getResponseCode() != 200) return;
 
@@ -304,22 +280,28 @@ public class DinleyiciServisi extends Service {
                 }
             }
 
-            JSONArray sonuclar = new JSONArray(yanit.toString());
+            String yanitStr = yanit.toString().trim();
+            JSONArray sonuclar = null;
+            if (yanitStr.startsWith("[")) {
+                sonuclar = new JSONArray(yanitStr);
+            } else if (yanitStr.startsWith("{")) {
+                JSONObject kok = new JSONObject(yanitStr);
+                sonuclar = kok.optJSONArray("veriler");
+                if (sonuclar == null) {
+                    sonuclar = kok.optJSONArray("siparisler");
+                }
+            }
+            if (sonuclar == null) return;
+
             boolean tetiklendi = false;
             for (int i = 0; i < sonuclar.length(); i++) {
-                JSONObject satirObj = sonuclar.optJSONObject(i);
-                if (satirObj == null) continue;
-                JSONObject belge = satirObj.optJSONObject("document");
-                if (belge == null) continue;
+                JSONObject s = sonuclar.optJSONObject(i);
+                if (s == null) continue;
 
-                String tamAd = belge.optString("name", "");
-                JSONObject alanlar = belge.optJSONObject("fields");
-                if (alanlar == null || tamAd.isEmpty()) continue;
-
-                String durum = metinAlaniOku(alanlar, "durum").toLowerCase();
-                String anahtar = ("siparisler".equals(koleksiyonAdi) || "kacirilan_siparisler".equals(koleksiyonAdi))
-                        ? (koleksiyonAdi + ":" + tamAd + ":" + durum)
-                        : (koleksiyonAdi + ":" + tamAd);
+                String id = s.optString("id", "");
+                if (id.isEmpty()) continue;
+                String durum = s.optString("durum", "yeni").toLowerCase();
+                String anahtar = "siparis:" + id + ":" + durum;
 
                 if (!ilkTaramaTamamlandi) {
                     bilinenKimlikler.add(anahtar);
@@ -329,30 +311,30 @@ public class DinleyiciServisi extends Service {
                 if (bilinenKimlikler.contains(anahtar)) continue;
                 bilinenKimlikler.add(anahtar);
 
-                if (tetiklendi || !olayRolIcinKritikMi(koleksiyonAdi, alanlar, rol, kullaniciId, subeId)) {
-                    continue;
+                if (tetiklendi) continue;
+
+                boolean uygun = false;
+                if ("kurye".equals(rol)) {
+                    String kuryeId = s.optString("kurye_id", "");
+                    boolean havuzda = "hazir".equals(durum) || "kurye_bekliyor".equals(durum);
+                    boolean banaAtandi = !kullaniciId.isEmpty() && kullaniciId.equals(kuryeId);
+                    boolean iptal = durum.contains("iptal");
+                    uygun = havuzda || banaAtandi || iptal;
+                } else if ("sube".equals(rol)) {
+                    String kayitSubeId = s.optString("sube_id", "");
+                    if (subeId.isEmpty() || subeId.equals(kayitSubeId)) {
+                        uygun = "beklemede".equals(durum) || "yeni".equals(durum) || "hazirlaniyor".equals(durum) || durum.contains("iptal");
+                    }
+                } else {
+                    uygun = "beklemede".equals(durum) || "yeni".equals(durum) || "hazirlaniyor".equals(durum) || durum.contains("iptal");
                 }
 
-                String baslik = metinAlaniOku(alanlar, "baslik");
-                String detay = metinAlaniOku(alanlar, "detay");
+                if (!uygun) continue;
 
-                if (baslik.isEmpty()) {
-                    if ("kacirilan_siparisler".equals(koleksiyonAdi)) {
-                        baslik = "🚨 Kaçırılan Sipariş!";
-                    } else if ("siparisler".equals(koleksiyonAdi)) {
-                        baslik = "Yeni Sipariş / Kritik Güncelleme";
-                    } else {
-                        baslik = "Afyon Patron Kritik Bildirim";
-                    }
-                }
-                if (detay.isEmpty()) {
-                    if ("kacirilan_siparisler".equals(koleksiyonAdi)) {
-                        String sebep = metinAlaniOku(alanlar, "sebep");
-                        detay = sebep.isEmpty() ? "Müşteri siparişi kaçırıldı veya onay bekliyor!" : sebep;
-                    } else {
-                        detay = durum.isEmpty() ? "Panelde yeni bir işlem kaydı oluştu." : "Durum: " + durum;
-                    }
-                }
+                String kod = s.optString("siparis_kodu", s.optString("siparis_no", id));
+                String musteri = s.optString("musteri_adi", "");
+                String baslik = "🚨 Yeni Sipariş: #" + kod;
+                String detay = (musteri.isEmpty() ? "" : musteri + " • ") + "Durum: " + durum;
 
                 olayiBildirVeCal(baslik, detay, true, 25, false);
                 tetiklendi = true;
@@ -363,33 +345,63 @@ public class DinleyiciServisi extends Service {
         }
     }
 
-    private boolean olayRolIcinKritikMi(String koleksiyon, JSONObject alanlar, String rol, String kullaniciId, String subeId) {
-        String durum = metinAlaniOku(alanlar, "durum").toLowerCase();
-        if ("patron_bildirimleri".equals(koleksiyon)) {
-            boolean okundu = alanlar.has("okundu_mu") && alanlar.optJSONObject("okundu_mu").optBoolean("booleanValue", false);
-            return !okundu;
-        }
-        if ("kacirilan_siparisler".equals(koleksiyon)) {
-            return durum.isEmpty() || "yeni".equals(durum) || "beklemede".equals(durum);
-        }
-        if ("kurye".equals(rol)) {
-            String kuryeId = metinAlaniOku(alanlar, "kurye_id");
-            boolean havuzda = "hazir".equals(durum) || "kurye_bekliyor".equals(durum);
-            boolean banaAtandi = !kullaniciId.isEmpty() && kullaniciId.equals(kuryeId);
-            boolean iptal = durum.contains("iptal");
-            return havuzda || banaAtandi || iptal;
-        }
-        if ("sube".equals(rol)) {
-            String kayitSubeId = metinAlaniOku(alanlar, "sube_id");
-            if (!subeId.isEmpty() && !subeId.equals(kayitSubeId)) return false;
-            return "beklemede".equals(durum) || "yeni".equals(durum) || "hazirlaniyor".equals(durum) || durum.contains("iptal");
-        }
-        return "beklemede".equals(durum) || "yeni".equals(durum) || "hazirlaniyor".equals(durum) || durum.contains("iptal") || "patron_bildirimleri".equals(koleksiyon) || "kacirilan_siparisler".equals(koleksiyon);
-    }
+    private void bildirimleriDenetle() {
+        HttpURLConnection baglanti = null;
+        try {
+            URL url = new URL(MARIADB_API_URL + "?islem=koleksiyon_getir&koleksiyon=patron_bildirimleri&limit=5");
+            baglanti = (HttpURLConnection) url.openConnection();
+            baglanti.setRequestMethod("GET");
+            baglanti.setConnectTimeout(6000);
+            baglanti.setReadTimeout(6000);
+            baglanti.setRequestProperty("Accept", "application/json");
+            baglanti.setRequestProperty("X-Api-Key", MARIADB_API_KEY);
 
-    private String metinAlaniOku(JSONObject alanlar, String anahtar) {
-        JSONObject alan = alanlar.optJSONObject(anahtar);
-        return alan != null ? alan.optString("stringValue", "") : "";
+            if (baglanti.getResponseCode() != 200) return;
+
+            StringBuilder yanit = new StringBuilder();
+            try (BufferedReader okuyucu = new BufferedReader(
+                    new InputStreamReader(baglanti.getInputStream(), StandardCharsets.UTF_8))) {
+                String satir;
+                while ((satir = okuyucu.readLine()) != null) {
+                    yanit.append(satir);
+                }
+            }
+
+            String yanitStr = yanit.toString().trim();
+            JSONArray sonuclar = null;
+            if (yanitStr.startsWith("[")) {
+                sonuclar = new JSONArray(yanitStr);
+            } else if (yanitStr.startsWith("{")) {
+                JSONObject kok = new JSONObject(yanitStr);
+                sonuclar = kok.optJSONArray("veriler");
+            }
+            if (sonuclar == null) return;
+
+            for (int i = 0; i < sonuclar.length(); i++) {
+                JSONObject b = sonuclar.optJSONObject(i);
+                if (b == null) continue;
+                String id = b.optString("id", "");
+                if (id.isEmpty()) continue;
+                boolean okundu = b.optBoolean("okundu_mu", false);
+                if (okundu) continue;
+
+                String anahtar = "bildirim:" + id;
+                if (!ilkTaramaTamamlandi) {
+                    bilinenKimlikler.add(anahtar);
+                    continue;
+                }
+                if (bilinenKimlikler.contains(anahtar)) continue;
+                bilinenKimlikler.add(anahtar);
+
+                String baslik = b.optString("baslik", "Afyon Patron Kritik Bildirim");
+                String detay = b.optString("detay", "Yeni bir patron uyarısı alındı.");
+                olayiBildirVeCal(baslik, detay, true, 20, false);
+                break;
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (baglanti != null) baglanti.disconnect();
+        }
     }
 
     private void olayiBildirVeCal(String baslik, String detay, boolean kesintisiz, int sureSn, boolean zorlaCal) {

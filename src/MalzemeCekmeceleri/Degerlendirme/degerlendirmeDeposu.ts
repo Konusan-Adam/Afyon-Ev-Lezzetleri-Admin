@@ -1,11 +1,11 @@
 import { SiparisDegerlendirmesi } from './DegerlendirmeTipleri';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import {
   koleksiyonGetir,
   koleksiyonuCanliDinle,
   belgeKaydet,
   belgeSil,
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 
 const DEPOLAMA_ANAHTARI = 'afyon_ev_lezzetleri_degerlendirmeler_v1';
 const SILINENLER_ANAHTARI = 'afyon_ev_lezzetleri_silinen_degerlendirmeler_v1';

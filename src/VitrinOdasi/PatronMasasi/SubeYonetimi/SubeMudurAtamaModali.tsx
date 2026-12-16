@@ -69,7 +69,7 @@ export const SubeMudurAtamaModali: React.FC<MudurModaliProps> = ({
     setYukleniyor(false);
 
     if (!basarili) {
-      setHataMesaji('Şube müdürü kaydedilemedi. Seçilen şubenin Firestore kaydını ve bilgileri kontrol edin.');
+      setHataMesaji('Şube müdürü kaydedilemedi. Seçilen şubenin veritabanı kaydını ve bilgileri kontrol edin.');
       return;
     }
     onBasarili(gercekSubeId, adSoyad, telefon);

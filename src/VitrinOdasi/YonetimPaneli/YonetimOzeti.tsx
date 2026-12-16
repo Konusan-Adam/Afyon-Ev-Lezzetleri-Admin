@@ -10,8 +10,8 @@ import {
   X
 } from 'lucide-react';
 import { VeritabaniBaglantiPaneli } from './VeritabaniBaglantiPaneli';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 import { tumSiparisleriCanliDinle, siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 
 export const YonetimOzeti: React.FC = () => {

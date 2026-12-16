@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { belgeGetir, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeGetir, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 import { apiUrlOlustur, yetkiliFetch } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 
 export interface PaytrOperasyonAyarlari {

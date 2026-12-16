@@ -258,7 +258,7 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
             {kaydedildi && (
               <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 animate-fadeIn">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Firestore'a Kaydedildi!</span>
+                <span>Veritabanına Kaydedildi!</span>
               </span>
             )}
 

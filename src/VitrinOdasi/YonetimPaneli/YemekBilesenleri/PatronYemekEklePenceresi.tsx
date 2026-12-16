@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { X, Plus, UtensilsCrossed, Check, Store, Loader2 } from 'lucide-react';
 import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 import { type Yemek, type Mutfak } from '@/src/veritabani/VeriTipleri';
 import { type SecenekGrubu } from '@/src/MalzemeCekmeceleri/UrunSecenekleri/UrunSecenekleriTipleri';
 import { porsiyonBelirle } from '@/src/MalzemeCekmeceleri/OnSiparisVePorsiyon/PorsiyonServisi';

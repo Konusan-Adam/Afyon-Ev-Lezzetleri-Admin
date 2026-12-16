@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import {
   koleksiyonuCanliDinle,
   belgeKaydet
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { hakedistenFaturaKes } from './otomatikFaturaUretici';
 import { talepOdemeHareketiKaydet } from './hakedisDefteriServisi';

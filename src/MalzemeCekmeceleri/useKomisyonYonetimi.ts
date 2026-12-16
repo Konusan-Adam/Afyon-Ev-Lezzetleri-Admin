@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
-import { koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import {
   komisyonHesapla as safKomisyonHesapla,
   mutfakGirisUcretiBilgisiAl,

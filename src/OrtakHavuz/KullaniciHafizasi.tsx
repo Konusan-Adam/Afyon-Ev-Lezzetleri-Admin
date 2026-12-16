@@ -11,6 +11,7 @@ import { androidOturumunuSenkronizeEt } from '@/src/MalzemeCekmeceleri/Android/A
 
 import { yonetimJetonunuTemizle } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import { yonetimCikisBildir } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
+import { fcmIzinVeTokenKaydet } from '@/src/veritabani/FcmBildirimServisi';
 
 export type PanelTipi = 'vitrin' | 'patron' | 'musteri' | 'mutfak' | 'kurye';
 
@@ -89,13 +90,18 @@ export const KullaniciSaglayici: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const oncekiKullaniciVardiRef = useRef<boolean>(Boolean(aktifKullanici));
 
-  // Oturum değiştikçe localStorage ve Android arka plan servisini güncelle
+  // Oturum değiştikçe localStorage, Android arka plan servisi ve FCM bildirim tokenini güncelle
   useEffect(() => {
     const temiz = oturumVerisiniTemizle(aktifKullanici);
     if (temiz) {
       oncekiKullaniciVardiRef.current = true;
       localStorage.setItem('afyon_oturum_kullanici', JSON.stringify(temiz));
       androidOturumunuSenkronizeEt(temiz);
+
+      // Mutfak, Şube, Kurye ve Yönetim kullanıcıları için FCM bildirim token'ını kaydet
+      if (temiz.rol !== 'musteri') {
+        fcmIzinVeTokenKaydet(temiz).catch(() => {});
+      }
     } else {
       localStorage.removeItem('afyon_oturum_kullanici');
       if (oncekiKullaniciVardiRef.current) {

@@ -37,7 +37,7 @@ export const TedarikciHakedisListesi: React.FC<TedarikciHakedisListesiProps> = (
     setIslenenId(id);
     const ok = await aksiyon();
     setIslenenId(null);
-    onBilgiMesaji(ok ? basariMesaji : 'Firestore yetki veya bağlantı hatası nedeniyle işlem kaydedilemedi.');
+    onBilgiMesaji(ok ? basariMesaji : 'Veritabanı yetki veya bağlantı hatası nedeniyle işlem kaydedilemedi.');
   };
 
   return (
@@ -46,11 +46,10 @@ export const TedarikciHakedisListesi: React.FC<TedarikciHakedisListesiProps> = (
         <div className="p-4 rounded-2xl bg-rose-950/70 border border-rose-500/50 text-rose-200 text-xs flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <div className="font-black text-rose-300">Firestore Erişim İzni Gerekli (`tedarikci_hakedisleri`)</div>
+            <div className="font-black text-rose-300">Veritabanı Erişim İzni Gerekli (`tedarikci_hakedisleri`)</div>
             <p>
-              Canlı Firestore veritabanı şu anda <code>tedarikci_hakedisleri</code> koleksiyonu için{' '}
-              <strong>permission-denied</strong> hatası döndürüyor. <code>firestore.rules</code> dosyasında bu
-              koleksiyon için okuma/yazma kuralı tanımlanmadan canlı kayıtlar görüntülenemez ve onaylanamaz.
+              Canlı veritabanı şu anda <code>tedarikci_hakedisleri</code> koleksiyonu için{' '}
+              <strong>erişim hatası</strong> döndürüyor. Lütfen API yetki anahtarını ve bağlantıyı kontrol ediniz.
             </p>
           </div>
         </div>

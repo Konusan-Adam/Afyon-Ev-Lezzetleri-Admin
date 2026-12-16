@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 
 export type VurguTipi = 'uyari' | 'bilgi' | 'acil';
 

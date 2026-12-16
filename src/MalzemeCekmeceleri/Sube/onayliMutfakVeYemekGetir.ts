@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { MutfakTipi, YemekTipi } from '@/src/veritabani/VeriTipleri';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 
 function onayliMutfakMi(m: MutfakTipi | null | undefined): boolean {
   if (!m) return false;

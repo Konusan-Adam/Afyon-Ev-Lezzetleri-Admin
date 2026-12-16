@@ -4,7 +4,7 @@ import {
   koleksiyonuCanliDinle,
   belgeKaydet,
   belgeSil
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 import { patronBildirimiEkle } from './PatronBildirimServisi';
 import { hakedistenFaturaKes } from './Finans/otomatikFaturaUretici';
 import { talepOdemeHareketiKaydet } from './Finans/hakedisDefteriServisi';

@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import {
   belgeKaydet,
   belgeSil,
   koleksiyonuCanliDinle
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 
 export type KacirilanSiparisDurumu = 'yeni' | 'incelendi' | 'donus_yapildi';
 

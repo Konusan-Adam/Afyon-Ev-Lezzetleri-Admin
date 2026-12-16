@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AnaAfisOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 
 
 export const useKampanyalar = () => {

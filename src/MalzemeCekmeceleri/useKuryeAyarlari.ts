@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { KuryeAyarlari } from '@/src/veritabani/VeriTipleri';
-import { belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 
 const GENEL_AYARLAR_ID = 'genel_ayarlar';
 const YEREL_KURYE_AYARLARI_KEY = 'afyon_kurye_ayarlari_v1';

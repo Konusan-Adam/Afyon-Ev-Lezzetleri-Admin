@@ -21,37 +21,17 @@ export interface KasaVerisi {
   guncellemeTarihi: string;
 }
 
-interface FirebaseConfigDosyasi {
-  projectId?: string;
-  apiKey?: string;
-  firestoreDatabaseId?: string;
-}
-
 const MARIADB_API_URL = 'https://api.afyonevlezzetleri.com.tr/api.php';
 const KASA_KOLEKSIYON = 'yonetim_guvenlik_kasasi';
 const KASA_BELGE_ID = 'super_admin';
+const KASA_TOHUM_PROJE_KIMLIGI = 'tfy-smart-fishing-511521';
 
 let bellekKasasi: KasaVerisi | null = null;
-let firebaseAyarOnbellegi: FirebaseConfigDosyasi | null = null;
-
-function firebaseAyariniOku(): FirebaseConfigDosyasi {
-  if (firebaseAyarOnbellegi) return firebaseAyarOnbellegi;
-  try {
-    const dosya = path.resolve('firebase-applet-config.json');
-    if (fs.existsSync(dosya)) {
-      firebaseAyarOnbellegi = JSON.parse(fs.readFileSync(dosya, 'utf8')) as FirebaseConfigDosyasi;
-      return firebaseAyarOnbellegi;
-    }
-  } catch {
-    // Sessizce gec
-  }
-  return {};
-}
 
 const PHP_API_GIZLI_ANAHTARI =
   process.env.VITE_PHP_API_GIZLI_ANAHTARI || '5v2rJMA9-afyonevlezzetleri-5v2rJMA9';
 
-export async function firestoreKasasiniYukle(): Promise<KasaVerisi | null> {
+export async function mariaDbKasasiniYukle(): Promise<KasaVerisi | null> {
   try {
     const url = `${MARIADB_API_URL}?islem=belge_getir&koleksiyon=${encodeURIComponent(KASA_KOLEKSIYON)}&belge_id=${encodeURIComponent(KASA_BELGE_ID)}`;
     const yanit = await fetch(url, {
@@ -91,7 +71,7 @@ export async function firestoreKasasiniYukle(): Promise<KasaVerisi | null> {
   }
 }
 
-export async function firestoreKasasiniKaydet(veri: KasaVerisi): Promise<void> {
+export async function mariaDbKasasiniKaydet(veri: KasaVerisi): Promise<void> {
   try {
     const temizVeri: Record<string, any> = {
       id: KASA_BELGE_ID,
@@ -124,7 +104,7 @@ export async function firestoreKasasiniKaydet(veri: KasaVerisi): Promise<void> {
       }),
     });
   } catch {
-    // MariaDB esitleme basarisiz olsa bile yerel kasa korunur
+    // MySQL esitleme basarisiz olsa bile yerel kasa korunur
   }
 }
 
@@ -172,8 +152,7 @@ function aesAnahtariTuret(): Buffer {
 }
 
 function v2PaylasilanAnahtar(kasa: Pick<KasaVerisi, 'telefon' | 'sifreTuzu'>): Buffer {
-  const cfg = firebaseAyariniOku();
-  const tohum = `${cfg.projectId || 'afyon'}:${kasa.telefon}:${kasa.sifreTuzu}`;
+  const tohum = `${KASA_TOHUM_PROJE_KIMLIGI}:${kasa.telefon}:${kasa.sifreTuzu}`;
   return crypto.createHash('sha256').update(tohum, 'utf8').digest();
 }
 
@@ -243,7 +222,7 @@ function kasayiYerelKaydet(veri: KasaVerisi): void {
 
 export function kasayiKaydet(veri: KasaVerisi): void {
   kasayiYerelKaydet(veri);
-  void firestoreKasasiniKaydet(veri);
+  void mariaDbKasasiniKaydet(veri);
 }
 
 export function envYonetimBilgisiAl(): { telefon: string; sifre: string } | null {
@@ -258,11 +237,11 @@ export function aktifYonetimKasasiniGetir(): KasaVerisi | null {
 }
 
 export async function aktifYonetimKasasiniEsitle(): Promise<KasaVerisi | null> {
-  const remote = await firestoreKasasiniYukle();
+  const remote = await mariaDbKasasiniYukle();
   if (remote) return remote;
   const yerel = kasayiDisktenYukle();
   if (yerel) {
-    void firestoreKasasiniKaydet(yerel);
+    void mariaDbKasasiniKaydet(yerel);
   }
   return yerel;
 }

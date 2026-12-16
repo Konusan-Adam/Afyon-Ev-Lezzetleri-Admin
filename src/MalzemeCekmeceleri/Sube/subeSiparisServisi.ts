@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { SubeSiparisi } from '@/src/veritabani/VeriTipleri';
-import { canliFirebaseAktifMi, belgeKaydet, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import {
+  canliVeritabaniAktifMi,
+  belgeKaydet,
+  koleksiyonuCanliDinle,
+  mariaDbSiparisOlusturAtomik,
+} from '@/src/veritabani/VeritabaniServisi';
 import { patronZilSesiCal, patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import { siparistenOtomatikBelgeKes } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
 import {
@@ -37,7 +42,7 @@ export function subeSiparisServisi(seciliSubeId?: string) {
   const [siparisler, setSiparisler] = useState<SubeSiparisi[]>([]);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [islemHatasi, setIslemHatasi] = useState<string | null>(null);
-  const aktifFirestoreSetRef = useRef<Set<string>>(new Set());
+  const aktifSiparisIdSetRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let iptal = false;
@@ -52,12 +57,12 @@ export function subeSiparisServisi(seciliSubeId?: string) {
       setYukleniyor(false);
     };
 
-    if (canliFirebaseAktifMi()) {
+    if (canliVeritabaniAktifMi()) {
       durdur1 = koleksiyonuCanliDinle<SubeSiparisi>(
         'sube_siparisleri',
         (guncel) => {
           aktifler = Array.isArray(guncel) ? guncel : [];
-          aktifFirestoreSetRef.current = new Set(aktifler.map((s) => String(s.id)));
+          aktifSiparisIdSetRef.current = new Set(aktifler.map((s) => String(s.id)));
           yayinla();
           void tamamlananListedenEskileriTemizle('sube_siparisleri', aktifler, 180);
         },
@@ -97,7 +102,7 @@ export function subeSiparisServisi(seciliSubeId?: string) {
     setIslemHatasi(null);
     setSiparisler((prev) => prev.map((s) => (s.id === siparisId ? { ...s, durum } : s)));
 
-    if (!canliFirebaseAktifMi()) return;
+    if (!canliVeritabaniAktifMi()) return;
 
     const tamamlandi = durum === 'teslim_edildi' || durum === 'iptal';
     if (tamamlandi) {
@@ -130,13 +135,13 @@ export function subeSiparisServisi(seciliSubeId?: string) {
       }
     }
 
-    // Aktif Firestore belgesi varsa hemen silme (Vitrin puanlama/durum ekranı için), yalnızca güncelle
-    const firestoreVar =
-      aktifFirestoreSetRef.current.has(siparisId) ||
+    // Aktif siparis belgesi varsa hemen silme (Vitrin puanlama/durum ekrani icin), yalnizca guncelle
+    const aktifMi =
+      aktifSiparisIdSetRef.current.has(siparisId) ||
       !hedef?._kaynakKoleksiyonlar ||
       hedef._kaynakKoleksiyonlar.includes('sube_siparisleri');
 
-    if (firestoreVar) {
+    if (aktifMi) {
       await belgeKaydet('sube_siparisleri', siparisId, {
         durum,
         asama: durum,
@@ -205,7 +210,16 @@ export function subeSiparisServisi(seciliSubeId?: string) {
     };
 
     setSiparisler((prev) => [veri, ...prev]);
-    if (canliFirebaseAktifMi()) await belgeKaydet('sube_siparisleri', id, veri);
+    if (canliVeritabaniAktifMi()) {
+      const atomikSonuc = await mariaDbSiparisOlusturAtomik({
+        koleksiyon: 'sube_siparisleri',
+        belge_id: id,
+        siparis: veri,
+      });
+      if (!atomikSonuc.basarili) {
+        await belgeKaydet('sube_siparisleri', id, veri);
+      }
+    }
 
     patronZilSesiCal();
     patronBildirimiEkle(

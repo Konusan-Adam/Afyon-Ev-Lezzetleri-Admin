@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ShoppingBag, Clock, CheckCircle2, Bike, XCircle, X, Trash2 } from 'lucide-react';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 import { tumSiparisleriCanliDinle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { siparisiTamamlananlaraArsivle, tamamlananAktifSiparisleriTemizle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/siparisArsivServisi';
 import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
@@ -318,7 +318,7 @@ export const YonetimSiparisler: React.FC = () => {
     (s) => (s.durum === 'teslim_edildi' || s.durum === 'iptal') && s.kaynakKoleksiyonlar.includes('siparisler')
   ).length;
 
-  const firestoreArsivTemizle = async (enAzYasDakika: number) => {
+  const arsivTemizle = async (enAzYasDakika: number) => {
     if (arsivTemizleniyor) return;
     setArsivTemizleniyor(true);
     setArsivMesaji(null);
@@ -334,11 +334,11 @@ export const YonetimSiparisler: React.FC = () => {
         );
       } else {
         setArsivMesaji(
-          `${sonuc.taranan} kayıt doğrulandı (${sonuc.arsivlenen} yeni MariaDB arşivi), ${sonuc.temizlenen} sipariş Firestore'dan temizlendi.`
+          `${sonuc.taranan} kayıt doğrulandı (${sonuc.arsivlenen} yeni arşiv), ${sonuc.temizlenen} sipariş aktif tablodan temizlendi.`
         );
       }
     } catch {
-      setIslemHatasi('Firestore arşiv temizliği sırasında hata oluştu.');
+      setIslemHatasi('Arşiv temizliği sırasında hata oluştu.');
     } finally {
       setArsivTemizleniyor(false);
     }
@@ -358,9 +358,9 @@ export const YonetimSiparisler: React.FC = () => {
               <button
                 type="button"
                 disabled={arsivTemizleniyor}
-                onClick={() => firestoreArsivTemizle(120)}
+                onClick={() => arsivTemizle(120)}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-purple-200 text-xs font-bold disabled:opacity-50 cursor-pointer"
-                title="MariaDB'ye arşivlenmiş ve en az 2 saat (120 dk) geçmiş aktif Firestore siparişlerini temizler"
+                title="Arşivlenmiş ve en az 2 saat (120 dk) geçmiş aktif siparişleri temizler"
               >
                 <Trash2 className="w-3.5 h-3.5 text-amber-400" />
                 <span>{arsivTemizleniyor ? 'Temizleniyor...' : `2+ Saat Eski Temizle (${arsivlenebilirAktifSayisi})`}</span>
@@ -368,9 +368,9 @@ export const YonetimSiparisler: React.FC = () => {
               <button
                 type="button"
                 disabled={arsivTemizleniyor}
-                onClick={() => firestoreArsivTemizle(60)}
+                onClick={() => arsivTemizle(60)}
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold disabled:opacity-50 cursor-pointer"
-                title="En az 1 saat (60 dk) geçmiş tamamlanan aktif Firestore siparişlerini MariaDB kontrolünden sonra temizler"
+                title="En az 1 saat (60 dk) geçmiş tamamlanan aktif siparişleri arşiv kontrolünden sonra temizler"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>1+ Saat Eski Temizle</span>

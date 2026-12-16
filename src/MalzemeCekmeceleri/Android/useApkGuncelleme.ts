@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { belgeGetir, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeGetir, belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 import {
   androidOrtamindaMi,
   apkGuncelleIndirVeKur,

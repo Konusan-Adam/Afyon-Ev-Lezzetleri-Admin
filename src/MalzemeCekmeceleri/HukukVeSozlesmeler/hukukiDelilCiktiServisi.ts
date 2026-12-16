@@ -46,7 +46,7 @@ export function delilCsvIndir(loglar: HukukiOnayLogu[]): void {
     'Kullanıcı Kimlik',
     'Tarih Saat (Yerel)',
     'Sunucu UTC',
-    'Firestore Sunucu Kayıt Zamanı',
+    'Sunucu Veritabanı Kayıt Zamanı',
     'IP Adresi',
     'Cihaz Bilgisi',
     'Damga Durumu',

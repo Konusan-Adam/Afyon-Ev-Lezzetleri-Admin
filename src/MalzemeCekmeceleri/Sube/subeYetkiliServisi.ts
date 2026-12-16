@@ -4,7 +4,7 @@ import {
   belgeSil,
   canliFirebaseAktifMi,
   koleksiyonGetir,
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 import { GelAlSubesi, Kullanici } from '@/src/veritabani/VeriTipleri';
 import {
   kullaniciBelgeIdOlustur,

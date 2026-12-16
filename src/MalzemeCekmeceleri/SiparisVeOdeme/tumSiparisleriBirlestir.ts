@@ -1,5 +1,5 @@
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 
 function siparisAnahtari(s: any): string {
   return String(s?.id || s?.siparis_kodu || s?.siparisKodu || '');

@@ -1,10 +1,10 @@
 import { SecenekGrubu } from './UrunSecenekleriTipleri';
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import {
   koleksiyonuCanliDinle,
   belgeKaydet,
   belgeSil,
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 
 export interface VaryasyonSablonu {
   id?: string;

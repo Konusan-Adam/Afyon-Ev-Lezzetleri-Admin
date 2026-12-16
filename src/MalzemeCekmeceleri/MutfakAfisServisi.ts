@@ -1,5 +1,5 @@
-import { canliFirebaseAktifMi } from '@/src/veritabani/FirebaseIstemcisi';
-import { belgeKaydet, belgeSil } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
+import { belgeKaydet, belgeSil } from '@/src/veritabani/VeritabaniServisi';
 import type { MutfakAfisiKaydi } from './useCanliMutfakAfisleri';
 
 export interface MutfakAfisFormVerisi {

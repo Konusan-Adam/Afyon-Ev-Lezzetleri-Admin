@@ -3,7 +3,7 @@ import {
   koleksiyonuCanliDinle,
   belgeKaydet,
   belgeSil
-} from '@/src/veritabani/FirebaseKoleksiyonServisi';
+} from '@/src/veritabani/VeritabaniServisi';
 
 export type FaturaTipi =
   | 'gider_pusulasi'

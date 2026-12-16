@@ -16,15 +16,15 @@ import {
   yonetimOturumunuAyarla,
 } from './yonetimOturumHafizasi';
 import {
-  firestoreDurumGetir,
-  firestoreGirisDogrula,
-  firestoreIlkKurulumYap,
-  firestoreKasaOku,
-  firestoreKritikOtpDogrula,
-  firestoreSifreSifirla,
-  firestoreTotpAyarGuncelle,
-  firestoreTotpKurulumBaslat,
-  firestoreTotpKurulumOnayla,
+  kasaDurumGetir,
+  kasaGirisDogrula,
+  kasaIlkKurulumYap,
+  kasaOku,
+  kasaKritikOtpDogrula,
+  kasaSifreSifirla,
+  kasaTotpAyarGuncelle,
+  kasaTotpKurulumBaslat,
+  kasaTotpKurulumOnayla,
 } from './yonetimKasaIstemcisi';
 import {
   apkYerelOturumuDogrula,
@@ -83,13 +83,13 @@ export async function yonetimDurumGetir(): Promise<YonetimDurumSonucu> {
         };
       }
     } catch {
-      // APK veya cevrimdisi durumda Firestore kasasina gec
+      // APK veya cevrimdisi durumda MySQL kasasina gec
     }
   }
 
   try {
-    const fsDurum = await firestoreDurumGetir();
-    if ((fsDurum as any).baglantiHatasi) {
+    const kasaDurumu = await kasaDurumGetir();
+    if ((kasaDurumu as any).baglantiHatasi) {
       return {
         basarili: false,
         ilkKurulumGerekli: false,
@@ -100,10 +100,10 @@ export async function yonetimDurumGetir(): Promise<YonetimDurumSonucu> {
       };
     }
     yonetimGuvenlikBayraklariniGuncelle({
-      totpAktifMi: fsDurum.totpAktifMi,
-      kritikIslemOtpZorunlu: fsDurum.kritikIslemOtpZorunlu,
+      totpAktifMi: kasaDurumu.totpAktifMi,
+      kritikIslemOtpZorunlu: kasaDurumu.kritikIslemOtpZorunlu,
     });
-    return fsDurum;
+    return kasaDurumu;
   } catch {
     return {
       basarili: false,
@@ -157,20 +157,20 @@ export async function yonetimIlkKurulumYap(
         return { basarili: true, kullanici: veri.kullanici };
       }
     } catch {
-      // Firestore yedegine dus
+      // MySQL kasa yedegine dus
     }
   }
 
-  const fsSonuc = await firestoreIlkKurulumYap(telefon, temizSifre);
-  if (!fsSonuc.basarili || !fsSonuc.kullanici) {
-    return { basarili: false, hata: fsSonuc.hata || 'İlk kurulum tamamlanamadı.' };
+  const kasaSonuc = await kasaIlkKurulumYap(telefon, temizSifre);
+  if (!kasaSonuc.basarili || !kasaSonuc.kullanici) {
+    return { basarili: false, hata: kasaSonuc.hata || 'İlk kurulum tamamlanamadı.' };
   }
   yonetimOturumunuAyarla({
     istemciOnayli: true,
-    totpAktifMi: Boolean(fsSonuc.totpAktifMi),
-    kritikIslemOtpZorunlu: Boolean(fsSonuc.kritikIslemOtpZorunlu),
+    totpAktifMi: Boolean(kasaSonuc.totpAktifMi),
+    kritikIslemOtpZorunlu: Boolean(kasaSonuc.kritikIslemOtpZorunlu),
   });
-  return { basarili: true, kullanici: fsSonuc.kullanici };
+  return { basarili: true, kullanici: kasaSonuc.kullanici };
 }
 
 export async function yonetimGirisDogrula(
@@ -236,27 +236,27 @@ export async function yonetimGirisDogrula(
         return { basarili: true, kullanici: veri.kullanici };
       }
     } catch {
-      // APK veya AI Studio duvarinda Firestore kasasiyla dogrula
+      // APK veya uzak istemci duvarinda MySQL kasasiyla dogrula
     }
   }
 
-  const fsGiris = await firestoreGirisDogrula(telefon, girilenSifre, secenek);
-  if (fsGiris.ilkKurulumGerekli) {
-    return { basarili: false, ilkKurulumGerekli: true, hata: fsGiris.hata };
+  const kasaGiris = await kasaGirisDogrula(telefon, girilenSifre, secenek);
+  if (kasaGiris.ilkKurulumGerekli) {
+    return { basarili: false, ilkKurulumGerekli: true, hata: kasaGiris.hata };
   }
-  if (fsGiris.otpGerekli && !fsGiris.basarili) {
-    return { basarili: false, otpGerekli: true, hata: fsGiris.hata };
+  if (kasaGiris.otpGerekli && !kasaGiris.basarili) {
+    return { basarili: false, otpGerekli: true, hata: kasaGiris.hata };
   }
-  if (!fsGiris.basarili || !fsGiris.kullanici) {
-    return { basarili: false, hata: fsGiris.hata || YETKISIZ_GIRIS_MESAJI };
+  if (!kasaGiris.basarili || !kasaGiris.kullanici) {
+    return { basarili: false, hata: kasaGiris.hata || YETKISIZ_GIRIS_MESAJI };
   }
 
   yonetimOturumunuAyarla({
     istemciOnayli: true,
-    totpAktifMi: Boolean(fsGiris.totpAktifMi),
-    kritikIslemOtpZorunlu: Boolean(fsGiris.kritikIslemOtpZorunlu),
+    totpAktifMi: Boolean(kasaGiris.totpAktifMi),
+    kritikIslemOtpZorunlu: Boolean(kasaGiris.kritikIslemOtpZorunlu),
   });
-  return { basarili: true, kullanici: fsGiris.kullanici };
+  return { basarili: true, kullanici: kasaGiris.kullanici };
 }
 
 export async function yonetimSifreSifirla(param: {
@@ -301,11 +301,11 @@ export async function yonetimSifreSifirla(param: {
         return { basarili: true };
       }
     } catch {
-      // Firestore yedegine dus
+      // MySQL kasa yedegine dus
     }
   }
 
-  return firestoreSifreSifirla(param);
+  return kasaSifreSifirla(param);
 }
 
 export async function yonetimGuvenlikAyariniGetir(): Promise<{
@@ -336,7 +336,7 @@ export async function yonetimGuvenlikAyariniGetir(): Promise<{
     } catch {}
   }
 
-  const kasa = await firestoreKasaOku();
+  const kasa = await kasaOku();
   if (!kasa) {
     return {
       basarili: false,
@@ -347,7 +347,7 @@ export async function yonetimGuvenlikAyariniGetir(): Promise<{
       hata: 'Yönetici güvenlik kaydı bulunamadı.',
     };
   }
-  const durum = await firestoreDurumGetir();
+  const durum = await kasaDurumGetir();
   return {
     basarili: true,
     totpAktifMi: durum.totpAktifMi,
@@ -376,7 +376,7 @@ export async function yonetimTotpKurulumBaslat(): Promise<{
     } catch {}
   }
 
-  return firestoreTotpKurulumBaslat();
+  return kasaTotpKurulumBaslat();
 }
 
 export async function yonetimTotpKurulumOnayla(kod: string): Promise<{
@@ -402,7 +402,7 @@ export async function yonetimTotpKurulumOnayla(kod: string): Promise<{
     } catch {}
   }
 
-  const sonuc = await firestoreTotpKurulumOnayla(kod);
+  const sonuc = await kasaTotpKurulumOnayla(kod);
   if (sonuc.basarili) {
     yonetimGuvenlikBayraklariniGuncelle({ totpAktifMi: true, kritikIslemOtpZorunlu: true });
   }
@@ -431,7 +431,7 @@ export async function yonetimKritikOtpDogrula(kod: string): Promise<{
     } catch {}
   }
 
-  return firestoreKritikOtpDogrula(kod);
+  return kasaKritikOtpDogrula(kod);
 }
 
 export async function yonetimTotpAyarGuncelle(param: {
@@ -464,14 +464,14 @@ export async function yonetimTotpAyarGuncelle(param: {
     } catch {}
   }
 
-  const fsSonuc = await firestoreTotpAyarGuncelle(param);
-  if (fsSonuc.basarili) {
+  const kasaSonuc = await kasaTotpAyarGuncelle(param);
+  if (kasaSonuc.basarili) {
     yonetimGuvenlikBayraklariniGuncelle({
-      totpAktifMi: Boolean(fsSonuc.totpAktifMi),
-      kritikIslemOtpZorunlu: Boolean(fsSonuc.kritikIslemOtpZorunlu),
+      totpAktifMi: Boolean(kasaSonuc.totpAktifMi),
+      kritikIslemOtpZorunlu: Boolean(kasaSonuc.kritikIslemOtpZorunlu),
     });
   }
-  return fsSonuc;
+  return kasaSonuc;
 }
 
 export async function yonetimOturumuGeriYukle(): Promise<YonetimGirisSonucu> {
@@ -488,7 +488,7 @@ export async function yonetimOturumuGeriYukle(): Promise<YonetimGirisSonucu> {
       let totpAktifMi = false;
       let kritikIslemOtpZorunlu = false;
       try {
-        const kasa = await firestoreKasaOku();
+        const kasa = await kasaOku();
         if (kasa) {
           const beklenenTel = telefonuOnBirHaneliyeCevir(kasa.telefon);
           const yerelTel = telefonuOnBirHaneliyeCevir(adayTelefon);

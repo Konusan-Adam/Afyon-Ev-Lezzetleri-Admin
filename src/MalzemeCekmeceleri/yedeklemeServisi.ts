@@ -1,4 +1,4 @@
-import { belgeGetir, belgeKaydet } from '@/src/veritabani/FirebaseKoleksiyonServisi';
+import { belgeGetir, belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 import { mariaDbKoleksiyonGetirDetayli, mariaDbTopluAktar } from '@/src/veritabani/MariaDbServisi';
 
 export interface YedeklemeAyarlari {
