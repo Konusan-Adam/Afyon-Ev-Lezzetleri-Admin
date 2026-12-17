@@ -83,6 +83,8 @@ function rolIzinleriniGetir(konumIzniGerekliMi) {
     'android.permission.WAKE_LOCK',
     'android.permission.VIBRATE',
     'android.permission.POST_NOTIFICATIONS',
+    'android.permission.ACCESS_FINE_LOCATION',
+    'android.permission.ACCESS_COARSE_LOCATION',
     'android.permission.FOREGROUND_SERVICE',
     'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
     'android.permission.RECEIVE_BOOT_COMPLETED',
@@ -91,11 +93,7 @@ function rolIzinleriniGetir(konumIzniGerekliMi) {
     'android.permission.REQUEST_INSTALL_PACKAGES',
   ];
   if (konumIzniGerekliMi) {
-    temelIzinler.push(
-      'android.permission.ACCESS_FINE_LOCATION',
-      'android.permission.ACCESS_COARSE_LOCATION',
-      'android.permission.FOREGROUND_SERVICE_LOCATION'
-    );
+    temelIzinler.push('android.permission.FOREGROUND_SERVICE_LOCATION');
   }
   return temelIzinler;
 }

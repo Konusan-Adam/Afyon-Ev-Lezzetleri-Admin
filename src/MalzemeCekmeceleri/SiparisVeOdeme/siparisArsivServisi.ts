@@ -1,5 +1,5 @@
-import { belgeGetir, belgeSil, koleksiyonGetir } from '@/src/veritabani/VeritabaniServisi';
-import { mariaDbBelgeKaydet, mariaDbSorgula } from '@/src/veritabani/MariaDbServisi';
+import { belgeGetir, belgeSil } from '@/src/veritabani/VeritabaniServisi';
+import { mariaDbAktifSiparisleriGetir, mariaDbBelgeKaydet, mariaDbSorgula } from '@/src/veritabani/MariaDbServisi';
 
 export type AktifSiparisKoleksiyonu = 'siparisler' | 'sube_siparisleri';
 
@@ -72,7 +72,12 @@ export async function tamamlananAktifSiparisleriTemizle(secenek?: {
   let temizlenen = 0;
 
   for (const kol of hedefKoleksiyonlar) {
-    const aktifBelgeler = await koleksiyonGetir<Record<string, any>>(kol).catch(() => []);
+    const aktifSonuc = await mariaDbAktifSiparisleriGetir<Record<string, any>>({
+      koleksiyon: kol,
+      maks: 500,
+      yetkiliPanel: true,
+    }).catch(() => ({ veriler: [] as Record<string, any>[] }));
+    const aktifBelgeler = aktifSonuc.veriler || [];
     const tamamlananAdaylar = (aktifBelgeler || []).filter((s) => {
       if (!s?.id || !siparisTamamlandiMi(s)) return false;
       if (enAzYasDakika <= 0) return true;

@@ -12,9 +12,11 @@ import { useCanliMutfakAfisleri } from '@/src/MalzemeCekmeceleri/useCanliMutfakA
 import { useKomisyonYonetimi } from '@/src/MalzemeCekmeceleri/useKomisyonYonetimi';
 import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import {
-  hijyenBeyaniOku,
+  gidaKayitBelgesiMevcutMu,
+  gidaKayitGercektenOnayliMi,
+  hijyenBelgesiMevcutMu,
   hijyenGercektenOnayliMi,
-  muafiyetBeyaniOku,
+  muafiyetBelgesiMevcutMu,
   muafiyetGercektenOnayliMi,
 } from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
 import { HakedisYonetimMerkezi } from './HakedisYonetimi/HakedisYonetimMerkezi';
@@ -72,12 +74,21 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
     const donustur = (fbMutfaklar: any[]): Mutfak[] =>
       (fbMutfaklar || []).map((m) => {
         const mutfakId = m.id || m.kimlik;
-        const onayli = Boolean(m.onayli_mi);
         const hamTip = String(m.tip || m.mutfak_tipi || m.rol || '').toLowerCase();
         const tip =
           hamTip.includes('ticari') || hamTip.includes('restoran') || hamTip.includes('lokanta')
             ? 'ticari'
             : 'ev';
+        const gercekTamBelgeli =
+          hijyenGercektenOnayliMi(m) &&
+          muafiyetGercektenOnayliMi(m) &&
+          gidaKayitGercektenOnayliMi(m);
+        const onayli = Boolean(m.onayli_mi) && gercekTamBelgeli;
+        const onayDurumu = gercekTamBelgeli
+          ? (m.onay_durumu || 'onaylandi')
+          : m.onay_durumu === 'reddedildi'
+          ? 'reddedildi'
+          : 'beklemede';
 
         return {
           id: mutfakId,
@@ -89,9 +100,10 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
           puan: m.puan || 0,
           gorsel_url: gorselUrlGuvenliYap(m.gorsel_url || ''),
           onayli_mi: onayli,
-          onay_durumu: m.onay_durumu || (onayli ? 'onaylandi' : 'beklemede'),
+          onay_durumu: onayDurumu,
           hijyen_onayli_mi: Boolean(m.hijyen_onayli_mi),
           esnaf_muafiyet_onayli_mi: Boolean(m.esnaf_muafiyet_onayli_mi),
+          gida_kayit_onayli_mi: Boolean(m.gida_kayit_onayli_mi),
           tip,
           askida_mi: Boolean(m.askida_mi),
           komisyon_orani: m.komisyon_orani !== undefined && m.komisyon_orani !== null ? Number(m.komisyon_orani) : undefined,
@@ -139,6 +151,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
       gorsel_url: '',
       hijyen_onayli_mi: false,
       esnaf_muafiyet_onayli_mi: false,
+      gida_kayit_onayli_mi: false,
       tip: yeniTip,
       askida_mi: false,
     };
@@ -219,13 +232,13 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
     const hedefMutfak = mutfakListesi.find(m => m.id === mutfakId);
     if (!hedefMutfak) return;
 
-    const beyan = hijyenBeyaniOku(hedefMutfak.belgeler, hedefMutfak);
-    const hataliOnay = Boolean(hedefMutfak.hijyen_onayli_mi) && beyan === 'alacagim';
-    if (beyan === 'alacagim' && !hataliOnay) return;
+    const belgeMevcut = hijyenBelgesiMevcutMu(hedefMutfak.belgeler, hedefMutfak);
+    const hataliOnay = Boolean(hedefMutfak.hijyen_onayli_mi) && !belgeMevcut;
+    if (!belgeMevcut && !hataliOnay) return;
 
     const yeniHijyen = hataliOnay ? false : !hijyenGercektenOnayliMi(hedefMutfak);
-    const yeniBelgeDurum = yeniHijyen ? 'onaylandi' : beyan === 'alacagim' ? 'yuklenmedi' : 'reddedildi';
-    const yeniOnayli = Boolean(hedefMutfak.onayli_mi) || (yeniHijyen && muafiyetGercektenOnayliMi(hedefMutfak));
+    const yeniBelgeDurum = yeniHijyen ? 'onaylandi' : !belgeMevcut ? 'yuklenmedi' : 'reddedildi';
+    const yeniOnayli = Boolean(hedefMutfak.onayli_mi) || (yeniHijyen && muafiyetGercektenOnayliMi(hedefMutfak) && gidaKayitGercektenOnayliMi(hedefMutfak));
     const yeniOnayDurumu = yeniOnayli ? 'onaylandi' : (hedefMutfak.onay_durumu || 'beklemede');
     const guncelBelgeler = {
       ...(hedefMutfak.belgeler || {}),
@@ -289,13 +302,13 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
     const hedefMutfak = mutfakListesi.find(m => m.id === mutfakId);
     if (!hedefMutfak) return;
 
-    const beyan = muafiyetBeyaniOku(hedefMutfak.belgeler, hedefMutfak);
-    const hataliOnay = Boolean(hedefMutfak.esnaf_muafiyet_onayli_mi) && beyan === 'alacagim';
-    if (beyan === 'alacagim' && !hataliOnay) return;
+    const belgeMevcut = muafiyetBelgesiMevcutMu(hedefMutfak.belgeler, hedefMutfak);
+    const hataliOnay = Boolean(hedefMutfak.esnaf_muafiyet_onayli_mi) && !belgeMevcut;
+    if (!belgeMevcut && !hataliOnay) return;
 
     const yeniMuafiyet = hataliOnay ? false : !muafiyetGercektenOnayliMi(hedefMutfak);
-    const yeniBelgeDurum = yeniMuafiyet ? 'onaylandi' : beyan === 'alacagim' ? 'yuklenmedi' : 'reddedildi';
-    const yeniOnayli = Boolean(hedefMutfak.onayli_mi) || (yeniMuafiyet && hijyenGercektenOnayliMi(hedefMutfak));
+    const yeniBelgeDurum = yeniMuafiyet ? 'onaylandi' : !belgeMevcut ? 'yuklenmedi' : 'reddedildi';
+    const yeniOnayli = Boolean(hedefMutfak.onayli_mi) || (yeniMuafiyet && hijyenGercektenOnayliMi(hedefMutfak) && gidaKayitGercektenOnayliMi(hedefMutfak));
     const yeniOnayDurumu = yeniOnayli ? 'onaylandi' : (hedefMutfak.onay_durumu || 'beklemede');
     const guncelBelgeler = {
       ...(hedefMutfak.belgeler || {}),
@@ -356,16 +369,15 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
   };
 
   const gidaKayitDurumDegistir = async (mutfakId: string) => {
-    const { gidaKayitBeyaniOku, gidaKayitGercektenOnayliMi, hijyenGercektenOnayliMi, muafiyetGercektenOnayliMi } = await import('@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi');
     const hedefMutfak = mutfakListesi.find(m => m.id === mutfakId);
     if (!hedefMutfak) return;
 
-    const beyan = gidaKayitBeyaniOku(hedefMutfak.belgeler, hedefMutfak);
-    const hataliOnay = Boolean(hedefMutfak.gida_kayit_onayli_mi) && beyan === 'alacagim';
-    if (beyan === 'alacagim' && !hataliOnay) return;
+    const belgeMevcut = gidaKayitBelgesiMevcutMu(hedefMutfak.belgeler, hedefMutfak);
+    const hataliOnay = Boolean(hedefMutfak.gida_kayit_onayli_mi) && !belgeMevcut;
+    if (!belgeMevcut && !hataliOnay) return;
 
     const yeniGidaKayit = hataliOnay ? false : !gidaKayitGercektenOnayliMi(hedefMutfak);
-    const yeniBelgeDurum = yeniGidaKayit ? 'onaylandi' : beyan === 'alacagim' ? 'yuklenmedi' : 'reddedildi';
+    const yeniBelgeDurum = yeniGidaKayit ? 'onaylandi' : !belgeMevcut ? 'yuklenmedi' : 'reddedildi';
     const yeniOnayli = Boolean(hedefMutfak.onayli_mi) || (yeniGidaKayit && hijyenGercektenOnayliMi(hedefMutfak) && muafiyetGercektenOnayliMi(hedefMutfak));
     const yeniOnayDurumu = yeniOnayli ? 'onaylandi' : (hedefMutfak.onay_durumu || 'beklemede');
     const guncelBelgeler = {
@@ -430,28 +442,35 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
     const hedefMutfak = mutfakListesi.find(m => m.id === mutfakId);
     if (!hedefMutfak) return;
 
-    const durumStr = onayVer ? 'onaylandi' : 'reddedildi';
-    const hijyenBeyan = hijyenBeyaniOku(hedefMutfak.belgeler, hedefMutfak);
-    const muafiyetBeyan = muafiyetBeyaniOku(hedefMutfak.belgeler, hedefMutfak);
-    const hijyenBelgesiMevcut = hijyenBeyan === 'var' && Boolean(hedefMutfak.belgeler?.hijyenBarkodNo || hedefMutfak.belgeler?.hijyenBelgeGorseliUrl);
-    const muafiyetBelgesiMevcut = muafiyetBeyan === 'var' && Boolean(hedefMutfak.belgeler?.vergiMuafiyetNo || hedefMutfak.belgeler?.muafiyetBelgeGorseliUrl);
+    const hijyenBelgesiMevcut = hijyenBelgesiMevcutMu(hedefMutfak.belgeler, hedefMutfak);
+    const muafiyetBelgesiMevcut = muafiyetBelgesiMevcutMu(hedefMutfak.belgeler, hedefMutfak);
+    const gidaKayitBelgesiMevcut = gidaKayitBelgesiMevcutMu(hedefMutfak.belgeler, hedefMutfak);
 
     const yeniHijyenOnay = onayVer ? hijyenBelgesiMevcut : hijyenGercektenOnayliMi(hedefMutfak);
     const yeniMuafiyetOnay = onayVer ? muafiyetBelgesiMevcut : muafiyetGercektenOnayliMi(hedefMutfak);
+    const yeniGidaKayitOnay = onayVer ? gidaKayitBelgesiMevcut : gidaKayitGercektenOnayliMi(hedefMutfak);
+    const tumBelgelerTam = yeniHijyenOnay && yeniMuafiyetOnay && yeniGidaKayitOnay;
+    const sonOnayli = onayVer && tumBelgelerTam;
+    const durumStr = onayVer ? (tumBelgelerTam ? 'onaylandi' : 'beklemede') : 'reddedildi';
 
     const guncelBelgeler = hedefMutfak.belgeler
       ? {
           ...hedefMutfak.belgeler,
           hijyenOnayDurumu: yeniHijyenOnay
             ? 'onaylandi'
-            : hijyenBeyan === 'alacagim'
+            : !hijyenBelgesiMevcut
             ? 'yuklenmedi'
             : (hedefMutfak.belgeler.hijyenOnayDurumu || 'beklemede'),
           muafiyetOnayDurumu: yeniMuafiyetOnay
             ? 'onaylandi'
-            : muafiyetBeyan === 'alacagim'
+            : !muafiyetBelgesiMevcut
             ? 'yuklenmedi'
             : (hedefMutfak.belgeler.muafiyetOnayDurumu || 'beklemede'),
+          gidaKayitOnayDurumu: yeniGidaKayitOnay
+            ? 'onaylandi'
+            : !gidaKayitBelgesiMevcut
+            ? 'yuklenmedi'
+            : (hedefMutfak.belgeler.gidaKayitOnayDurumu || 'beklemede'),
         }
       : undefined;
 
@@ -459,10 +478,11 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
       m.id === mutfakId
         ? {
             ...m,
-            onayli_mi: onayVer,
+            onayli_mi: sonOnayli,
             onay_durumu: durumStr,
             hijyen_onayli_mi: yeniHijyenOnay,
             esnaf_muafiyet_onayli_mi: yeniMuafiyetOnay,
+            gida_kayit_onayli_mi: yeniGidaKayitOnay,
             belgeler: guncelBelgeler as any,
           }
         : m
@@ -471,10 +491,11 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
     if (seciliMutfakBelge?.id === mutfakId) {
       setSeciliMutfakBelge(onceki => onceki ? {
         ...onceki,
-        onayli_mi: onayVer,
+        onayli_mi: sonOnayli,
         onay_durumu: durumStr,
         hijyen_onayli_mi: yeniHijyenOnay,
         esnaf_muafiyet_onayli_mi: yeniMuafiyetOnay,
+        gida_kayit_onayli_mi: yeniGidaKayitOnay,
         belgeler: guncelBelgeler as any,
       } : null);
     }
@@ -482,17 +503,18 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
     if (canliFirebaseAktifMi()) {
       try {
         const guncellemeVerisi: Record<string, any> = {
-          onayli_mi: onayVer,
+          onayli_mi: sonOnayli,
           onay_durumu: durumStr,
           hijyen_onayli_mi: yeniHijyenOnay,
           esnaf_muafiyet_onayli_mi: yeniMuafiyetOnay,
+          gida_kayit_onayli_mi: yeniGidaKayitOnay,
         };
         if (guncelBelgeler) {
           guncellemeVerisi.belgeler = guncelBelgeler;
         }
         await belgeKaydet('mutfaklar', mutfakId, guncellemeVerisi);
         await belgeKaydet('kullanicilar', mutfakId, {
-          onayli_mi: onayVer,
+          onayli_mi: sonOnayli,
           onay_durumu: durumStr,
         });
       } catch (err) {
@@ -545,9 +567,11 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
     const askida = (m as any).askida_mi;
     const hijyenTam = hijyenGercektenOnayliMi(m);
     const muafiyetTam = muafiyetGercektenOnayliMi(m);
+    const gidaKayitTam = gidaKayitGercektenOnayliMi(m);
+    const tamBelgeli = hijyenTam && muafiyetTam && gidaKayitTam;
     if (filtre === 'askida') return askida;
-    if (filtre === 'onayli') return hijyenTam && muafiyetTam && !askida;
-    if (filtre === 'belge_bekleyen') return (!hijyenTam || !muafiyetTam) && !askida;
+    if (filtre === 'onayli') return tamBelgeli && !askida;
+    if (filtre === 'belge_bekleyen') return !tamBelgeli && !askida;
     return true;
   });
 
@@ -746,6 +770,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
                     onMutfakOnayla={mutfakOnayla}
                     onHijyenDegistir={hijyenDurumDegistir}
                     onMuafiyetDegistir={muafiyetDurumDegistir}
+                    onGidaKayitDegistir={gidaKayitDurumDegistir}
                   />
                 );
               })}

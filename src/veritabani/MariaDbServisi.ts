@@ -4,6 +4,7 @@ export const MARIADB_API_URL = MYSQL_API_URL;
 export const AKTIF_SIPARIS_KOLEKSIYONLARI = new Set<string>([
   'siparisler',
   'sube_siparisleri',
+  'patron_bildirimleri',
 ]);
 
 export const CANLI_YOKLAMA_KOLEKSIYONLARI = new Set<string>([
@@ -55,7 +56,7 @@ export interface SubeStokKalem {
 }
 
 export interface AktifSiparisIstegi {
-  koleksiyon?: 'siparisler' | 'sube_siparisleri' | string;
+  koleksiyon?: 'siparisler' | 'sube_siparisleri' | 'patron_bildirimleri' | string;
   son_zaman?: string;
   mutfak_id?: string;
   sube_id?: string;
@@ -66,7 +67,9 @@ export interface AktifSiparisIstegi {
 
 export interface AktifSiparisSonucu<T> {
   veriler: T[];
+  sunucuZamani?: string;
   sonZaman?: string;
+  degisiklikVar: boolean;
   tamListe: boolean;
   silinenIdler: string[];
   hataOlustu: boolean;
@@ -219,17 +222,29 @@ export async function mariaDbAktifSiparisleriGetir<T = Record<string, any>>(
         ? json.veriler
         : istek.koleksiyon === 'sube_siparisleri' && Array.isArray(json.sube_siparisleri)
         ? json.sube_siparisleri
+        : istek.koleksiyon === 'patron_bildirimleri' && Array.isArray(json.patron_bildirimleri)
+        ? json.patron_bildirimleri
+        : istek.koleksiyon === 'patron_bildirimleri' && Array.isArray(json.bildirimler)
+        ? json.bildirimler
         : Array.isArray(json.siparisler)
         ? json.siparisler
         : [];
       const silinenIdler = Array.isArray(json.silinen_idler)
         ? json.silinen_idler.map((x: unknown) => String(x))
         : [];
-      const sonZaman = typeof json.son_zaman === 'string' && json.son_zaman ? json.son_zaman : undefined;
-      const tamListe = !istek.son_zaman || json.tam_liste === true;
+      const sunucuZamani =
+        typeof json.sunucu_zamani === 'string' && json.sunucu_zamani
+          ? json.sunucu_zamani
+          : typeof json.son_zaman === 'string' && json.son_zaman
+          ? json.son_zaman
+          : undefined;
+      const degisiklikVar = json.degisiklik_var !== false;
+      const tamListe = degisiklikVar && (!istek.son_zaman || json.tam_liste === true);
       return {
         veriler: hamVeriler as T[],
-        sonZaman,
+        sunucuZamani,
+        sonZaman: sunucuZamani,
+        degisiklikVar,
         tamListe,
         silinenIdler,
         hataOlustu: false,
@@ -237,6 +252,7 @@ export async function mariaDbAktifSiparisleriGetir<T = Record<string, any>>(
     }
     return {
       veriler: [],
+      degisiklikVar: false,
       tamListe: !istek.son_zaman,
       silinenIdler: [],
       hataOlustu: true,
@@ -245,6 +261,7 @@ export async function mariaDbAktifSiparisleriGetir<T = Record<string, any>>(
     console.warn('MySQL API aktif_siparisler_getir hatası:', hata);
     return {
       veriler: [],
+      degisiklikVar: false,
       tamListe: !istek.son_zaman,
       silinenIdler: [],
       hataOlustu: true,
@@ -374,7 +391,7 @@ export async function mariaDbBelgeKaydet(
       merge,
     });
     const basarili = json?.durum === 'basarili';
-    if (basarili) mariaDbYerelYenile(koleksiyon, aktifSiparisKoleksiyonuMu(koleksiyon));
+    if (basarili) mariaDbYerelYenile(koleksiyon, false);
     return basarili;
   } catch (hata) {
     console.error(`MySQL API ${koleksiyon}/${belgeId} kaydetme hatası:`, hata);
@@ -393,7 +410,7 @@ export async function mariaDbBelgeEkle(
       veri: temizVeri,
     });
     if (json?.durum === 'basarili') {
-      mariaDbYerelYenile(koleksiyon, aktifSiparisKoleksiyonuMu(koleksiyon));
+      mariaDbYerelYenile(koleksiyon, false);
       return { basarili: true, id: json.id ? String(json.id) : undefined };
     }
     return { basarili: false };
@@ -410,7 +427,13 @@ export async function mariaDbBelgeSil(koleksiyon: string, belgeId: string): Prom
       belge_id: belgeId,
     });
     const basarili = json?.durum === 'basarili';
-    if (basarili) mariaDbYerelYenile(koleksiyon, aktifSiparisKoleksiyonuMu(koleksiyon));
+    if (basarili) {
+      const havuzKaydi = mariaDinleyiciHavuzu.get(koleksiyon);
+      if (havuzKaydi) {
+        havuzKaydi.aktifHarita.delete(String(belgeId));
+      }
+      mariaDbYerelYenile(koleksiyon, false);
+    }
     return basarili;
   } catch (hata) {
     console.error(`MySQL API ${koleksiyon}/${belgeId} silme hatası:`, hata);
@@ -494,12 +517,11 @@ interface MariaDinleyiciHavuzuKaydi {
   yukleniyor: boolean;
 }
 
-const CANLI_POLLING_ARALIGI_MS = 1_500;
+const CANLI_POLLING_ARALIGI_MS = 1_000;
 const SABIT_POLLING_ARALIGI_MS = 15_000;
 const CANLI_OKUMA_LIMITI = 500;
 const SABIT_OKUMA_LIMITI = 2000;
 const HAVUZ_BEKLEME_MS = 10_000;
-const TAM_SENKRON_PERYODU = 15;
 const mariaDinleyiciHavuzu = new Map<string, MariaDinleyiciHavuzuKaydi>();
 
 function sekmeGizliMi(): boolean {
@@ -530,19 +552,29 @@ async function kaydiGuncelle(koleksiyonAdi: string, kayit: MariaDinleyiciHavuzuK
     let hataOlustu = false;
 
     if (aktifSiparisMi) {
-      const tamSenkronMu = !kayit.ilkVeriAlindi || kayit.tamSenkronSayaci % TAM_SENKRON_PERYODU === 0;
+      const ilkYuklemeMi = !kayit.ilkVeriAlindi || !kayit.sonZaman;
       kayit.tamSenkronSayaci += 1;
 
       const sonuc = await mariaDbAktifSiparisleriGetir<any>({
         koleksiyon: koleksiyonAdi,
-        son_zaman: tamSenkronMu ? undefined : kayit.sonZaman,
+        son_zaman: ilkYuklemeMi ? undefined : kayit.sonZaman,
         maks: CANLI_OKUMA_LIMITI,
         yetkiliPanel: true,
       });
 
       hataOlustu = sonuc.hataOlustu;
       if (!hataOlustu) {
-        if (sonuc.tamListe || tamSenkronMu) {
+        if (sonuc.sunucuZamani) {
+          kayit.sonZaman = sonuc.sunucuZamani;
+        }
+
+        // degisiklik_var === false döndüğünde mevcut listeyi koru ve gereksiz UI yenilemesi yapma
+        if (sonuc.degisiklikVar === false && kayit.ilkVeriAlindi) {
+          kayit.sonHata = false;
+          return;
+        }
+
+        if (sonuc.tamListe || ilkYuklemeMi) {
           const yeniHarita = new Map<string, any>();
           for (const item of sonuc.veriler) {
             const anahtar = siparisKayitAnahtari(item);
@@ -558,7 +590,7 @@ async function kaydiGuncelle(koleksiyonAdi: string, kayit: MariaDinleyiciHavuzuK
             if (anahtar) kayit.aktifHarita.set(anahtar, item);
           }
         }
-        kayit.sonZaman = sonuc.sonZaman || enGuncelZamanBul(sonuc.veriler, kayit.sonZaman);
+        kayit.sonZaman = sonuc.sunucuZamani || enGuncelZamanBul(sonuc.veriler, kayit.sonZaman);
         yeniVeriler = Array.from(kayit.aktifHarita.values());
       }
     } else {

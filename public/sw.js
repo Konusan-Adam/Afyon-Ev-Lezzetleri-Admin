@@ -22,8 +22,10 @@ self.addEventListener('message', (event) => {
         icon: icon || '/favicon.png',
         badge: '/favicon.png',
         tag: tag || 'afyon-bildirim',
-        vibrate: [200, 100, 200],
+        vibrate: [350, 120, 350, 120, 500],
         renotify: true,
+        requireInteraction: true,
+        silent: false,
       })
     );
   }

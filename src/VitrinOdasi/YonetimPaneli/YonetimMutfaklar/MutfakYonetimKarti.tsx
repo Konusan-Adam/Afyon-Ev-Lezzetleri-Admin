@@ -3,8 +3,13 @@ import { Star, MapPin, Eye, Trash2, Check, X, Clock, ChefHat } from 'lucide-reac
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import {
+  gidaKayitBelgesiMevcutMu,
+  gidaKayitBeyaniOku,
+  gidaKayitGercektenOnayliMi,
+  hijyenBelgesiMevcutMu,
   hijyenBeyaniOku,
   hijyenGercektenOnayliMi,
+  muafiyetBelgesiMevcutMu,
   muafiyetBeyaniOku,
   muafiyetGercektenOnayliMi,
 } from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
@@ -17,6 +22,7 @@ interface MutfakYonetimKartiProps {
   onMutfakOnayla: (mutfakId: string, onayVer: boolean) => void;
   onHijyenDegistir: (mutfakId: string) => void;
   onMuafiyetDegistir: (mutfakId: string) => void;
+  onGidaKayitDegistir: (mutfakId: string) => void;
   komisyonOrani?: number;
   girisUcreti?: number;
 }
@@ -29,23 +35,29 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
   onMutfakOnayla,
   onHijyenDegistir,
   onMuafiyetDegistir,
+  onGidaKayitDegistir,
   komisyonOrani = 10,
   girisUcreti = 0,
 }) => {
   const hijyenBeyan = hijyenBeyaniOku(mutfak.belgeler, mutfak);
   const muafiyetBeyan = muafiyetBeyaniOku(mutfak.belgeler, mutfak);
+  const gidaKayitBeyan = gidaKayitBeyaniOku(mutfak.belgeler, mutfak);
+  const hijyenMevcut = hijyenBelgesiMevcutMu(mutfak.belgeler, mutfak);
+  const muafiyetMevcut = muafiyetBelgesiMevcutMu(mutfak.belgeler, mutfak);
+  const gidaKayitMevcut = gidaKayitBelgesiMevcutMu(mutfak.belgeler, mutfak);
   const hijyenOnayli = hijyenGercektenOnayliMi(mutfak);
   const muafiyetOnayli = muafiyetGercektenOnayliMi(mutfak);
-  const tamBelgeli = hijyenOnayli && muafiyetOnayli;
+  const gidaKayitOnayli = gidaKayitGercektenOnayliMi(mutfak);
+  const tamBelgeli = hijyenOnayli && muafiyetOnayli && gidaKayitOnayli;
   const askidaMi = Boolean(mutfak.askida_mi);
-  const yasalOnayli = mutfak.onayli_mi === true || mutfak.onay_durumu === 'onaylandi';
+  const yasalOnayli = tamBelgeli && (mutfak.onayli_mi === true || mutfak.onay_durumu === 'onaylandi');
 
   return (
     <div
       className={`p-4 rounded-2xl bg-[#180A1F] border transition-all flex flex-col justify-between gap-3 overflow-hidden ${
         askidaMi
           ? 'border-rose-900/80 bg-[#24090D]'
-          : tamBelgeli
+          : yasalOnayli
           ? 'border-[#3E1646] hover:border-amber-500/40'
           : 'border-amber-500/50 bg-[#210926]'
       }`}
@@ -107,7 +119,7 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
                 : 'bg-amber-950/80 text-amber-300 border-amber-600'
             }`}
           >
-            {askidaMi ? 'Askıya Alındı' : yasalOnayli ? '✓ Yasal Onaylı' : 'Onay Bekliyor'}
+            {askidaMi ? 'Askıya Alındı' : yasalOnayli ? '✓ Yasal Onaylı' : '⚠️ Belge Bekliyor'}
           </span>
 
           <div className="flex items-center gap-1.5 sm:order-1">
@@ -145,17 +157,20 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
       </div>
 
       {/* Patron Onay / Red Eylem Barı */}
-      {(mutfak.onay_durumu === 'beklemede' || mutfak.onayli_mi === false) && !askidaMi && (
+      {(mutfak.onay_durumu === 'beklemede' || mutfak.onayli_mi === false || !yasalOnayli) && !askidaMi && (
         <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs">
-          <span className="text-[11px] font-bold text-amber-300">Mutfak Başvurusu:</span>
+          <span className="text-[11px] font-bold text-amber-300">
+            {tamBelgeli ? 'Mutfak Başvurusu:' : 'Belgeler Bekleniyor:'}
+          </span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              disabled={!tamBelgeli}
               onClick={() => onMutfakOnayla(mutfak.id, true)}
-              className="min-h-[34px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
+              className="min-h-[34px] px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Mutfağı Onayla</span>
+              <span>{tamBelgeli ? 'Mutfağı Onayla' : 'Belgeler Tamamlanmalı'}</span>
             </button>
             <button
               type="button"
@@ -170,38 +185,58 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
       )}
 
       {/* Alt Belge & Durum Barı */}
-      <div className="pt-2.5 border-t border-purple-950/60 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+      <div className="pt-2.5 border-t border-purple-950/60 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
         <div className="flex items-center justify-between gap-2 bg-[#120614]/60 px-2.5 py-1.5 rounded-xl border border-purple-950/50">
           <span className="text-gray-400 text-[11px] whitespace-nowrap">Hijyen:</span>
           <button
             type="button"
-            onClick={() => (hijyenBeyan === 'alacagim' && !mutfak.hijyen_onayli_mi ? onBelgeAc(mutfak) : onHijyenDegistir(mutfak.id))}
+            onClick={() => (!hijyenMevcut && !mutfak.hijyen_onayli_mi ? onBelgeAc(mutfak) : onHijyenDegistir(mutfak.id))}
             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
               hijyenOnayli
                 ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
-                : hijyenBeyan === 'alacagim'
+                : hijyenMevcut
                 ? 'bg-amber-950 text-amber-300 border border-amber-700'
                 : 'bg-rose-950 text-rose-300 border border-rose-800'
             }`}
           >
-            {hijyenOnayli ? <Check className="w-3 h-3" /> : hijyenBeyan === 'alacagim' ? <Clock className="w-3 h-3" /> : <X className="w-3 h-3" />}
-            <span>{hijyenOnayli ? 'MEB Onaylı' : hijyenBeyan === 'alacagim' ? 'Alacağım' : 'Eksik'}</span>
+            {hijyenOnayli ? <Check className="w-3 h-3" /> : hijyenMevcut ? <Clock className="w-3 h-3" /> : <X className="w-3 h-3" />}
+            <span>{hijyenOnayli ? 'MEB Onaylı' : hijyenMevcut ? 'Bekliyor' : 'Belge Yok'}</span>
           </button>
         </div>
 
         <div className="flex items-center justify-between gap-2 bg-[#120614]/60 px-2.5 py-1.5 rounded-xl border border-purple-950/50">
-          <span className="text-gray-400 text-[11px] whitespace-nowrap">Vergi Muafiyet:</span>
+          <span className="text-gray-400 text-[11px] whitespace-nowrap">Muafiyet:</span>
           <button
             type="button"
-            onClick={() => (muafiyetBeyan === 'alacagim' && !mutfak.esnaf_muafiyet_onayli_mi ? onBelgeAc(mutfak) : onMuafiyetDegistir(mutfak.id))}
+            onClick={() => (!muafiyetMevcut && !mutfak.esnaf_muafiyet_onayli_mi ? onBelgeAc(mutfak) : onMuafiyetDegistir(mutfak.id))}
             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
               muafiyetOnayli
                 ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
-                : 'bg-amber-950 text-amber-300 border border-amber-700'
+                : muafiyetMevcut
+                ? 'bg-amber-950 text-amber-300 border border-amber-700'
+                : 'bg-rose-950 text-rose-300 border border-rose-800'
             }`}
           >
-            {muafiyetOnayli ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-            <span>{muafiyetOnayli ? 'GVK 9/10 Onaylı' : muafiyetBeyan === 'alacagim' ? 'Alacağım' : 'Bekliyor'}</span>
+            {muafiyetOnayli ? <Check className="w-3 h-3" /> : muafiyetMevcut ? <Clock className="w-3 h-3" /> : <X className="w-3 h-3" />}
+            <span>{muafiyetOnayli ? 'GVK Onaylı' : muafiyetMevcut ? 'Bekliyor' : 'Belge Yok'}</span>
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 bg-[#120614]/60 px-2.5 py-1.5 rounded-xl border border-purple-950/50">
+          <span className="text-gray-400 text-[11px] whitespace-nowrap">Gıda Kayıt:</span>
+          <button
+            type="button"
+            onClick={() => (!gidaKayitMevcut && !mutfak.gida_kayit_onayli_mi ? onBelgeAc(mutfak) : onGidaKayitDegistir(mutfak.id))}
+            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+              gidaKayitOnayli
+                ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
+                : gidaKayitMevcut
+                ? 'bg-amber-950 text-amber-300 border border-amber-700'
+                : 'bg-rose-950 text-rose-300 border border-rose-800'
+            }`}
+          >
+            {gidaKayitOnayli ? <Check className="w-3 h-3" /> : gidaKayitMevcut ? <Clock className="w-3 h-3" /> : <X className="w-3 h-3" />}
+            <span>{gidaKayitOnayli ? 'Tarım Onaylı' : gidaKayitMevcut ? 'Bekliyor' : 'Belge Yok'}</span>
           </button>
         </div>
       </div>

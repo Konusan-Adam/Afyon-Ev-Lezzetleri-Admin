@@ -119,6 +119,7 @@ export async function veritabaninaKullaniciKaydet(
           askida_mi: false,
           hijyen_onayli_mi: false,
           esnaf_muafiyet_onayli_mi: false,
+          gida_kayit_onayli_mi: false,
           belgeler: (yeniKullanici as any).belgeler || {},
           olusturma_tarihi: new Date().toISOString(),
         });

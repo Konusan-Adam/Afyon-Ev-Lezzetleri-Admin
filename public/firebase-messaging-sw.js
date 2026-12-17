@@ -27,25 +27,27 @@ messaging.onBackgroundMessage((payload) => {
     tag: payload.data?.siparis_id || ('afyon-' + Date.now()),
     renotify: true,
     requireInteraction: true,
+    silent: false,
     data: {
       url: payload.data?.url || '/',
       ...(payload.data || {})
     }
   };
 
-  self.registration.showNotification(baslik, bildirimSecenekleri);
-
-  // Açık pencerelere (tab/window) bildirim gönder ki sesli alarm çalabilsin
-  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-    clients.forEach((client) => {
-      client.postMessage({
-        type: 'YENI_FCM_BILDIRIMI',
-        baslik,
-        detay,
-        veri: payload.data
+  return Promise.all([
+    self.registration.showNotification(baslik, bildirimSecenekleri),
+    // Açık pencerelere (tab/window) bildirim gönder ki sesli alarm çalabilsin
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      clients.forEach((client) => {
+        client.postMessage({
+          type: 'YENI_FCM_BILDIRIMI',
+          baslik,
+          detay,
+          veri: payload.data
+        });
       });
-    });
-  });
+    })
+  ]);
 });
 
 self.addEventListener('notificationclick', (event) => {

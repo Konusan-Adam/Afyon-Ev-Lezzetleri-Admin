@@ -47,9 +47,13 @@ public class MainActivity extends Activity {
     public static final String TERCIH_DOSYASI = "afyon_patron_tercihler";
     private static final String SANAL_ALAN_ADI = "appassets.androidplatform.net";
     private static final int IZIN_ISTEK_KODU = 3401;
+    private static final int PIL_AYARI_ISTEK_KODU = 3402;
+    private static final int TAM_EKRAN_AYARI_ISTEK_KODU = 3403;
 
     private WebView webGorunumu;
-    private boolean sistemIzinleriSorulduMu = false;
+    private boolean calismaZamaniIzinleriSorulduMu = false;
+    private boolean pilIzinSorulduMu = false;
+    private boolean tamEkranIzinSorulduMu = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -98,7 +102,11 @@ public class MainActivity extends Activity {
             public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     try {
-                        request.grant(request.getResources());
+                        if (request != null && guvenliKokenMi(request.getOrigin())) {
+                            request.grant(request.getResources());
+                        } else if (request != null) {
+                            request.deny();
+                        }
                     } catch (Exception ignored) {
                     }
                 });
@@ -106,7 +114,12 @@ public class MainActivity extends Activity {
 
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
-                callback.invoke(origin, true, false);
+                boolean guvenli = false;
+                try {
+                    guvenli = origin != null && guvenliKokenMi(Uri.parse(origin));
+                } catch (Exception ignored) {
+                }
+                callback.invoke(origin, guvenli, false);
             }
         });
 
@@ -134,6 +147,19 @@ public class MainActivity extends Activity {
         webGorunumu.loadUrl("https://" + SANAL_ALAN_ADI + "/index.html");
     }
 
+    private boolean guvenliKokenMi(Uri koken) {
+        if (koken == null) return false;
+        String sema = koken.getScheme();
+        String alan = koken.getHost();
+        if (alan == null) return false;
+        if ("https".equalsIgnoreCase(sema)) {
+            return SANAL_ALAN_ADI.equalsIgnoreCase(alan)
+                    || "afyonevlezzetleri.com.tr".equalsIgnoreCase(alan)
+                    || alan.toLowerCase().endsWith(".afyonevlezzetleri.com.tr");
+        }
+        return false;
+    }
+
     private void tumZorunluIzinleriKontrolEtVeIste() {
         List<String> eksikIzinler = new ArrayList<>();
 
@@ -152,7 +178,8 @@ public class MainActivity extends Activity {
             }
         }
 
-        if (!eksikIzinler.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        if (!eksikIzinler.isEmpty() && !calismaZamaniIzinleriSorulduMu && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            calismaZamaniIzinleriSorulduMu = true;
             try {
                 requestPermissions(eksikIzinler.toArray(new String[0]), IZIN_ISTEK_KODU);
                 return;
@@ -160,33 +187,32 @@ public class MainActivity extends Activity {
             }
         }
 
-        kritikSistemIzinleriniIste();
+        sonrakiSistemIzniniKontrolEt();
     }
 
-    private void kritikSistemIzinleriniIste() {
-        if (sistemIzinleriSorulduMu) return;
-        sistemIzinleriSorulduMu = true;
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+    private void sonrakiSistemIzniniKontrolEt() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !pilIzinSorulduMu) {
+            pilIzinSorulduMu = true;
             try {
                 PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
                 if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
                     Intent pilIntent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
                     pilIntent.setData(Uri.parse("package:" + getPackageName()));
-                    startActivity(pilIntent);
+                    startActivityForResult(pilIntent, PIL_AYARI_ISTEK_KODU);
                     return;
                 }
             } catch (Exception ignored) {
             }
         }
 
-        if (Build.VERSION.SDK_INT >= 34) {
+        if (Build.VERSION.SDK_INT >= 34 && !tamEkranIzinSorulduMu) {
+            tamEkranIzinSorulduMu = true;
             try {
                 NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm != null && !nm.canUseFullScreenIntent()) {
                     Intent tamEkranIntent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
                     tamEkranIntent.setData(Uri.parse("package:" + getPackageName()));
-                    startActivity(tamEkranIntent);
+                    startActivityForResult(tamEkranIntent, TAM_EKRAN_AYARI_ISTEK_KODU);
                 }
             } catch (Exception ignored) {
             }
@@ -197,7 +223,15 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == IZIN_ISTEK_KODU) {
-            kritikSistemIzinleriniIste();
+            sonrakiSistemIzniniKontrolEt();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PIL_AYARI_ISTEK_KODU) {
+            sonrakiSistemIzniniKontrolEt();
         }
     }
 

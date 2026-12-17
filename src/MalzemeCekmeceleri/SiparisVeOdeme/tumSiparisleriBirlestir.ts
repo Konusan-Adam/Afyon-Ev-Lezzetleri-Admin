@@ -1,5 +1,9 @@
-import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
-import { koleksiyonGetir, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
+import {
+  canliFirebaseAktifMi,
+  koleksiyonGetir,
+  koleksiyonuCanliDinle,
+  mariaDbAktifSiparisleriGetir,
+} from '@/src/veritabani/VeritabaniServisi';
 
 function siparisAnahtari(s: any): string {
   return String(s?.id || s?.siparis_kodu || s?.siparisKodu || '');
@@ -46,11 +50,15 @@ export function siparisleriBirlestir(aktifListe: any[], tamamlananListe: any[]):
 
 export async function tumSiparisleriGetir(): Promise<any[]> {
   if (!canliFirebaseAktifMi()) return [];
-  const [aktifler, tamamlananlar] = await Promise.all([
-    koleksiyonGetir<any>('siparisler').catch(() => []),
+  const [aktifSonuc, tamamlananlar] = await Promise.all([
+    mariaDbAktifSiparisleriGetir<any>({
+      koleksiyon: 'siparisler',
+      maks: 500,
+      yetkiliPanel: true,
+    }).catch(() => ({ veriler: [] as any[] })),
     koleksiyonGetir<any>('tamamlanan_siparisler').catch(() => []),
   ]);
-  return siparisleriBirlestir(aktifler, tamamlananlar);
+  return siparisleriBirlestir(aktifSonuc.veriler || [], tamamlananlar);
 }
 
 export function tumSiparisleriCanliDinle(callback: (liste: any[]) => void): () => void {

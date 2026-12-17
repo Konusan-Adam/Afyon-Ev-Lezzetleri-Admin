@@ -1,7 +1,10 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage, isSupported } from 'firebase/messaging';
 import { mariaDbFcmTokenKaydet } from './MariaDbServisi';
-import { patronZilSesiCal } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
+import {
+  masaustuBildirimGonder,
+  patronZilSesiCal,
+} from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 
 // Firebase Cloud Messaging (FCM) Yapılandırma Bilgileri
 const FCM_AYARLARI = {
@@ -16,9 +19,14 @@ const FCM_AYARLARI = {
 export const FCM_VAPID_ANAHTARI =
   'BBqRZpgpMude63aOxOUOBOIQX0HDpmEau4vmGeirFT7pHjZ9GQmXWKAZ8uFpM1sRuAL2CfU1keXV8lu6hKjuNiU';
 
+const MUTFAK_ROLLERI = new Set(['mutfak', 'ev_mutfagi', 'ticari_restoran', 'asci']);
+const SUBE_ROLLERI = new Set(['sube', 'gel_al', 'sube_muduru', 'sube_admin', 'sube_yetkilisi']);
+const KURYE_VE_YONETIM_ROLLERI = new Set(['kurye', 'super_admin', 'admin', 'yonetici', 'patron']);
+
 let fcmUygulamasi: any = null;
 let fcmMesajlasma: any = null;
 let onPlanDinleyiciAktif = false;
+let sonKayitImzasi = '';
 
 function fcmUygulamasiniAl() {
   if (fcmUygulamasi) return fcmUygulamasi;
@@ -48,6 +56,33 @@ export interface FcmKullaniciBilgisi {
   mutfak_id?: string;
   sube_id?: string;
   telefon?: string;
+}
+
+export function fcmHedefBilgisiniCoz(kullanici: FcmKullaniciBilgisi): {
+  hedefTablo: 'mutfaklar' | 'gel_al_subeleri' | 'kullanicilar';
+  hedefId: string;
+} {
+  const rol = String(kullanici.rol || '').trim().toLowerCase();
+  const kullaniciId = String(kullanici.id || kullanici.kimlik || '').trim();
+  const mutfakId = String(kullanici.mutfak_id || '').trim();
+  const subeId = String(kullanici.sube_id || '').trim();
+
+  if (MUTFAK_ROLLERI.has(rol)) {
+    return { hedefTablo: 'mutfaklar', hedefId: mutfakId || kullaniciId };
+  }
+  if (SUBE_ROLLERI.has(rol)) {
+    return { hedefTablo: 'gel_al_subeleri', hedefId: subeId || kullaniciId };
+  }
+  if (KURYE_VE_YONETIM_ROLLERI.has(rol)) {
+    return { hedefTablo: 'kullanicilar', hedefId: kullaniciId };
+  }
+  if (mutfakId) {
+    return { hedefTablo: 'mutfaklar', hedefId: mutfakId };
+  }
+  if (subeId) {
+    return { hedefTablo: 'gel_al_subeleri', hedefId: subeId };
+  }
+  return { hedefTablo: 'kullanicilar', hedefId: kullaniciId };
 }
 
 /**
@@ -93,27 +128,20 @@ export async function fcmIzinVeTokenKaydet(kullanici?: FcmKullaniciBilgisi | nul
 
     // Kullanıcı rolüne göre hedef tablo ve ID tespiti
     if (kullanici) {
-      const rol = String(kullanici.rol || '').toLowerCase();
-      let hedefTablo = 'kullanicilar';
-      let hedefId = String(kullanici.id || kullanici.kimlik || '');
+      const { hedefTablo, hedefId } = fcmHedefBilgisiniCoz(kullanici);
+      const imza = `${hedefTablo}:${hedefId}:${token}`;
 
-      if (rol === 'mutfak' || kullanici.mutfak_id) {
-        hedefTablo = 'mutfaklar';
-        hedefId = String(kullanici.mutfak_id || kullanici.id || kullanici.kimlik || '');
-      } else if (rol === 'sube' || rol === 'gel_al' || kullanici.sube_id) {
-        hedefTablo = 'gel_al_subeleri';
-        hedefId = String(kullanici.sube_id || kullanici.id || kullanici.kimlik || '');
-      } else {
-        hedefTablo = 'kullanicilar';
-      }
-
-      if (hedefId) {
-        await mariaDbFcmTokenKaydet({
-          koleksiyon: hedefTablo as 'gel_al_subeleri' | 'kullanicilar' | 'mutfaklar',
-          hedef_tablo: hedefTablo as 'gel_al_subeleri' | 'kullanicilar' | 'mutfaklar',
+      if (hedefId && sonKayitImzasi !== imza) {
+        const kaydedildi = await mariaDbFcmTokenKaydet({
+          koleksiyon: hedefTablo,
+          hedef_tablo: hedefTablo,
           hedef_id: hedefId,
           fcm_token: token,
-        }).catch(() => {});
+        }).catch(() => false);
+
+        if (kaydedildi) {
+          sonKayitImzasi = imza;
+        }
       }
     }
 
@@ -137,21 +165,27 @@ export function fcmOnPlanDinleyicisiniBaslat(): () => void {
     return () => {};
   }
   onPlanDinleyiciAktif = true;
-
+  let iptal = false;
   let aboneliktenCik = () => {};
 
-  // 1. Service Worker'dan gelen mesajları dinle
+  const uyariTetikle = (baslik: string, detay: string, veri?: Record<string, any>, bildirimGoster = false) => {
+    patronZilSesiCal(baslik, detay);
+    if (bildirimGoster) {
+      masaustuBildirimGonder(baslik, detay);
+    }
+    window.dispatchEvent(
+      new CustomEvent('afyon_fcm_bildirim_geldi', {
+        detail: { baslik, detay, veri },
+      })
+    );
+  };
+
+  // 1. Service Worker'dan gelen arka plan FCM mesajlarını dinle
   const servisIscisiMesajDinleyici = (event: MessageEvent) => {
     if (event.data && event.data.type === 'YENI_FCM_BILDIRIMI') {
       const baslik = event.data.baslik || '🚨 Yeni Sipariş / Bildirim';
       const detay = event.data.detay || '';
-      patronZilSesiCal();
-
-      window.dispatchEvent(
-        new CustomEvent('afyon_fcm_bildirim_geldi', {
-          detail: { baslik, detay, veri: event.data.veri },
-        })
-      );
+      uyariTetikle(baslik, detay, event.data.veri, false);
     }
   };
 
@@ -159,39 +193,23 @@ export function fcmOnPlanDinleyicisiniBaslat(): () => void {
     navigator.serviceWorker.addEventListener('message', servisIscisiMesajDinleyici);
   }
 
-  // 2. Firebase Messaging onMessage dinleyicisi
+  // 2. Firebase Messaging ön plan onMessage dinleyicisi
   isSupported()
     .then((destekleniyor) => {
-      if (!destekleniyor) return;
+      if (!destekleniyor || iptal) return;
       const app = fcmUygulamasiniAl();
       const messaging = fcmMesajlasma || (fcmMesajlasma = getMessaging(app));
 
       aboneliktenCik = onMessage(messaging, (payload) => {
         const baslik = payload.notification?.title || payload.data?.title || '🚨 Yeni Sipariş / Bildirim';
         const detay = payload.notification?.body || payload.data?.body || '';
-
-        patronZilSesiCal();
-
-        if (Notification.permission === 'granted') {
-          try {
-            new Notification(baslik, {
-              body: detay,
-              icon: '/favicon.png',
-              badge: '/favicon.png',
-            });
-          } catch {}
-        }
-
-        window.dispatchEvent(
-          new CustomEvent('afyon_fcm_bildirim_geldi', {
-            detail: { baslik, detay, veri: payload.data },
-          })
-        );
+        uyariTetikle(baslik, detay, payload.data, true);
       });
     })
     .catch(() => {});
 
   return () => {
+    iptal = true;
     onPlanDinleyiciAktif = false;
     aboneliktenCik();
     if ('serviceWorker' in navigator) {

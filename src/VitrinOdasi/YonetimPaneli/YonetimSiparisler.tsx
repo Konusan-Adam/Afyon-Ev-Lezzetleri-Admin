@@ -21,7 +21,7 @@ interface YonetimSiparis {
   teslimatUcreti?: number;
   urunler: string;
   tutar: number;
-  durum: 'hazirlaniyor' | 'kuryede' | 'teslim_edildi' | 'iptal';
+  durum: 'hazirlaniyor' | 'teslime_hazir' | 'kuryede' | 'teslim_edildi' | 'iptal';
   durumMetni: string;
   saat: string;
   adres: string;
@@ -88,6 +88,8 @@ export const YonetimSiparisler: React.FC = () => {
             ? 'teslim_edildi'
             : hamDurum === 'kuryede' || hamDurum === 'yolda' || hamAsama === 'kuryede'
             ? 'kuryede'
+            : hamDurum === 'teslime_hazir' || hamAsama === 'teslime_hazir'
+            ? 'teslime_hazir'
             : 'hazirlaniyor';
 
         return {
@@ -109,7 +111,17 @@ export const YonetimSiparisler: React.FC = () => {
             : s.urunler || 'Ev Lezzeti Menüsü',
           tutar: Number(s.toplam_tutar) || Number(s.tutar) || 0,
           durum: normalizeDurum,
-          durumMetni: s.durum_aciklamasi || (normalizeDurum === 'teslim_edildi' ? 'Teslim Edildi ✓' : normalizeDurum === 'kuryede' ? 'Kurye Yolda' : normalizeDurum === 'iptal' ? 'İptal Edildi' : 'Fırında Pişiyor'),
+          durumMetni:
+            s.durum_aciklamasi ||
+            (normalizeDurum === 'teslim_edildi'
+              ? 'Teslim Edildi ✓'
+              : normalizeDurum === 'kuryede'
+              ? 'Kurye Yolda'
+              : normalizeDurum === 'teslime_hazir'
+              ? 'Teslime Hazır'
+              : normalizeDurum === 'iptal'
+              ? 'İptal Edildi'
+              : 'Fırında Pişiyor'),
           saat: s.olusturma_tarihi ? s.olusturma_tarihi.slice(11, 16) : '12:00',
           adres: s.teslimat_adresi_metni || s.adres || 'Afyonkarahisar',
           atananKurye: s.kurye_adi || s.atananKurye || '',
@@ -128,11 +140,12 @@ export const YonetimSiparisler: React.FC = () => {
 
   const durumGuncelle = async (
     id: string,
-    yeniDurum: 'hazirlaniyor' | 'kuryede' | 'teslim_edildi' | 'iptal',
+    yeniDurum: 'hazirlaniyor' | 'teslime_hazir' | 'kuryede' | 'teslim_edildi' | 'iptal',
     iptalGerekcesi?: string
   ) => {
     const metinMap = {
       hazirlaniyor: 'Fırında Pişiyor',
+      teslime_hazir: 'Teslime Hazır 📦',
       kuryede: 'Kurye Yolda 🛵',
       teslim_edildi: 'Başarıyla Teslim Edildi ✓',
       iptal: 'İptal Edildi ✕'
@@ -153,7 +166,7 @@ export const YonetimSiparisler: React.FC = () => {
     try {
       const guncelZaman = new Date().toISOString();
       const guncellemeVerisi: Record<string, any> = {
-        durum: yeniDurum === 'kuryede' ? 'yolda' : yeniDurum,
+        durum: yeniDurum,
         ...(yeniDurum === 'iptal'
           ? {
               asama: 'iptal',
@@ -263,9 +276,7 @@ export const YonetimSiparisler: React.FC = () => {
     );
 
     try {
-      const durumMetniAlan = hedefSiparis?.durum === 'kuryede'
-        ? 'yolda'
-        : hedefSiparis?.durum || 'hazirlaniyor';
+      const durumMetniAlan = hedefSiparis?.durum || 'hazirlaniyor';
 
       const sonuclar: boolean[] = [];
       for (const koleksiyonAdi of hedefKoleksiyonlar) {
@@ -429,6 +440,12 @@ export const YonetimSiparisler: React.FC = () => {
                     <span>{sip.durumMetni}</span>
                   </span>
                 )}
+                {sip.durum === 'teslime_hazir' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 font-bold">
+                    <ShoppingBag className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>{sip.durumMetni}</span>
+                  </span>
+                )}
                 {sip.durum === 'kuryede' && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-950/60 border border-blue-500/40 text-blue-300 font-bold">
                     <Bike className="w-3.5 h-3.5 text-blue-400" />
@@ -521,6 +538,15 @@ export const YonetimSiparisler: React.FC = () => {
                   }`}
                 >
                   Hazırlanıyor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => durumGuncelle(sip.id, 'teslime_hazir')}
+                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors cursor-pointer ${
+                    sip.durum === 'teslime_hazir' ? 'bg-cyan-500 text-purple-950' : 'bg-[#240A2C] text-gray-300 hover:bg-[#3D1446]'
+                  }`}
+                >
+                  Teslime Hazır
                 </button>
                 <button
                   type="button"

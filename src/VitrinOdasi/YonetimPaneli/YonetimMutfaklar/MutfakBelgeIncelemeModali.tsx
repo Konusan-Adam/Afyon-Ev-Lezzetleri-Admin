@@ -2,10 +2,13 @@ import React from 'react';
 import { Award, ExternalLink, FileCheck2, ShieldCheck, X } from 'lucide-react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import {
+  gidaKayitBelgesiMevcutMu,
   gidaKayitBeyaniOku,
   gidaKayitGercektenOnayliMi,
+  hijyenBelgesiMevcutMu,
   hijyenBeyaniOku,
   hijyenGercektenOnayliMi,
+  muafiyetBelgesiMevcutMu,
   muafiyetBeyaniOku,
   muafiyetGercektenOnayliMi,
 } from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
@@ -28,15 +31,21 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
   if (!mutfak) return null;
 
   const b = mutfak.belgeler || {};
-  const hijyenBeyan = hijyenBeyaniOku(b);
-  const muafiyetBeyan = muafiyetBeyaniOku(b);
-  const gidaKayitBeyan = gidaKayitBeyaniOku(b);
+  const hijyenBeyan = hijyenBeyaniOku(b, mutfak);
+  const muafiyetBeyan = muafiyetBeyaniOku(b, mutfak);
+  const gidaKayitBeyan = gidaKayitBeyaniOku(b, mutfak);
+
+  const hijyenMevcut = hijyenBelgesiMevcutMu(b, mutfak);
+  const muafiyetMevcut = muafiyetBelgesiMevcutMu(b, mutfak);
+  const gidaKayitMevcut = gidaKayitBelgesiMevcutMu(b, mutfak);
+
   const hijyenGercekOnay = hijyenGercektenOnayliMi(mutfak);
   const muafiyetGercekOnay = muafiyetGercektenOnayliMi(mutfak);
   const gidaKayitGercekOnay = gidaKayitGercektenOnayliMi(mutfak);
-  const hijyenHataliOnay = Boolean(mutfak.hijyen_onayli_mi) && hijyenBeyan === 'alacagim';
-  const muafiyetHataliOnay = Boolean(mutfak.esnaf_muafiyet_onayli_mi) && muafiyetBeyan === 'alacagim';
-  const gidaKayitHataliOnay = Boolean(mutfak.gida_kayit_onayli_mi) && gidaKayitBeyan === 'alacagim';
+
+  const hijyenHataliOnay = Boolean(mutfak.hijyen_onayli_mi) && !hijyenMevcut;
+  const muafiyetHataliOnay = Boolean(mutfak.esnaf_muafiyet_onayli_mi) && !muafiyetMevcut;
+  const gidaKayitHataliOnay = Boolean(mutfak.gida_kayit_onayli_mi) && !gidaKayitMevcut;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
@@ -64,8 +73,22 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
                 <FileCheck2 className="w-4 h-4 text-amber-400" />
                 <span>MEB Hijyen Eğitimi Sertifikası</span>
               </div>
-              <span className={`text-[11px] font-bold ${hijyenGercekOnay ? 'text-emerald-300' : hijyenBeyan === 'alacagim' ? 'text-rose-300' : 'text-amber-300'}`}>
-                {hijyenGercekOnay ? 'Onaylı' : hijyenBeyan === 'alacagim' ? 'Belge Yok (Alacağım)' : 'Onay Bekliyor'}
+              <span
+                className={`text-[11px] font-bold ${
+                  hijyenGercekOnay
+                    ? 'text-emerald-300'
+                    : hijyenMevcut
+                    ? 'text-amber-300'
+                    : 'text-rose-300'
+                }`}
+              >
+                {hijyenGercekOnay
+                  ? 'Onaylı'
+                  : hijyenBeyan === 'alacagim'
+                  ? 'Belge Yok (Alacağım)'
+                  : !hijyenMevcut
+                  ? 'Belge Girilmedi'
+                  : 'Onay Bekliyor'}
               </span>
             </div>
             <div className="text-[11px] text-gray-300 space-y-1 pt-1">
@@ -84,11 +107,19 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
             </div>
             <button
               type="button"
-              disabled={hijyenBeyan === 'alacagim' && !hijyenHataliOnay}
+              disabled={!hijyenMevcut && !hijyenHataliOnay}
               onClick={() => onHijyenDegistir(mutfak.id)}
               className="w-full py-2 rounded-xl bg-purple-900/60 hover:bg-purple-800 disabled:opacity-45 disabled:cursor-not-allowed text-purple-100 text-xs font-bold cursor-pointer mt-2"
             >
-              {hijyenHataliOnay ? 'Hatalı Hijyen Onayını Kaldır' : hijyenGercekOnay ? 'Hijyen Onayını Kaldır' : hijyenBeyan === 'alacagim' ? 'Belge Olmadığı İçin Onaylanamaz' : 'Hijyen Belgesini Onayla'}
+              {hijyenHataliOnay
+                ? 'Hatalı Hijyen Onayını Kaldır'
+                : hijyenGercekOnay
+                ? 'Hijyen Onayını Kaldır'
+                : hijyenBeyan === 'alacagim'
+                ? 'Belge Olmadığı İçin Onaylanamaz'
+                : !hijyenMevcut
+                ? 'Belge Girilmediği İçin Onaylanamaz'
+                : 'Hijyen Belgesini Onayla'}
             </button>
           </div>
 
@@ -99,8 +130,22 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
                 <ShieldCheck className="w-4 h-4 text-amber-400" />
                 <span>GVK 9/10 Esnaf Vergi Muafiyeti</span>
               </div>
-              <span className={`text-[11px] font-bold ${muafiyetGercekOnay ? 'text-emerald-300' : muafiyetBeyan === 'alacagim' ? 'text-rose-300' : 'text-amber-300'}`}>
-                {muafiyetGercekOnay ? 'Onaylı' : muafiyetBeyan === 'alacagim' ? 'Belge Yok (Alacağım)' : 'Onay Bekliyor'}
+              <span
+                className={`text-[11px] font-bold ${
+                  muafiyetGercekOnay
+                    ? 'text-emerald-300'
+                    : muafiyetMevcut
+                    ? 'text-amber-300'
+                    : 'text-rose-300'
+                }`}
+              >
+                {muafiyetGercekOnay
+                  ? 'Onaylı'
+                  : muafiyetBeyan === 'alacagim'
+                  ? 'Belge Yok (Alacağım)'
+                  : !muafiyetMevcut
+                  ? 'Belge Girilmedi'
+                  : 'Onay Bekliyor'}
               </span>
             </div>
             <div className="text-[11px] text-gray-300 space-y-1 pt-1">
@@ -119,11 +164,19 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
             </div>
             <button
               type="button"
-              disabled={muafiyetBeyan === 'alacagim' && !muafiyetHataliOnay}
+              disabled={!muafiyetMevcut && !muafiyetHataliOnay}
               onClick={() => onMuafiyetDegistir(mutfak.id)}
               className="w-full py-2 rounded-xl bg-purple-900/60 hover:bg-purple-800 disabled:opacity-45 disabled:cursor-not-allowed text-purple-100 text-xs font-bold cursor-pointer mt-2"
             >
-              {muafiyetHataliOnay ? 'Hatalı Muafiyet Onayını Kaldır' : muafiyetGercekOnay ? 'Muafiyet Onayını Kaldır' : muafiyetBeyan === 'alacagim' ? 'Belge Olmadığı İçin Onaylanamaz' : 'Muafiyeti Onayla'}
+              {muafiyetHataliOnay
+                ? 'Hatalı Muafiyet Onayını Kaldır'
+                : muafiyetGercekOnay
+                ? 'Muafiyet Onayını Kaldır'
+                : muafiyetBeyan === 'alacagim'
+                ? 'Belge Olmadığı İçin Onaylanamaz'
+                : !muafiyetMevcut
+                ? 'Belge Girilmediği İçin Onaylanamaz'
+                : 'Muafiyeti Onayla'}
             </button>
           </div>
 
@@ -134,8 +187,22 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 <span>Gıda Kayıt / İşletme Belgesi (Tarım Md.)</span>
               </div>
-              <span className={`text-[11px] font-bold ${gidaKayitGercekOnay ? 'text-emerald-300' : gidaKayitBeyan === 'alacagim' ? 'text-rose-300' : 'text-amber-300'}`}>
-                {gidaKayitGercekOnay ? 'Onaylı' : gidaKayitBeyan === 'alacagim' ? 'Belge Yok (Alacağım)' : 'Onay Bekliyor'}
+              <span
+                className={`text-[11px] font-bold ${
+                  gidaKayitGercekOnay
+                    ? 'text-emerald-300'
+                    : gidaKayitMevcut
+                    ? 'text-amber-300'
+                    : 'text-rose-300'
+                }`}
+              >
+                {gidaKayitGercekOnay
+                  ? 'Onaylı'
+                  : gidaKayitBeyan === 'alacagim'
+                  ? 'Belge Yok (Alacağım)'
+                  : !gidaKayitMevcut
+                  ? 'Belge Girilmedi'
+                  : 'Onay Bekliyor'}
               </span>
             </div>
             <div className="text-[11px] text-gray-300 space-y-1 pt-1">
@@ -154,11 +221,19 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
             </div>
             <button
               type="button"
-              disabled={gidaKayitBeyan === 'alacagim' && !gidaKayitHataliOnay}
+              disabled={!gidaKayitMevcut && !gidaKayitHataliOnay}
               onClick={() => onGidaKayitDegistir(mutfak.id)}
               className="w-full py-2 rounded-xl bg-purple-900/60 hover:bg-purple-800 disabled:opacity-45 disabled:cursor-not-allowed text-purple-100 text-xs font-bold cursor-pointer mt-2"
             >
-              {gidaKayitHataliOnay ? 'Hatalı Gıda Kayıt Onayını Kaldır' : gidaKayitGercekOnay ? 'Gıda Kayıt Onayını Kaldır' : gidaKayitBeyan === 'alacagim' ? 'Belge Olmadığı İçin Onaylanamaz' : 'Gıda Kayıt Belgesini Onayla'}
+              {gidaKayitHataliOnay
+                ? 'Hatalı Gıda Kayıt Onayını Kaldır'
+                : gidaKayitGercekOnay
+                ? 'Gıda Kayıt Onayını Kaldır'
+                : gidaKayitBeyan === 'alacagim'
+                ? 'Belge Olmadığı İçin Onaylanamaz'
+                : !gidaKayitMevcut
+                ? 'Belge Girilmediği İçin Onaylanamaz'
+                : 'Gıda Kayıt Belgesini Onayla'}
             </button>
           </div>
         </div>

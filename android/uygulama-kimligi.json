@@ -1,7 +1,7 @@
 {
   "aktifRol": "admin",
-  "surumKodu": 10061,
-  "surumAdi": "1.0.61",
+  "surumKodu": 10065,
+  "surumAdi": "1.0.65",
   "minSdk": 24,
   "targetSdk": 34,
   "firebase": {
