@@ -1,30 +1,68 @@
 import React, { useState, useEffect } from 'react';
-import { Database, Download, CloudUpload, HardDrive, CheckCircle2, AlertCircle, Upload, Key, Link as LinkIcon, ShieldAlert } from 'lucide-react';
-import { 
-  yedeklemeAyarlariniGetir, 
+import {
+  Database,
+  Download,
+  CloudUpload,
+  HardDrive,
+  CheckCircle2,
+  AlertCircle,
+  Upload,
+  Key,
+  Link as LinkIcon,
+  ShieldAlert,
+  Terminal,
+  Copy,
+  Check,
+  RefreshCw,
+} from 'lucide-react';
+import {
+  yedeklemeAyarlariniGetir,
   bulutYedeklemeAyarlariniGetir,
-  yedeklemeAyarlariniKaydet, 
+  yedeklemeAyarlariniKaydet,
   koleksiyonSayilariniGetir,
-  tumVeritabaniPaketiniOlustur, 
+  tumVeritabaniPaketiniOlustur,
   bulutaYedekGonder,
   yedekDosyasindanGeriYukle,
-  YedeklemeAyarlari 
+  TABLO_OKUMA_LIMITI,
+  YEDEKLENECEK_KOLEKSIYONLAR,
+  YedeklemeAyarlari,
 } from '@/src/MalzemeCekmeceleri/yedeklemeServisi';
 import { kritikIslemOtpGerekliMi } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import { OtpDogrulamaModali } from '../Bilesenler/GuvenlikZirhi/OtpDogrulamaModali';
+
+const CRON_KOMUTU = '0 3 * * * /home/pazarafyon/domains/yedek_betikleri/cron_yedekle.sh >/dev/null 2>&1';
 
 export const YonetimYedeklemeMerkezi: React.FC = () => {
   const [ayarlar, setAyarlar] = useState<YedeklemeAyarlari>(yedeklemeAyarlariniGetir());
   const [urlInput, setUrlInput] = useState(ayarlar.hedefUrl);
   const [apiKeyInput, setApiKeyInput] = useState(ayarlar.apiKey || '');
-  const [otomatikAktif, setOtomatikAktif] = useState(ayarlar.otomatikYedekleme);
-  const [periyot, setPeriyot] = useState<'saatlik' | 'gunluk' | 'haftalik'>(ayarlar.otomatikPeriyot || 'gunluk');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [bulutYukleniyor, setBulutYukleniyor] = useState(false);
+  const [taraniyor, setTaraniyor] = useState(false);
   const [mesaj, setMesaj] = useState<{ tip: 'basarili' | 'hata'; metin: string } | null>(null);
   const [istatistik, setIstatistik] = useState<Record<string, number> | null>(null);
+  const [toplamKayit, setToplamKayit] = useState(0);
   const [engelliTablolar, setEngelliTablolar] = useState<string[]>([]);
+  const [siniraUlasanlar, setSiniraUlasanlar] = useState<string[]>([]);
   const [bekleyenGeriYuklemePaketi, setBekleyenGeriYuklemePaketi] = useState<any>(null);
+  const [cronKopyalandi, setCronKopyalandi] = useState(false);
+
+  const tablolariTara = async (aktifKontrol?: () => boolean) => {
+    setTaraniyor(true);
+    try {
+      const paket = await koleksiyonSayilariniGetir();
+      if (aktifKontrol && !aktifKontrol()) return;
+      setIstatistik(paket.kayitIstatistikleri);
+      setToplamKayit(paket.toplamKayit);
+      setEngelliTablolar(paket.erisimEngelliKoleksiyonlar || []);
+      setSiniraUlasanlar(paket.siniraUlasanTablolar || []);
+    } catch {
+      if (aktifKontrol && !aktifKontrol()) return;
+      setIstatistik({});
+    } finally {
+      if (!aktifKontrol || aktifKontrol()) setTaraniyor(false);
+    }
+  };
 
   useEffect(() => {
     let aktif = true;
@@ -33,22 +71,11 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
         if (!aktif) return;
         setAyarlar(guncel);
         setUrlInput(guncel.hedefUrl);
-        setOtomatikAktif(guncel.otomatikYedekleme);
-        setPeriyot(guncel.otomatikPeriyot || 'gunluk');
+        setApiKeyInput(guncel.apiKey || '');
       })
       .catch(() => {});
 
-    koleksiyonSayilariniGetir()
-      .then((paket) => {
-        if (!aktif) return;
-        setIstatistik(paket.kayitIstatistikleri);
-        setEngelliTablolar(paket.erisimEngelliKoleksiyonlar || []);
-      })
-      .catch(() => {
-        if (!aktif) return;
-        setIstatistik({});
-      });
-
+    void tablolariTara(() => aktif);
     return () => {
       aktif = false;
     };
@@ -56,21 +83,30 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
 
   const mesajGoster = (tip: 'basarili' | 'hata', metin: string) => {
     setMesaj({ tip, metin });
-    setTimeout(() => setMesaj(null), 4000);
+    setTimeout(() => setMesaj(null), 5000);
   };
 
-  const ayarlariKaydet = (e: React.FormEvent) => {
+  const ayarlariKaydet = async (e: React.FormEvent) => {
     e.preventDefault();
+    const temizUrl = urlInput.trim();
+    if (!temizUrl.startsWith('https://')) {
+      mesajGoster('hata', 'Güvenlik gereği yalnızca HTTPS ile başlayan hedef URL adresi giriniz.');
+      return;
+    }
+
     const yeniAyarlar: YedeklemeAyarlari = {
       ...ayarlar,
-      hedefUrl: urlInput.trim(),
+      hedefUrl: temizUrl,
       apiKey: apiKeyInput.trim(),
-      otomatikYedekleme: otomatikAktif,
-      otomatikPeriyot: periyot
+      otomatikYedekleme: false,
     };
-    yedeklemeAyarlariniKaydet(yeniAyarlar);
+    const basarili = await yedeklemeAyarlariniKaydet(yeniAyarlar);
     setAyarlar(yeniAyarlar);
-    mesajGoster('basarili', 'Arşiv, DirectAdmin bağlantısı ve otomatik yedekleme tercihleri kaydedildi!');
+    if (basarili) {
+      mesajGoster('basarili', 'DirectAdmin arşiv hedefi kaydedildi (API anahtarı güvenlik gereği yalnızca bu cihazda tutulur).');
+    } else {
+      mesajGoster('hata', 'Hedef ayarları bulut veritabanına kaydedilemedi, lütfen tekrar deneyin.');
+    }
   };
 
   const yerelDosyaIndir = async () => {
@@ -80,12 +116,12 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
       const jsonStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(paket, null, 2));
       const link = document.createElement('a');
       link.setAttribute('href', jsonStr);
-      link.setAttribute('download', `Afyon_Ev_Lezzetleri_Tam_Veritabani_Yedegi_${new Date().toISOString().split('T')[0]}.json`);
+      link.setAttribute('download', `Afyon_Ev_Lezzetleri_MySQL_Yedek_${new Date().toISOString().split('T')[0]}.json`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      mesajGoster('basarili', 'Veritabanı yedeği JSON paketi olarak bilgisayarınıza indirildi!');
-    } catch (e) {
+      mesajGoster('basarili', `${paket.toplam_kayit} kayıt (${paket.tablo_sayisi} tablo) JSON olarak indirildi.`);
+    } catch {
       mesajGoster('hata', 'Yedek dosyası oluşturulurken hata meydana geldi.');
     } finally {
       setYukleniyor(false);
@@ -93,15 +129,13 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
   };
 
   const bulutaGonderTiklandi = async () => {
-    if (!urlInput || urlInput === 'https://') {
-      mesajGoster('hata', 'Lütfen geçerli bir DirectAdmin veya Bulut arşiv URL adresi giriniz.');
+    if (!urlInput.trim().startsWith('https://')) {
+      mesajGoster('hata', 'Lütfen HTTPS ile başlayan geçerli bir DirectAdmin arşiv URL adresi giriniz.');
       return;
     }
-
     setBulutYukleniyor(true);
     const sonuc = await bulutaYedekGonder(urlInput, apiKeyInput);
     setBulutYukleniyor(false);
-
     if (sonuc.basarili) {
       mesajGoster('basarili', sonuc.mesaj);
       setAyarlar(yedeklemeAyarlariniGetir());
@@ -110,152 +144,172 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
     }
   };
 
+  const cronKopyala = async () => {
+    try {
+      await navigator.clipboard.writeText(CRON_KOMUTU);
+      setCronKopyalandi(true);
+      setTimeout(() => setCronKopyalandi(false), 2000);
+    } catch {}
+  };
+
   return (
     <div className="space-y-6">
       {/* Üst Başlık */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-purple-900/40">
-        <div>
-          <h2 className="text-xl font-black text-white flex items-center gap-2">
-            <Database className="w-5 h-5 text-amber-400" />
-            <span>Veritabanı Arşiv, Yedekleme ve DirectAdmin Entegrasyon Masası</span>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-purple-900/40">
+        <div className="min-w-0">
+          <h2 className="text-lg sm:text-xl font-black text-white flex items-start sm:items-center gap-2 leading-snug">
+            <Database className="w-5 h-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+            <span>DirectAdmin MySQL Yedekleme ve Arşiv Merkezi</span>
           </h2>
-          <p className="text-xs text-purple-300">
-            Firebase veritabanına girmeden tüm önemli tabloları tek tıkla yerel bilgisayarınıza indirin veya harici bulut / DirectAdmin arşiv sunucunuza otomatik gönderin.
+          <p className="text-xs text-purple-300 mt-1">
+            Canlı MySQL veritabanındaki {YEDEKLENECEK_KOLEKSIYONLAR.length} aktif tabloyu manuel JSON olarak indirin, DirectAdmin arşiv ucuna gönderin veya 7/24 Cron `mysqldump` yedeklemesini kurun.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-[11px] text-emerald-300">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-bold">Otomatik Yedekleme Servisi: 7/24 Aktif ({ayarlar.otomatikPeriyot || 'günlük'})</span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="px-3 py-1.5 rounded-xl bg-amber-950/60 border border-amber-500/40 text-[11px] text-amber-200 whitespace-nowrap">
+            Otomatik Yedek: <strong className="text-amber-300">DirectAdmin Cron</strong>
           </div>
-
-          {ayarlar.sonYedeklemeZamani && (
-            <div className="px-3 py-1.5 rounded-xl bg-purple-950/60 border border-purple-800/60 text-[11px] text-purple-200">
-              <span>Son Bulut Yedek: </span>
-              <span className="font-bold text-amber-400">{ayarlar.sonYedeklemeZamani}</span>
-            </div>
-          )}
+          <div className="px-3 py-1.5 rounded-xl bg-purple-950/60 border border-purple-800/60 text-[11px] text-purple-200 whitespace-nowrap">
+            <span>Son Manuel Arşiv: </span>
+            <span className="font-bold text-amber-400">
+              {ayarlar.sonYedeklemeZamani || 'Henüz yok'}
+            </span>
+            {ayarlar.sonYedekBoyutKb ? (
+              <span className="text-purple-300"> ({ayarlar.sonYedekBoyutKb} KB)</span>
+            ) : null}
+          </div>
         </div>
       </div>
 
       {/* Bildirim Çubuğu */}
       {mesaj && (
-        <div className={`flex items-center gap-2 p-3.5 rounded-xl text-xs font-bold ${
-          mesaj.tip === 'basarili' ? 'bg-emerald-950/80 border border-emerald-500/60 text-emerald-300' : 'bg-red-950/80 border border-red-500/60 text-red-300'
-        }`}>
-          {mesaj.tip === 'basarili' ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <AlertCircle className="w-4 h-4 text-red-400" />}
+        <div
+          className={`flex items-start sm:items-center gap-2 p-3.5 rounded-xl text-xs font-bold ${
+            mesaj.tip === 'basarili'
+              ? 'bg-emerald-950/80 border border-emerald-500/60 text-emerald-300'
+              : 'bg-red-950/80 border border-red-500/60 text-red-300'
+          }`}
+        >
+          {mesaj.tip === 'basarili' ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5 sm:mt-0" />
+          )}
           <span>{mesaj.metin}</span>
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Sol 2 Sütun: DirectAdmin / Bulut Depo Bağlantı Ayarları */}
+        {/* Sol 2 Sütun */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-[#1C0722] border border-purple-900/60 rounded-2xl p-6 space-y-4 shadow-xl">
+          {/* 1. DirectAdmin Hedef URL & Manuel Arşiv Gönderimi */}
+          <div className="bg-[#1C0722] border border-purple-900/60 rounded-2xl p-4 sm:p-6 space-y-4 shadow-xl">
             <h3 className="text-sm font-black text-white flex items-center gap-2 pb-3 border-b border-purple-950">
-              <CloudUpload className="w-4 h-4 text-amber-400" />
-              <span>Harici Bulut Depo veya DirectAdmin Hedef URL Ayarları</span>
+              <CloudUpload className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>DirectAdmin Arşiv Alıcı (arsivle.php) Bağlantısı</span>
             </h3>
 
             <form onSubmit={ayarlariKaydet} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-gray-300 flex items-center gap-1.5">
-                  <LinkIcon className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Hedef Arşiv URL Adresi (Webhook / Endpoint)</span>
+                  <LinkIcon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                  <span>Hedef Arşiv URL Adresi (HTTPS)</span>
                 </label>
                 <input
                   type="url"
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
-                  placeholder="https://senin-sunucun.com/yedek-al.php veya API adresi"
+                  placeholder="https://yedek.pazarafyon.com.tr/arsivle.php"
                   className="w-full bg-[#120415] border border-purple-900/80 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
                 />
-                <p className="text-[11px] text-purple-400/80">
-                  DirectAdmin hesabınızda veya bulut sunucunuzda POST isteklerini karşılayacak bir betik (PHP/Node.js vb.) adresi yazın.
+                <p className="text-[11px] text-purple-400/90">
+                  İzinli varsayılan adresler: <span className="font-mono text-purple-200">yedek.pazarafyon.com.tr</span> ve{' '}
+                  <span className="font-mono text-purple-200">api.afyonevlezzetleri.com.tr</span>
                 </p>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-gray-300 flex items-center gap-1.5">
-                  <Key className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Güvenlik Anahtarı / API Token (İsteğe bağlı)</span>
+                  <Key className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                  <span>Arşiv API Anahtarı (X-Api-Key)</span>
                 </label>
                 <input
                   type="password"
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="Bearer Token veya Secret API Key"
+                  placeholder="Sunucudaki arsivle.php anahtarını giriniz"
                   className="w-full bg-[#120415] border border-purple-900/80 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
                 />
+                <p className="text-[11px] text-purple-400/90">
+                  Güvenlik gereği anahtar veritabanına yazılmaz; yalnızca bu cihazda saklanır.
+                </p>
               </div>
 
-              <div className="bg-[#120415] p-4 rounded-xl border border-purple-900/60 space-y-3">
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={otomatikAktif}
-                    onChange={(e) => setOtomatikAktif(e.target.checked)}
-                    className="w-4 h-4 accent-amber-500 rounded cursor-pointer"
-                  />
-                  <span className="text-xs font-bold text-white">
-                    Belirtilen DirectAdmin / Bulut Linkine Otomatik Arşivleme Aktif Olsun
-                  </span>
-                </label>
-
-                {otomatikAktif && (
-                  <div className="flex items-center gap-3 pt-2 border-t border-purple-900/40 pl-6">
-                    <span className="text-xs text-purple-300">Gönderim Sıklığı:</span>
-                    <select
-                      value={periyot}
-                      onChange={(e) => setPeriyot(e.target.value as any)}
-                      className="bg-[#1C0722] border border-purple-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
-                    >
-                      <option value="saatlik">Her Saat Başı</option>
-                      <option value="gunluk">Günde Bir Kez</option>
-                      <option value="haftalik">Haftada Bir Kez</option>
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-purple-900/60 hover:bg-purple-800 text-xs font-bold text-amber-300 border border-purple-700/60 transition-all cursor-pointer"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-purple-900/60 hover:bg-purple-800 text-xs font-bold text-amber-300 border border-purple-700/60 transition-all cursor-pointer"
                 >
-                  Bağlantı ve Otomasyon Ayarlarını Kaydet
+                  Hedef Ayarlarını Kaydet
                 </button>
 
                 <button
                   type="button"
                   disabled={bulutYukleniyor}
                   onClick={bulutaGonderTiklandi}
-                  className="flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-600 text-white font-black text-sm hover:brightness-110 shadow-lg shadow-emerald-500/30 transition-all cursor-pointer disabled:opacity-50 border-2 border-emerald-300"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-black text-xs sm:text-sm hover:brightness-110 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer disabled:opacity-50 border border-emerald-400/60"
                 >
-                  <CloudUpload className="w-5 h-5" />
-                  <span>{bulutYukleniyor ? 'Arşive Gönderiliyor...' : 'Şimdi Buluta / DirectAdmin\'e Gönder'}</span>
+                  <CloudUpload className="w-4 h-4 shrink-0" />
+                  <span>{bulutYukleniyor ? 'Arşive Gönderiliyor...' : "Şimdi DirectAdmin'e Gönder"}</span>
                 </button>
               </div>
             </form>
           </div>
 
-          {/* Yerel Bilgisayara İndir Kutusu */}
-          <div className="bg-[#1C0722] border border-purple-900/60 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
-            <div className="flex items-center gap-3.5">
-              <span className="p-3 rounded-2xl bg-amber-500/20 text-amber-400">
-                <HardDrive className="w-6 h-6" />
+          {/* 2. Gerçek 7/24 Otomatik Yedekleme (DirectAdmin Cron + mysqldump) */}
+          <div className="bg-[#1C0722] border border-amber-500/40 rounded-2xl p-4 sm:p-6 space-y-3 shadow-xl">
+            <h3 className="text-sm font-black text-amber-300 flex items-center gap-2 pb-2.5 border-b border-purple-950">
+              <Terminal className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>7/24 Otomatik Yedekleme: DirectAdmin Cron (mysqldump)</span>
+            </h3>
+            <p className="text-xs text-purple-200 leading-relaxed">
+              Tarayıcı veya APK üzerinden zamanlanmış yedek çalışmaz. Kesintisiz ve kayıt sınırı olmayan günlük `.sql.gz` yedekleri için projedeki{' '}
+              <span className="font-mono text-amber-300">directadmin-yedek/cron_yedekle.sh</span> dosyasını DirectAdmin Cron Jobs alanına ekleyin (30 günlük otomatik rotasyon ve gzip doğrulaması hazırdır).
+            </p>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-[#120415] border border-purple-900/70 rounded-xl p-3">
+              <code className="text-[11px] font-mono text-emerald-300 break-all flex-1">{CRON_KOMUTU}</code>
+              <button
+                type="button"
+                onClick={cronKopyala}
+                className="px-3 py-1.5 rounded-lg bg-purple-900/70 hover:bg-purple-800 text-amber-300 text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
+              >
+                {cronKopyalandi ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{cronKopyalandi ? 'Kopyalandı' : 'Kopyala'}</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-purple-400">
+              Detaylı kurulum adımları ve güvenli PHP arşiv alıcısı: <span className="font-mono text-purple-200">directadmin-yedek/KURULUM_DIRECTADMIN.md</span>
+            </p>
+          </div>
+
+          {/* 3. Yerel JSON İndir & OTP Korumalı Geri Yükleme */}
+          <div className="bg-[#1C0722] border border-purple-900/60 rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+            <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+              <span className="p-3 rounded-2xl bg-amber-500/20 text-amber-400 shrink-0">
+                <HardDrive className="w-5 h-5" />
               </span>
-              <div>
-                <h4 className="text-sm font-bold text-white">Yerel Bilgisayara Tam JSON Yedeği İndir</h4>
-                <p className="text-xs text-purple-300">Tüm veritabanı tablolarını anında tek dosyada bilgisayarınıza kaydedin.</p>
+              <div className="min-w-0">
+                <h4 className="text-sm font-bold text-white">Yerel JSON Yedek & OTP Korumalı Geri Yükleme</h4>
+                <p className="text-xs text-purple-300">
+                  Tüm {YEDEKLENECEK_KOLEKSIYONLAR.length} aktif tabloyu cihazınıza indirin veya yedekten güvenle geri yükleyin.
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <label className="flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-950/60 hover:bg-amber-900 border border-amber-600/50 text-amber-200 font-bold text-xs cursor-pointer transition-all">
-                <Upload className="w-4 h-4 text-amber-400" />
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <label className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-950/60 hover:bg-amber-900 border border-amber-600/50 text-amber-200 font-bold text-xs cursor-pointer transition-all">
+                <Upload className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>JSON Yedekten Geri Yükle</span>
                 <input
                   type="file"
@@ -276,8 +330,7 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
                       }
                       setYukleniyor(true);
                       const sonuc = await yedekDosyasindanGeriYukle(icerik);
-                      const paket = await koleksiyonSayilariniGetir();
-                      setIstatistik(paket.kayitIstatistikleri);
+                      await tablolariTara();
                       mesajGoster('basarili', `${sonuc.yuklenenKoleksiyon} tablodan ${sonuc.yuklenenKayit} kayıt geri yüklendi.`);
                     } catch {
                       mesajGoster('hata', 'Seçilen dosya geçerli bir yedek paketi değil.');
@@ -293,43 +346,80 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
                 type="button"
                 disabled={yukleniyor}
                 onClick={yerelDosyaIndir}
-                className="flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-purple-700 to-purple-800 hover:from-purple-600 hover:to-purple-700 text-white font-bold text-xs shadow-lg transition-all cursor-pointer shrink-0 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-purple-800 hover:from-purple-600 hover:to-purple-700 text-white font-bold text-xs shadow-lg transition-all cursor-pointer disabled:opacity-50"
               >
-                <Download className="w-4 h-4 text-amber-400" />
-                <span>{yukleniyor ? 'Paketleniyor...' : 'Yedeği Bilgisayara İndir'}</span>
+                <Download className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>{yukleniyor ? 'Paketleniyor...' : 'Yedeği İndir'}</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Sağ 1 Sütun: Veritabanı Tablo İstatistikleri */}
-        <div className="bg-[#1C0722] border border-purple-900/60 rounded-2xl p-6 space-y-4 shadow-xl">
-          <h3 className="text-sm font-black text-white flex items-center gap-2 pb-3 border-b border-purple-950">
-            <Database className="w-4 h-4 text-amber-400" />
-            <span>Yedeklenecek Tablolar & Kayıtlar</span>
-          </h3>
+        {/* Sağ Sütun: Doğrulanmış 37 Tablo İstatistikleri */}
+        <div className="bg-[#1C0722] border border-purple-900/60 rounded-2xl p-4 sm:p-6 space-y-4 shadow-xl">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-purple-950">
+            <h3 className="text-sm font-black text-white flex items-center gap-2 min-w-0">
+              <Database className="w-4 h-4 text-amber-400 shrink-0" />
+              <span className="truncate">Aktif MySQL Tabloları</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => void tablolariTara()}
+              disabled={taraniyor}
+              className="p-1.5 rounded-lg bg-purple-950 hover:bg-purple-900 border border-purple-800 text-amber-300 cursor-pointer disabled:opacity-50 shrink-0"
+              title="Tabloları yeniden say"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${taraniyor ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+
+          {istatistik && (
+            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-xs">
+              <span className="text-emerald-200 font-bold">{YEDEKLENECEK_KOLEKSIYONLAR.length} Tablo Doğrulandı</span>
+              <span className="font-mono font-black text-emerald-300">{toplamKayit.toLocaleString('tr-TR')} Kayıt</span>
+            </div>
+          )}
 
           {engelliTablolar.length > 0 && (
             <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-[11px] text-amber-200 space-y-1">
               <div className="font-bold text-amber-300">Tablo Erişim Uyarısı</div>
               <p>
-                Erişim veya kota kısıtı nedeniyle şu {engelliTablolar.length} tablo yedeklemede atlandı:{' '}
+                Şu {engelliTablolar.length} tablo okunamadı:{' '}
                 <span className="font-mono text-amber-100">{engelliTablolar.join(', ')}</span>
               </p>
             </div>
           )}
 
-          <div className="space-y-2.5">
+          {siniraUlasanlar.length > 0 && (
+            <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-[11px] text-rose-200 space-y-1">
+              <div className="font-bold text-rose-300">Kayıt Sınırı Uyarısı ({TABLO_OKUMA_LIMITI.toLocaleString('tr-TR')})</div>
+              <p>
+                Tam yedek için DirectAdmin Cron (`mysqldump`) kullanın:{' '}
+                <span className="font-mono text-rose-100">{siniraUlasanlar.join(', ')}</span>
+              </p>
+            </div>
+          )}
+
+          <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
             {istatistik ? (
               Object.entries(istatistik).map(([tabloAdi, adet]) => {
                 const engelliMi = engelliTablolar.includes(tabloAdi);
                 return (
-                  <div key={tabloAdi} className="flex items-center justify-between bg-[#120415] px-3.5 py-2.5 rounded-xl border border-purple-900/50">
-                    <span className="text-xs font-bold text-gray-200 font-mono capitalize">{tabloAdi.replace(/_/g, ' ')}</span>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold font-mono ${
-                      engelliMi ? 'bg-amber-950/80 text-amber-300 border border-amber-500/40' : 'bg-purple-900/60 text-amber-300'
-                    }`}>
-                      {engelliMi ? 'Yetki Kapalı' : `${adet} Kayıt`}
+                  <div
+                    key={tabloAdi}
+                    className="flex items-center justify-between gap-2 bg-[#120415] px-3 py-2 rounded-xl border border-purple-900/50"
+                  >
+                    <span className="text-[11px] font-bold text-gray-200 font-mono truncate">
+                      {tabloAdi}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono shrink-0 whitespace-nowrap ${
+                        engelliMi
+                          ? 'bg-amber-950/80 text-amber-300 border border-amber-500/40'
+                          : 'bg-purple-900/60 text-amber-300'
+                      }`}
+                    >
+                      {engelliMi ? 'Erişim Yok' : `${adet} Kayıt`}
                     </span>
                   </div>
                 );
@@ -341,11 +431,11 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
 
           <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/30 flex items-start gap-2 text-[11px] text-amber-200">
             <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <span>Tüm hassas veriler şifrelenmiş paket halinde aktarılır. Güvenlik anahtarınızı başkalarıyla paylaşmayın.</span>
+            <span>API anahtarınızı kimseyle paylaşmayın ve yedekleri sunucuda mutlaka public_html dışında saklayın.</span>
           </div>
         </div>
-
       </div>
+
       <OtpDogrulamaModali
         acikMi={Boolean(bekleyenGeriYuklemePaketi)}
         baslik="Veritabanı Geri Yükleme OTP Onayı"
@@ -356,8 +446,7 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
           setYukleniyor(true);
           try {
             const sonuc = await yedekDosyasindanGeriYukle(bekleyenGeriYuklemePaketi);
-            const paket = await koleksiyonSayilariniGetir();
-            setIstatistik(paket.kayitIstatistikleri);
+            await tablolariTara();
             mesajGoster('basarili', `${sonuc.yuklenenKoleksiyon} tablodan ${sonuc.yuklenenKayit} kayıt geri yüklendi.`);
           } finally {
             setBekleyenGeriYuklemePaketi(null);

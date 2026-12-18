@@ -95,7 +95,7 @@ export const YonetimOzeti: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Canlı Firebase Veritabanı Teşhis ve Kontrol Paneli */}
+      {/* Canlı MySQL Veritabanı Teşhis ve Kontrol Paneli */}
       <VeritabaniBaglantiPaneli />
 
       {islemHatasi && (

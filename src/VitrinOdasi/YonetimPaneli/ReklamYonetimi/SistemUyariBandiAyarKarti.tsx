@@ -23,6 +23,7 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
   const [vurguTipi, setVurguTipi] = useState<VurguTipi>(ayar.vurgu_tipi);
   const [kaydediliyor, setKaydediliyor] = useState<boolean>(false);
   const [kaydedildi, setKaydedildi] = useState<boolean>(false);
+  const [hataMesaji, setHataMesaji] = useState<string>('');
 
   useEffect(() => {
     setAktifMi(ayar.aktif_mi);
@@ -33,6 +34,7 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
   const kaydetIslemi = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setKaydediliyor(true);
+    setHataMesaji('');
 
     const basarili = await ayariKaydet({
       aktif_mi: aktifMi,
@@ -44,6 +46,30 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
     if (basarili) {
       setKaydedildi(true);
       setTimeout(() => setKaydedildi(false), 3500);
+    } else {
+      setHataMesaji('Veritabanına kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.');
+    }
+  };
+
+  const durumDegistir = async (yeniDurum: boolean) => {
+    if (kaydediliyor) return;
+    setKaydediliyor(true);
+    setHataMesaji('');
+
+    const basarili = await ayariKaydet({
+      aktif_mi: yeniDurum,
+      metin: metin.trim() || VARSAYILAN_UYARI_BANDI.metin,
+      vurgu_tipi: vurguTipi,
+    });
+
+    setKaydediliyor(false);
+    if (basarili) {
+      setAktifMi(yeniDurum);
+      setKaydedildi(true);
+      setTimeout(() => setKaydedildi(false), 3500);
+    } else {
+      setAktifMi(ayar.aktif_mi);
+      setHataMesaji('Durum veritabanına kaydedilemedi. Lütfen tekrar deneyin.');
     }
   };
 
@@ -65,42 +91,42 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#200A25] border-2 border-amber-500/40 rounded-2xl p-5 space-y-4 shadow-xl relative overflow-hidden">
+    <div className="bg-[#200A25] border-2 border-amber-500/40 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl relative overflow-hidden">
       {/* Kart Başlığı */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-purple-950 gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between pb-3 border-b border-purple-950 gap-3">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          <span className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0 mt-0.5">
             <Radio className="w-4 h-4 animate-pulse" />
           </span>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-black text-white">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 className="text-sm font-black text-white leading-snug">
                 Müşteri Vitrini Kayan Yazı Uyarı / Test Şeridi
               </h3>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-purple-950 text-purple-300 border border-purple-800">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-purple-950 text-purple-300 border border-purple-800 whitespace-nowrap w-fit">
                 genel_ayarlar/sistem_uyari_bandi
               </span>
             </div>
-            <p className="text-xs text-purple-300 mt-0.5">
+            <p className="text-xs text-purple-300 leading-relaxed">
               Açık olduğunda müşteri vitrininin en tepesinde kayan şerit görünür ve ödeme ekranı Test Modu kilidine geçer (gerçek sipariş yerine uyarı modalı açılır).
             </p>
           </div>
         </div>
 
         {/* Canlı Durum Rozeti */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
           {yukleniyor ? (
             <span className="text-[11px] text-purple-400 animate-pulse">Yükleniyor...</span>
           ) : (
             <span
-              className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${
-                aktifMi
+              className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 whitespace-nowrap ${
+                ayar.aktif_mi
                   ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-300'
                   : 'bg-stone-900 border-stone-700 text-stone-400'
               }`}
             >
-              <span className={`w-2 h-2 rounded-full ${aktifMi ? 'bg-emerald-400 animate-ping' : 'bg-stone-500'}`} />
-              <span>{aktifMi ? 'VİTRİNDE YAYINDA' : 'GİZLİ / PASİF'}</span>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${ayar.aktif_mi ? 'bg-emerald-400 animate-ping' : 'bg-stone-500'}`} />
+              <span>{ayar.aktif_mi ? 'VİTRİNDE YAYINDA' : 'GİZLİ / PASİF'}</span>
             </span>
           )}
         </div>
@@ -108,9 +134,9 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
 
       {/* Canlı Önizleme Kutusu */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs text-gray-400 font-bold">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-gray-400 font-bold">
           <span className="flex items-center gap-1.5">
-            <Eye className="w-3.5 h-3.5 text-amber-400" />
+            <Eye className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             <span>Müşteriye Görünecek Canlı Önizleme:</span>
           </span>
           {!aktifMi && (
@@ -142,40 +168,48 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
       {/* Kontrol Alanı (Toggle & Form) */}
       <form onSubmit={kaydetIslemi} className="space-y-4 pt-1">
         {/* 1. Toggle Switch: aktif_mi */}
-        <div className="flex items-center justify-between bg-[#14061A] p-3.5 rounded-xl border border-purple-900/60">
-          <div>
-            <span className="text-xs font-bold text-white block">Uyarı Bandı & Test Modu Kilidini Yayına Al (aktif_mi)</span>
-            <span className="text-[11px] text-purple-300">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#14061A] p-3.5 rounded-xl border border-purple-900/60">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <span className="text-xs font-bold text-white block leading-snug">
+              Uyarı Bandı & Test Modu Kilidini Yayına Al (aktif_mi)
+            </span>
+            <span className="text-[11px] text-purple-300 leading-relaxed block">
               Açıkken vitrin üstünde bant gösterilir ve ödeme ekranında gerçek sipariş alınmaz; kapatıldığında bant gizlenir ve gerçek sipariş açılır.
             </span>
           </div>
 
-          <label className="relative inline-flex items-center cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={aktifMi}
-              onChange={(e) => setAktifMi(e.target.checked)}
-              className="sr-only peer"
-            />
-            <div className="w-12 h-6 bg-purple-950 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500 border border-purple-800" />
-            <span className="ml-2.5 text-xs font-black text-amber-300">
-              {aktifMi ? 'AÇIK (YAYINDA)' : 'KAPALI (GİZLİ)'}
+          <label className={`inline-flex items-center gap-2.5 shrink-0 select-none self-start sm:self-center ${kaydediliyor ? 'opacity-60 cursor-wait' : 'cursor-pointer'}`}>
+            <span className="relative inline-flex w-12 h-6 shrink-0">
+              <input
+                type="checkbox"
+                checked={aktifMi}
+                disabled={kaydediliyor}
+                onChange={(e) => {
+                  void durumDegistir(e.target.checked);
+                }}
+                className="sr-only peer"
+              />
+              <span className="block w-12 h-6 rounded-full bg-purple-950 border border-purple-800 transition-colors peer-checked:bg-emerald-500 peer-checked:border-emerald-400" />
+              <span className="pointer-events-none absolute top-[3px] left-[3px] w-[18px] h-[18px] rounded-full bg-white shadow transition-transform peer-checked:translate-x-[24px]" />
+            </span>
+            <span className="text-xs font-black text-amber-300 whitespace-nowrap">
+              {kaydediliyor ? 'KAYDEDİLİYOR...' : aktifMi ? 'AÇIK (YAYINDA)' : 'KAPALI (GİZLİ)'}
             </span>
           </label>
         </div>
 
         {/* 2. Kayan Yazı Metni (metin) */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
             <label className="text-xs font-bold text-gray-200">
               Kayan Yazıda Gösterilecek Metin:
             </label>
             <button
               type="button"
               onClick={varsayilanaDon}
-              className="text-[11px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-[11px] text-amber-400 hover:text-amber-300 font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3 h-3 shrink-0" />
               <span>Varsayılan Test Metnini Geri Getir</span>
             </button>
           </div>
@@ -254,7 +288,13 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {hataMesaji && (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-400">
+                <AlertTriangle className="w-4 h-4" />
+                <span>{hataMesaji}</span>
+              </span>
+            )}
             {kaydedildi && (
               <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 animate-fadeIn">
                 <CheckCircle2 className="w-4 h-4" />
@@ -265,9 +305,9 @@ export const SistemUyariBandiAyarKarti: React.FC = () => {
             <button
               type="submit"
               disabled={kaydediliyor}
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-purple-950 font-black text-xs shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto justify-center px-5 py-2.5 sm:py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-purple-950 font-black text-xs shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              <Save className="w-3.5 h-3.5" />
+              <Save className="w-3.5 h-3.5 shrink-0" />
               <span>{kaydediliyor ? 'Kaydediliyor...' : 'Uyarı Şeridini Kaydet'}</span>
             </button>
           </div>

@@ -7,9 +7,18 @@ export interface YedeklemeAyarlari {
   otomatikPeriyot?: 'saatlik' | 'gunluk' | 'haftalik';
   sonYedeklemeZamani?: string;
   sonYedeklemeZamaniDamgasi?: number;
+  sonYedekToplamKayit?: number;
+  sonYedekBoyutKb?: number;
   apiKey?: string;
 }
 
+export const TABLO_OKUMA_LIMITI = 10000;
+
+/**
+ * Canlı MySQL PHP API üzerinde doğrulanmış 37 aktif tablo.
+ * Eski Firebase döneminden kalan tanımsız tablolar (musteriler, kuryeler,
+ * odeme_talepleri, kuponlar, yorumlar) çıkarılmıştır.
+ */
 export const YEDEKLENECEK_KOLEKSIYONLAR = [
   'mutfaklar',
   'yemekler',
@@ -18,15 +27,12 @@ export const YEDEKLENECEK_KOLEKSIYONLAR = [
   'misafir_kullanicilar',
   'musteri_adresleri',
   'musteri_favorileri',
-  'musteriler',
-  'kuryeler',
   'siparisler',
   'tamamlanan_siparisler',
   'faturalar',
   'tedarikci_hakedisleri',
   'hakedis_talepleri',
   'hakedis_hareketleri',
-  'odeme_talepleri',
   'paytr_oturumlari',
   'mutfak_afisleri',
   'sube_siparisleri',
@@ -36,34 +42,49 @@ export const YEDEKLENECEK_KOLEKSIYONLAR = [
   'alt_kategoriler',
   'komisyon_ayarlari',
   'kampanyalar',
-  'kuponlar',
   'kupon_kullanimlari',
   'degerlendirmeler',
-  'yorumlar',
   'kacirilan_siparisler',
   'genel_ayarlar',
   'reklam_ayarlari',
   'sistem_ayarlari',
   'hukuki_onay_loglari',
   'sozlesmeler',
+  'kurye_konumlari',
+  'patron_bildirimleri',
+  'canli_trafik',
+  'ortak_sepetler',
+  'ortak_sepet_elemanlari',
+  'ortak_sepet_katilimcilari',
+  'sepet_elemanlari',
 ] as const;
 
-const YEREL_YEDEK_AYARLARI_KEY = 'afyon_yedekleme_ayarlari_v1';
+const YEREL_YEDEK_AYARLARI_KEY = 'afyon_yedekleme_ayarlari_v2';
+const ESKI_YEREL_KEY = 'afyon_yedekleme_ayarlari_v1';
 const VARSAYILAN_URL = 'https://yedek.pazarafyon.com.tr/arsivle.php';
 
 export const yedeklemeAyarlariniGetir = (): YedeklemeAyarlari => {
   try {
-    const kayitli = localStorage.getItem(YEREL_YEDEK_AYARLARI_KEY);
+    const kayitli = localStorage.getItem(YEREL_YEDEK_AYARLARI_KEY) || localStorage.getItem(ESKI_YEREL_KEY);
     if (kayitli) {
       const parsed = JSON.parse(kayitli);
-      if (parsed.hedefUrl && (parsed.hedefUrl.includes('afyonevlezzetleri.com.tr') || parsed.hedefUrl.startsWith('http://yedek'))) {
-        parsed.hedefUrl = VARSAYILAN_URL;
-        localStorage.setItem(YEREL_YEDEK_AYARLARI_KEY, JSON.stringify(parsed));
-      }
-      return parsed;
+      const hedefUrl =
+        typeof parsed.hedefUrl === 'string' && parsed.hedefUrl.startsWith('https://')
+          ? parsed.hedefUrl
+          : VARSAYILAN_URL;
+      return {
+        hedefUrl,
+        otomatikYedekleme: Boolean(parsed.otomatikYedekleme),
+        otomatikPeriyot: parsed.otomatikPeriyot || 'gunluk',
+        sonYedeklemeZamani: parsed.sonYedeklemeZamani || undefined,
+        sonYedeklemeZamaniDamgasi: Number(parsed.sonYedeklemeZamaniDamgasi || 0) || undefined,
+        sonYedekToplamKayit: Number(parsed.sonYedekToplamKayit || 0) || undefined,
+        sonYedekBoyutKb: Number(parsed.sonYedekBoyutKb || 0) || undefined,
+        apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
+      };
     }
   } catch {}
-  return { hedefUrl: VARSAYILAN_URL, otomatikYedekleme: true, otomatikPeriyot: 'gunluk' };
+  return { hedefUrl: VARSAYILAN_URL, otomatikYedekleme: false, otomatikPeriyot: 'gunluk' };
 };
 
 export const bulutYedeklemeAyarlariniGetir = async (): Promise<YedeklemeAyarlari> => {
@@ -71,13 +92,27 @@ export const bulutYedeklemeAyarlariniGetir = async (): Promise<YedeklemeAyarlari
   try {
     const bulutAyar = await belgeGetir<YedeklemeAyarlari>('genel_ayarlar', 'yedekleme_ayarlari');
     if (bulutAyar && bulutAyar.hedefUrl) {
+      const bulutDamga = Number(bulutAyar.sonYedeklemeZamaniDamgasi || 0);
+      const yerelDamga = Number(yerel.sonYedeklemeZamaniDamgasi || 0);
+      const bulutGuncelMi = bulutDamga >= yerelDamga;
+
       const birlesik: YedeklemeAyarlari = {
         ...yerel,
-        ...bulutAyar,
-        sonYedeklemeZamaniDamgasi: Math.max(yerel.sonYedeklemeZamaniDamgasi || 0, bulutAyar.sonYedeklemeZamaniDamgasi || 0) || undefined,
-        sonYedeklemeZamani: (bulutAyar.sonYedeklemeZamaniDamgasi || 0) >= (yerel.sonYedeklemeZamaniDamgasi || 0)
-          ? (bulutAyar.sonYedeklemeZamani || yerel.sonYedeklemeZamani)
-          : yerel.sonYedeklemeZamani
+        hedefUrl: bulutAyar.hedefUrl.startsWith('https://') ? bulutAyar.hedefUrl : yerel.hedefUrl,
+        otomatikYedekleme: Boolean(bulutAyar.otomatikYedekleme),
+        otomatikPeriyot: bulutAyar.otomatikPeriyot || yerel.otomatikPeriyot || 'gunluk',
+        sonYedeklemeZamaniDamgasi: Math.max(yerelDamga, bulutDamga) || undefined,
+        sonYedeklemeZamani: bulutGuncelMi
+          ? bulutAyar.sonYedeklemeZamani || yerel.sonYedeklemeZamani
+          : yerel.sonYedeklemeZamani,
+        sonYedekToplamKayit: bulutGuncelMi
+          ? Number(bulutAyar.sonYedekToplamKayit || yerel.sonYedekToplamKayit || 0) || undefined
+          : yerel.sonYedekToplamKayit,
+        sonYedekBoyutKb: bulutGuncelMi
+          ? Number(bulutAyar.sonYedekBoyutKb || yerel.sonYedekBoyutKb || 0) || undefined
+          : yerel.sonYedekBoyutKb,
+        // Güvenlik: API anahtarı veritabanında saklanmaz, yalnızca bu cihazda tutulur
+        apiKey: yerel.apiKey || '',
       };
       localStorage.setItem(YEREL_YEDEK_AYARLARI_KEY, JSON.stringify(birlesik));
       return birlesik;
@@ -86,33 +121,48 @@ export const bulutYedeklemeAyarlariniGetir = async (): Promise<YedeklemeAyarlari
   return yerel;
 };
 
-export const yedeklemeAyarlariniKaydet = (ayarlar: YedeklemeAyarlari): void => {
-  localStorage.setItem(YEREL_YEDEK_AYARLARI_KEY, JSON.stringify(ayarlar));
-  belgeKaydet('genel_ayarlar', 'yedekleme_ayarlari', {
+export const yedeklemeAyarlariniKaydet = async (ayarlar: YedeklemeAyarlari): Promise<boolean> => {
+  try {
+    localStorage.setItem(YEREL_YEDEK_AYARLARI_KEY, JSON.stringify(ayarlar));
+  } catch {}
+
+  return belgeKaydet('genel_ayarlar', 'yedekleme_ayarlari', {
     hedefUrl: ayarlar.hedefUrl,
-    otomatikYedekleme: ayarlar.otomatikYedekleme,
+    otomatikYedekleme: Boolean(ayarlar.otomatikYedekleme),
     otomatikPeriyot: ayarlar.otomatikPeriyot || 'gunluk',
     sonYedeklemeZamani: ayarlar.sonYedeklemeZamani || '',
-    sonYedeklemeZamaniDamgasi: ayarlar.sonYedeklemeZamaniDamgasi || 0
-  }).catch(() => {});
+    sonYedeklemeZamaniDamgasi: Number(ayarlar.sonYedeklemeZamaniDamgasi || 0),
+    sonYedekToplamKayit: Number(ayarlar.sonYedekToplamKayit || 0),
+    sonYedekBoyutKb: Number(ayarlar.sonYedekBoyutKb || 0),
+  });
 };
 
-
-export const koleksiyonSayilariniGetir = async (): Promise<{
+export interface KoleksiyonTaramaSonucu {
   kayitIstatistikleri: Record<string, number>;
   erisimEngelliKoleksiyonlar: string[];
-}> => {
+  siniraUlasanTablolar: string[];
+  toplamKayit: number;
+}
+
+export const koleksiyonSayilariniGetir = async (): Promise<KoleksiyonTaramaSonucu> => {
   const ozet: Record<string, number> = {};
   const erisimEngelliKoleksiyonlar: string[] = [];
+  const siniraUlasanTablolar: string[] = [];
+  let toplamKayit = 0;
 
   for (const kol of YEDEKLENECEK_KOLEKSIYONLAR) {
     try {
-      const mariaSonuc = await mariaDbKoleksiyonGetirDetayli<any>(kol, 2000);
+      const mariaSonuc = await mariaDbKoleksiyonGetirDetayli<any>(kol, TABLO_OKUMA_LIMITI);
       if (mariaSonuc.hataOlustu) {
         ozet[kol] = 0;
         erisimEngelliKoleksiyonlar.push(kol);
       } else {
-        ozet[kol] = mariaSonuc.veriler.length;
+        const adet = mariaSonuc.veriler.length;
+        ozet[kol] = adet;
+        toplamKayit += adet;
+        if (adet >= TABLO_OKUMA_LIMITI) {
+          siniraUlasanTablolar.push(kol);
+        }
       }
     } catch {
       ozet[kol] = 0;
@@ -120,21 +170,29 @@ export const koleksiyonSayilariniGetir = async (): Promise<{
     }
   }
 
-  return { kayitIstatistikleri: ozet, erisimEngelliKoleksiyonlar };
+  return { kayitIstatistikleri: ozet, erisimEngelliKoleksiyonlar, siniraUlasanTablolar, toplamKayit };
 };
 
 export const tumVeritabaniPaketiniOlustur = async () => {
   const paket: Record<string, any[]> = {};
   const ozet: Record<string, number> = {};
   const erisimEngelliKoleksiyonlar: string[] = [];
+  const siniraUlasanTablolar: string[] = [];
+  let toplamKayit = 0;
 
   for (const kol of YEDEKLENECEK_KOLEKSIYONLAR) {
     try {
-      const mariaSonuc = await mariaDbKoleksiyonGetirDetayli<any>(kol, 2000);
-      paket[kol] = mariaSonuc.veriler || [];
-      ozet[kol] = (mariaSonuc.veriler || []).length;
+      const mariaSonuc = await mariaDbKoleksiyonGetirDetayli<any>(kol, TABLO_OKUMA_LIMITI);
+      const veriler = mariaSonuc.veriler || [];
+      paket[kol] = veriler;
+      ozet[kol] = veriler.length;
       if (mariaSonuc.hataOlustu) {
         erisimEngelliKoleksiyonlar.push(kol);
+      } else {
+        toplamKayit += veriler.length;
+        if (veriler.length >= TABLO_OKUMA_LIMITI) {
+          siniraUlasanTablolar.push(kol);
+        }
       }
     } catch {
       paket[kol] = [];
@@ -145,10 +203,15 @@ export const tumVeritabaniPaketiniOlustur = async () => {
 
   return {
     platform: 'Afyon Ev Lezzetleri',
+    surum: '2.0-directadmin',
+    kaynak: 'mysql-api',
     yedek_tarihi: new Date().toISOString(),
+    tablo_sayisi: YEDEKLENECEK_KOLEKSIYONLAR.length,
+    toplam_kayit: toplamKayit,
     veriPaketi: paket,
     kayitIstatistikleri: ozet,
     erisimEngelliKoleksiyonlar,
+    siniraUlasanTablolar,
   };
 };
 
@@ -179,17 +242,29 @@ export const yedekDosyasindanGeriYukle = async (
   return { yuklenenKoleksiyon, yuklenenKayit };
 };
 
-export const bulutaYedekGonder = async (hedefUrl: string, apiKey?: string): Promise<{ basarili: boolean; mesaj: string }> => {
-  if (!hedefUrl || !hedefUrl.startsWith('http')) {
-    return { basarili: false, mesaj: 'Lütfen geçerli bir hedef URL adresi giriniz.' };
+export const bulutaYedekGonder = async (
+  hedefUrl: string,
+  apiKey?: string
+): Promise<{ basarili: boolean; mesaj: string; boyutKb?: number; toplamKayit?: number }> => {
+  const temizUrl = String(hedefUrl || '').trim();
+  if (!temizUrl.startsWith('https://')) {
+    return { basarili: false, mesaj: 'Güvenlik gereği yalnızca HTTPS ile başlayan hedef URL adresi giriniz.' };
   }
+
   const veriPaketi = await tumVeritabaniPaketiniOlustur();
-  const zamaniIsaretle = () => {
-    const ayarlar = yedeklemeAyarlariniGetir();
-    yedeklemeAyarlariniKaydet({
-      ...ayarlar,
+  const boyutKb = Math.max(1, Math.round(new Blob([JSON.stringify(veriPaketi)]).size / 1024));
+  const toplamKayit = veriPaketi.toplam_kayit;
+
+  const zamaniIsaretle = async () => {
+    const mevcut = yedeklemeAyarlariniGetir();
+    await yedeklemeAyarlariniKaydet({
+      ...mevcut,
+      hedefUrl: temizUrl,
+      apiKey: apiKey?.trim() || mevcut.apiKey || '',
       sonYedeklemeZamani: new Date().toLocaleString('tr-TR'),
-      sonYedeklemeZamaniDamgasi: Date.now()
+      sonYedeklemeZamaniDamgasi: Date.now(),
+      sonYedekToplamKayit: toplamKayit,
+      sonYedekBoyutKb: boyutKb,
     });
   };
 
@@ -199,24 +274,47 @@ export const bulutaYedekGonder = async (hedefUrl: string, apiKey?: string): Prom
     const yanit = await yetkiliFetch('/api/arsivle', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hedefUrl: hedefUrl.trim(), apiKey: apiKey?.trim() || '', veriPaketi })
+      body: JSON.stringify({ hedefUrl: temizUrl, apiKey: apiKey?.trim() || '', veriPaketi }),
     });
-    if (yanit.ok && (yanit.headers.get('content-type') || '').includes('application/json')) {
+    const icerikTipi = yanit.headers.get('content-type') || '';
+    if (icerikTipi.includes('application/json')) {
       const sonuc = await yanit.json();
-      if (sonuc.basarili) {
-        zamaniIsaretle();
-        return { basarili: true, mesaj: sonuc.mesaj || 'Yedek başarıyla DirectAdmin sunucunuza aktarıldı!' };
+      if (yanit.ok && sonuc?.basarili) {
+        await zamaniIsaretle();
+        return {
+          basarili: true,
+          boyutKb,
+          toplamKayit,
+          mesaj: `${toplamKayit} kayıt (${boyutKb} KB) DirectAdmin sunucusuna başarıyla arşivlendi!`,
+        };
+      }
+      // Sunucu proxy'si net bir hata mesajı döndürdüyse doğrudan kullanıcıya göster (403/502/504 vb.)
+      if (yanit.status >= 400 && yanit.status !== 404) {
+        return {
+          basarili: false,
+          mesaj: sonuc?.mesaj || `Arşiv sunucusu hatası: HTTP ${yanit.status}`,
+        };
       }
     }
   } catch {}
 
+  // APK / statik web ortamında /api/arsivle bulunmadığında doğrudan HTTPS POST
   try {
     const basliklar: Record<string, string> = { 'Content-Type': 'application/json' };
     if (apiKey?.trim()) basliklar['X-Api-Key'] = apiKey.trim();
-    const dogrudanYanit = await fetch(hedefUrl.trim(), { method: 'POST', headers: basliklar, body: JSON.stringify(veriPaketi) });
+    const dogrudanYanit = await fetch(temizUrl, {
+      method: 'POST',
+      headers: basliklar,
+      body: JSON.stringify(veriPaketi),
+    });
     if (dogrudanYanit.ok) {
-      zamaniIsaretle();
-      return { basarili: true, mesaj: 'Yedek doğrudan DirectAdmin / Bulut sunucunuza başarıyla iletildi!' };
+      await zamaniIsaretle();
+      return {
+        basarili: true,
+        boyutKb,
+        toplamKayit,
+        mesaj: `${toplamKayit} kayıt (${boyutKb} KB) doğrudan DirectAdmin sunucusuna iletildi!`,
+      };
     }
     return { basarili: false, mesaj: `Hedef sunucu yanıtı: HTTP ${dogrudanYanit.status}` };
   } catch (err: any) {

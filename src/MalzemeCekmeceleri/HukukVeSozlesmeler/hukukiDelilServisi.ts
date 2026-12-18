@@ -2,6 +2,7 @@ import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import { belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 import { sha256MetinOzetiHesapla } from './hukukiDelilCiktiServisi';
 import { DamgaDurumu, HukukiIslemTuru, HukukiOnayLogu } from './tipler';
+import { apiUrlOlustur } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 
 const YEREL_LOGLAR_ANAHTARI = 'afyon_hukuki_onay_loglari_v2';
 
@@ -126,7 +127,7 @@ export async function hukukiDelilDamgalaVeKaydet(
 
   if (typeof fetch !== 'undefined') {
     try {
-      const yanit = await fetch('/api/zaman-damgasi/damgala', {
+      const yanit = await fetch(apiUrlOlustur('/api/zaman-damgasi/damgala'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -216,7 +217,7 @@ export async function sunucudaZamanDamgasiDogrula(
   }
 
   try {
-    const yanit = await fetch('/api/zaman-damgasi/dogrula', {
+    const yanit = await fetch(apiUrlOlustur('/api/zaman-damgasi/dogrula'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

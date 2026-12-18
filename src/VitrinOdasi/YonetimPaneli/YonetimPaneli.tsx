@@ -291,7 +291,7 @@ export const YonetimPaneli: React.FC = () => {
       </div>
 
       {/* Kenar Çubuğu (Sidebar - Mobilde tam ekran üstü kaydırılabilir çekmece, masaüstünde sabit sol panel) */}
-      <aside className={`w-full lg:w-72 bg-[#14061A] border-r border-[#34113B] flex-col justify-between p-4 lg:p-6 shrink-0 ${
+      <aside className={`w-full lg:w-80 bg-[#14061A] border-r border-[#34113B] flex-col justify-between p-4 lg:p-5 shrink-0 ${
         mobilMenuAcik
           ? 'flex fixed inset-x-0 top-[61px] bottom-[60px] z-50 overflow-y-auto pb-6 lg:static lg:inset-auto lg:bottom-auto lg:z-auto lg:overflow-visible lg:pb-6'
           : 'hidden lg:flex'
@@ -327,19 +327,19 @@ export const YonetimPaneli: React.FC = () => {
                     setAktifSekme(eleman.id);
                     setMobilMenuAcik(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-left ${
                     aktif
                       ? 'bg-gradient-to-r from-[#7B258B] to-[#551461] text-white shadow-lg border border-purple-500/40'
                       : 'text-gray-400 hover:text-white hover:bg-[#1C0922]'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className={`w-4 h-4 ${aktif ? 'text-amber-300' : 'text-gray-400'}`} />
-                    <span>{eleman.baslik}</span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon className={`w-4 h-4 shrink-0 ${aktif ? 'text-amber-300' : 'text-gray-400'}`} />
+                    <span className="whitespace-nowrap truncate">{eleman.baslik}</span>
                   </div>
 
                   {eleman.rozet && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap shrink-0">
                       {eleman.rozet}
                     </span>
                   )}

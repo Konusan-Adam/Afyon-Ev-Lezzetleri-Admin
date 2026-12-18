@@ -1,9 +1,13 @@
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
+import fs from 'node:fs';
 import net from 'node:net';
+import path from 'node:path';
 import type { Request, Response, NextFunction } from 'express';
 
-const GECICI_OTURUM_ANAHTARI = crypto.randomBytes(32);
+const GUVENLIK_DIZINI = path.resolve('.guvenlik');
+const OTURUM_ANAHTAR_DOSYASI = path.join(GUVENLIK_DIZINI, 'oturum_anahtari.key');
+let bellekOturumAnahtari: string | null = null;
 
 export interface YonetimOturumBilgisi {
   telefon: string;
@@ -13,13 +17,32 @@ export interface YonetimOturumBilgisi {
   sonGecerlilik: number;
 }
 
-export function sunucuOturumAnahtariAl(): Buffer | string {
+export function sunucuOturumAnahtariAl(): string {
   const envAnahtar = (
     process.env.YONETIM_OTURUM_ANAHTARI ||
     process.env.ZAMAN_DAMGASI_GIZLI_ANAHTARI ||
     ''
   ).trim();
-  return envAnahtar || GECICI_OTURUM_ANAHTARI;
+  if (envAnahtar) return envAnahtar;
+  if (bellekOturumAnahtari) return bellekOturumAnahtari;
+
+  try {
+    if (fs.existsSync(OTURUM_ANAHTAR_DOSYASI)) {
+      const okunan = fs.readFileSync(OTURUM_ANAHTAR_DOSYASI, 'utf8').trim();
+      if (okunan.length >= 32) {
+        bellekOturumAnahtari = okunan;
+        return bellekOturumAnahtari;
+      }
+    }
+    fs.mkdirSync(GUVENLIK_DIZINI, { recursive: true, mode: 0o700 });
+    const yeni = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(OTURUM_ANAHTAR_DOSYASI, yeni, { mode: 0o600 });
+    bellekOturumAnahtari = yeni;
+    return bellekOturumAnahtari;
+  } catch {
+    bellekOturumAnahtari = crypto.randomBytes(32).toString('hex');
+    return bellekOturumAnahtari;
+  }
 }
 
 export const YONETIM_OTURUM_SURESI_MS = 30 * 24 * 60 * 60 * 1000;
@@ -191,7 +214,7 @@ function ipOzelVeyaYerelMi(ip: string): boolean {
 
 export async function guvenliHedefUrlDogrula(
   hamUrl: string,
-  varsayilanIzinliler: string[] = ['yedek.pazarafyon.com.tr']
+  varsayilanIzinliler: string[] = ['yedek.pazarafyon.com.tr', 'api.afyonevlezzetleri.com.tr']
 ): Promise<{ gecerli: boolean; url?: URL; hata?: string }> {
   let urlNesnesi: URL;
   try {
@@ -207,13 +230,14 @@ export async function guvenliHedefUrlDogrula(
     return { gecerli: false, hata: 'URL içinde kullanıcı adı veya şifre bulunamaz.' };
   }
 
-  const alanAdi = urlNesnesi.hostname.toLowerCase();
+  const alanAdi = urlNesnesi.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const harfiIpMi = net.isIP(alanAdi) !== 0;
   if (
     !alanAdi ||
     alanAdi === 'localhost' ||
     alanAdi.endsWith('.local') ||
     alanAdi.endsWith('.internal') ||
-    ipOzelVeyaYerelMi(alanAdi)
+    (harfiIpMi && ipOzelVeyaYerelMi(alanAdi))
   ) {
     return { gecerli: false, hata: 'Yerel veya özel ağ adreslerine sunucu isteği atılamaz.' };
   }

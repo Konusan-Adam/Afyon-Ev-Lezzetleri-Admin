@@ -29,6 +29,13 @@ function yerelAyarOku(): SistemUyariBandiAyari {
   return VARSAYILAN_UYARI_BANDI;
 }
 
+function aktifMiOku(deger: unknown, varsayilan: boolean): boolean {
+  if (typeof deger === 'boolean') return deger;
+  if (deger === 1 || deger === '1' || deger === 'true') return true;
+  if (deger === 0 || deger === '0' || deger === 'false') return false;
+  return varsayilan;
+}
+
 export function useCanliSistemUyariBandi() {
   const [ayar, setAyar] = useState<SistemUyariBandiAyari>(() => yerelAyarOku());
   const [yukleniyor, setYukleniyor] = useState<boolean>(true);
@@ -44,7 +51,7 @@ export function useCanliSistemUyariBandi() {
         if (veri) {
           const birlesik: SistemUyariBandiAyari = {
             id: veri.id,
-            aktif_mi: typeof veri.aktif_mi === 'boolean' ? veri.aktif_mi : VARSAYILAN_UYARI_BANDI.aktif_mi,
+            aktif_mi: aktifMiOku(veri.aktif_mi, VARSAYILAN_UYARI_BANDI.aktif_mi),
             metin: typeof veri.metin === 'string' && veri.metin ? veri.metin : VARSAYILAN_UYARI_BANDI.metin,
             vurgu_tipi: ['uyari', 'bilgi', 'acil'].includes(veri.vurgu_tipi) ? veri.vurgu_tipi : 'uyari',
             guncellenme_tarihi: veri.guncellenme_tarihi || new Date().toISOString(),
@@ -68,19 +75,25 @@ export function useCanliSistemUyariBandi() {
   }, []);
 
   const ayariKaydet = async (yeniVeri: Partial<SistemUyariBandiAyari>): Promise<boolean> => {
-    const guncelPaket = {
-      aktif_mi: yeniVeri.aktif_mi ?? ayar.aktif_mi,
+    const guncelPaket: SistemUyariBandiAyari = {
+      id: 'sistem_uyari_bandi',
+      aktif_mi: typeof yeniVeri.aktif_mi === 'boolean' ? yeniVeri.aktif_mi : ayar.aktif_mi,
       metin: (yeniVeri.metin ?? ayar.metin).trim() || VARSAYILAN_UYARI_BANDI.metin,
       vurgu_tipi: yeniVeri.vurgu_tipi ?? ayar.vurgu_tipi,
       guncellenme_tarihi: new Date().toISOString(),
     };
 
-    setAyar((onceki) => ({ ...onceki, ...guncelPaket }));
+    const basarili = await belgeKaydet('genel_ayarlar', 'sistem_uyari_bandi', guncelPaket);
+    if (!basarili) {
+      return false;
+    }
+
+    setAyar(guncelPaket);
     try {
       localStorage.setItem(YEREL_UYARI_ANAHTARI, JSON.stringify(guncelPaket));
     } catch {}
 
-    return belgeKaydet('genel_ayarlar', 'sistem_uyari_bandi', guncelPaket);
+    return true;
   };
 
   return {

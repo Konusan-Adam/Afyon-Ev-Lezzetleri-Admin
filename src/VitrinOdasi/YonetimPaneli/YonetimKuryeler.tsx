@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Bike, Phone, ShieldCheck, Award, Wallet, Plus, Trash2, Edit3, CheckCircle2, Clock, Building, CreditCard, X, Search, MapPin, Navigation } from 'lucide-react';
+import { Bike, Phone, Award, Wallet, Plus, Trash2, Edit3, CheckCircle2, Clock, Building, CreditCard, Search, MapPin, Radio } from 'lucide-react';
 import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHakedisTalepleri';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
 import { hareketlerdenBakiyeHesapla } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriTipleri';
+import { useCanliKuryeKonumlari } from '@/src/MalzemeCekmeceleri/Kurye/useCanliKuryeKonumlari';
+import { kuryeIcinKonumBul } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
+import { KuryeCanliHaritasi } from './KuryeTakip/KuryeCanliHaritasi';
+import { KuryeKonumOzeti } from './KuryeTakip/KuryeKonumOzeti';
 import { TestKurye, HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/VeritabaniServisi';
@@ -13,7 +17,9 @@ import { OtpDogrulamaModali } from '../Bilesenler/GuvenlikZirhi/OtpDogrulamaModa
 export const YonetimKuryeler: React.FC = () => {
   const { talepler, talepDurumGuncelle } = useCanliHakedisTalepleri();
   const { tumHareketler } = useCanliHakedisHareketleri(undefined, 'kurye');
-  const [altSekme, setAltSekme] = useState<'kuryeler' | 'hakedisler'>('kuryeler');
+  const { konumlar: canliKonumlar, canliSayisi, simdiMs } = useCanliKuryeKonumlari();
+  const [altSekme, setAltSekme] = useState<'kuryeler' | 'canli_harita' | 'hakedisler'>('kuryeler');
+  const [odakKuryeId, setOdakKuryeId] = useState<string | null>(null);
   const [kuryeler, setKuryeler] = useState<(TestKurye & { askida_mi?: boolean })[]>([]);
   const [yeniModalAcik, setYeniModalAcik] = useState<boolean>(false);
   const [duzenlenenKurye, setDuzenlenenKurye] = useState<(TestKurye & { askida_mi?: boolean }) | null>(null);
@@ -112,7 +118,7 @@ export const YonetimKuryeler: React.FC = () => {
           olusturma_tarihi: new Date().toISOString()
         });
       } catch (err) {
-        console.error('Kurye Firebase kaydetme hatası:', err);
+        console.error('Kurye MySQL kaydetme hatası:', err);
       }
     }
     setAdSoyad('');
@@ -148,7 +154,7 @@ export const YonetimKuryeler: React.FC = () => {
       try {
         await belgeSil('kullanicilar', id);
       } catch (err) {
-        console.error('Kurye Firebase silme hatası:', err);
+        console.error('Kurye MySQL silme hatası:', err);
       }
     }
   };
@@ -176,7 +182,7 @@ export const YonetimKuryeler: React.FC = () => {
           durum: yeniDurum
         });
       } catch (err) {
-        console.error('Kurye askı durumu Firebase güncelleme hatası:', err);
+        console.error('Kurye askı durumu MySQL güncelleme hatası:', err);
       }
     }
 
@@ -266,8 +272,9 @@ export const YonetimKuryeler: React.FC = () => {
         </div>
 
         {/* Sekmeler */}
-        <div className="flex items-center bg-[#120614] p-1.5 rounded-xl border border-purple-900/60 text-xs font-bold gap-1 w-full md:w-auto">
+        <div className="flex flex-wrap items-center bg-[#120614] p-1.5 rounded-xl border border-purple-900/60 text-xs font-bold gap-1 w-full md:w-auto">
           <button
+            type="button"
             onClick={() => setAltSekme('kuryeler')}
             className={`px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
               altSekme === 'kuryeler' ? 'bg-[#7B258B] text-white shadow-md' : 'text-gray-400 hover:text-white'
@@ -277,6 +284,17 @@ export const YonetimKuryeler: React.FC = () => {
             <span>Kurye Kadrosu ({kuryeler.length})</span>
           </button>
           <button
+            type="button"
+            onClick={() => setAltSekme('canli_harita')}
+            className={`px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+              altSekme === 'canli_harita' ? 'bg-emerald-600 text-white font-black shadow-md' : 'text-emerald-300 hover:text-white'
+            }`}
+          >
+            <Radio className={`w-3.5 h-3.5 ${canliSayisi > 0 ? 'animate-pulse' : ''}`} />
+            <span>Canlı Harita ({canliSayisi})</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setAltSekme('hakedisler')}
             className={`px-4 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
               altSekme === 'hakedisler' ? 'bg-amber-600 text-gray-950 font-black shadow-md' : 'text-gray-400 hover:text-white'
@@ -389,6 +407,15 @@ export const YonetimKuryeler: React.FC = () => {
                       </div>
                     </div>
 
+                    <KuryeKonumOzeti
+                      konum={kuryeIcinKonumBul(canliKonumlar, kurye)}
+                      simdiMs={simdiMs}
+                      onHaritadaAc={() => {
+                        setOdakKuryeId(kurye.id);
+                        setAltSekme('canli_harita');
+                      }}
+                    />
+
                     <div className="bg-[#130713] p-3 rounded-xl border border-[#4D1857] flex items-center justify-between">
                       <div>
                         <span className="text-[11px] text-gray-400 block">Güncel Hakediş</span>
@@ -444,6 +471,17 @@ export const YonetimKuryeler: React.FC = () => {
           </div>
 
         </div>
+      )}
+
+      {/* ================= 1B. CANLI HARİTA SEKMESİ ================= */}
+      {altSekme === 'canli_harita' && (
+        <KuryeCanliHaritasi
+          kuryeler={kuryeler}
+          konumlar={canliKonumlar}
+          simdiMs={simdiMs}
+          odakKuryeId={odakKuryeId}
+          onOdakSec={setOdakKuryeId}
+        />
       )}
 
       {/* ================= 2. HAKEDİŞLER & ÖDEMELER SEKMESİ ================= */}

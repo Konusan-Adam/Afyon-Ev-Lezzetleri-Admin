@@ -5,7 +5,7 @@ import { useKuryeAyarlari } from '@/src/MalzemeCekmeceleri/useKuryeAyarlari';
 export const YonetimAkilliKurye: React.FC = () => {
   const { ayarlar, ayarKaydet } = useKuryeAyarlari();
 
-  // Akıllı Kurye Ayar State'leri (Firebase'den gelecek)
+  // Akıllı Kurye Ayar State'leri (Canlı MySQL veritabanından gelecek)
   const [tabanUcret, setTabanUcret] = useState(ayarlar.taban_ucret);
   const [kmBasiUcret, setKmBasiUcret] = useState(ayarlar.km_basi_ucret);
   const [elektrikliBonusu, setElektrikliBonusu] = useState(ayarlar.elektrikli_bonusu);

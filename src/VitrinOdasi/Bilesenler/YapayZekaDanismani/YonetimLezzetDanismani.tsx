@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, Power, CheckCircle, Save, MessageSquare, Bot } from 'lucide-react';
 import { useLezzetDanismaniAyarlari } from '@/src/MalzemeCekmeceleri/YapayZekaDanismani/LezzetDanismaniAyarKancasi';
+import { apiUrlOlustur } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 
 export const YonetimLezzetDanismani: React.FC = () => {
   const { ayarlar, ayarlariGuncelle } = useLezzetDanismaniAyarlari();
@@ -36,7 +37,7 @@ export const YonetimLezzetDanismani: React.FC = () => {
     setTestYukleniyor(true);
     setTestCevabi('');
     try {
-      const res = await fetch('/api/lezzet-danismani', {
+      const res = await fetch(apiUrlOlustur('/api/lezzet-danismani'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mesaj: testMesaji, gecmis: [] }),

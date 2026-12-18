@@ -46,7 +46,7 @@ export const YonetimReklamBanner: React.FC = () => {
             <span>Vitrin Afiş, Tepe Şerit ve Kare Reklam Yönetimi (%100 Canlı)</span>
           </h2>
           <p className="text-xs text-purple-300">
-            Tepe duyuru şeridi, ana afiş alanı ve masaüstü kare reklam kutusunu doğrudan canlı Firebase veritabanı üzerinden yönetebilirsiniz.
+            Tepe duyuru şeridi, ana afiş alanı ve masaüstü kare reklam kutusunu doğrudan canlı MySQL veritabanı üzerinden yönetebilirsiniz.
           </p>
         </div>
 

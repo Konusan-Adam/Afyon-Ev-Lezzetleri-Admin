@@ -1,18 +1,41 @@
 import crypto from 'crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Request } from 'express';
 import { rfc3161IstekOlustur, rfc3161YanitCozumle } from './Rfc3161Asn1Yardimcisi';
 
 const FREETSA_URL = 'https://freetsa.org/tsr';
 const FREETSA_ZAMAN_ASIMI_MS = 6500;
-const GECICI_IMZA_ANAHTARI = crypto.randomBytes(32);
+const GUVENLIK_DIZINI = path.resolve('.guvenlik');
+const DAMGA_ANAHTAR_DOSYASI = path.join(GUVENLIK_DIZINI, 'zaman_damgasi_anahtari.key');
+let bellekDamgaAnahtari: string | null = null;
 
-function sunucuImzaAnahtariAl(): Buffer | string {
+function sunucuImzaAnahtariAl(): string {
   const gizliAnahtar = (
     process.env.ZAMAN_DAMGASI_GIZLI_ANAHTARI ||
     process.env.ZAMAN_DAMGASI_IMZA_ANAHTARI ||
     ''
   ).trim();
-  return gizliAnahtar || GECICI_IMZA_ANAHTARI;
+  if (gizliAnahtar) return gizliAnahtar;
+  if (bellekDamgaAnahtari) return bellekDamgaAnahtari;
+
+  try {
+    if (fs.existsSync(DAMGA_ANAHTAR_DOSYASI)) {
+      const okunan = fs.readFileSync(DAMGA_ANAHTAR_DOSYASI, 'utf8').trim();
+      if (okunan.length >= 32) {
+        bellekDamgaAnahtari = okunan;
+        return bellekDamgaAnahtari;
+      }
+    }
+    fs.mkdirSync(GUVENLIK_DIZINI, { recursive: true, mode: 0o700 });
+    const yeni = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(DAMGA_ANAHTAR_DOSYASI, yeni, { mode: 0o600 });
+    bellekDamgaAnahtari = yeni;
+    return bellekDamgaAnahtari;
+  } catch {
+    bellekDamgaAnahtari = crypto.randomBytes(32).toString('hex');
+    return bellekDamgaAnahtari;
+  }
 }
 
 export function gercekIpAdresiniAl(req: Request): string {
