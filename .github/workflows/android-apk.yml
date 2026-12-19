@@ -34,10 +34,24 @@ jobs:
       - name: Bağımlılıkları yükle
         run: npm ci || npm install --no-audit --no-fund
 
+      - name: Sürüm etiketini belirle
+        id: surum
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -n "$RELEASE_TAG" ]; then
+            ETIKET="$RELEASE_TAG"
+          else
+            PKG_VER=$(node -p "require('./package.json').version")
+            ETIKET="v${PKG_VER}"
+          fi
+          echo "etiket=${ETIKET}" >> "$GITHUB_OUTPUT"
+          echo "Release etiketi: ${ETIKET}"
+
       - name: Web ve Native Android APK derle
         env:
           VITE_GITHUB_APK_REPO: ${{ github.repository }}
-          VITE_GITHUB_RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+          VITE_GITHUB_RELEASE_TAG: ${{ steps.surum.outputs.etiket }}
           VITE_GITHUB_RELEASE_ID: ${{ github.event.release.id || '' }}
         run: |
           npm run build
@@ -51,10 +65,13 @@ jobs:
             android/cikti/afyon-admin.apk
             android/cikti/apk-meta.json
 
-      - name: Release dosyalarını ekle
-        if: github.event_name == 'release'
+      - name: Release oluştur / dosyaları ekle
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.surum.outputs.etiket }}
+          name: Afyon Patron ${{ steps.surum.outputs.etiket }}
+          make_latest: 'true'
           files: |
             android/cikti/afyon-admin.apk
             android/cikti/apk-meta.json
