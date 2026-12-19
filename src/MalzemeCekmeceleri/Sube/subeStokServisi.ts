@@ -49,7 +49,13 @@ export function subeStokServisi(seciliSubeId?: string) {
 
     if (degisim.stok_adedi !== undefined && degisim.stok_adedi <= 0) {
       patronZilSesiCal();
-      patronBildirimiEkle('genel', '⚠️ Tezgâh Stoğu Tükendi!', `${yeni.ad || yeni.urun_adi} ürününün stoğu sıfırlandı.`, stokId);
+      patronBildirimiEkle(
+        'genel',
+        '⚠️ Tezgâh Stoğu Tükendi!',
+        `${yeni.ad || yeni.urun_adi} ürününün stoğu sıfırlandı.`,
+        stokId,
+        { hedefSekme: 'gel_al_subeleri', subeId: yeni.sube_id }
+      );
     }
   };
 

@@ -43,6 +43,7 @@ export function kendiAlanAdimizMi(): boolean {
     alanAdi.includes('pazarafyon.com.tr') ||
     alanAdi === 'localhost' ||
     alanAdi === '127.0.0.1' ||
+    alanAdi === 'appassets.androidplatform.net' ||
     alanAdi.endsWith('.run.app') ||
     alanAdi.endsWith('.aistudio.build') ||
     alanAdi.endsWith('.vercel.app')

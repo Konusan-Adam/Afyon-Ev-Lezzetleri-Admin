@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import { 
   belgeKaydet, 
@@ -36,7 +36,15 @@ const YEREL_PATRON_BILDIRIMLERI_KEY = 'afyon_patron_canli_bildirimler_v1';
 const SON_BILDIRIM_BUDAMA_KEY = 'afyon_son_bildirim_budama_ms';
 const BILDIRIM_BUDAMA_BEKLEME_MS = 60 * 60 * 1000;
 const MAKS_CANLI_BILDIRIM = 30;
+const TEKRAR_ENGEL_MS = 4000;
 let bildirimBudamaCalisiyor = false;
+
+// Birden fazla bileşende (YonetimPaneli + PatronBildirimKutusu) aynı anda açıldığında
+// çift zil/çift bildirim oluşmasını engelleyen modül düzeyi hafıza
+const bilinenBildirimIdleri = new Set<string>();
+let ilkBildirimYuklemesiTamamlandi = false;
+let sonCalinanImza = '';
+let sonCalinanZamanMs = 0;
 
 function eskiBildirimleriOtomatikBudamaYap(siraliBildirimler: PatronBildirimi[]): void {
   if (!canliFirebaseAktifMi() || bildirimBudamaCalisiyor) return;
@@ -72,9 +80,17 @@ export const sesMotorunuBaslat = () => {
 import { aktifZilSesiniCal } from './Android/AndroidKopruServisi';
 
 // 🔔 Çift Tonlu Canlı Kasa / Bildirim Zili (Seçilen Melodi / Özel Ses)
-export const patronZilSesiCal = (baslik?: string, detay?: string) => {
+export const patronZilSesiCal = (baslik?: string, detay?: string, zorlaCal = false) => {
   if (typeof window === 'undefined') return;
   try {
+    const imza = `${baslik || ''}|${detay || ''}`;
+    const simdi = Date.now();
+    if (!zorlaCal && imza === sonCalinanImza && simdi - sonCalinanZamanMs < TEKRAR_ENGEL_MS) {
+      return;
+    }
+    sonCalinanImza = imza;
+    sonCalinanZamanMs = simdi;
+
     sesMotorunuBaslat();
     const arkaPlanda = typeof document !== 'undefined' && Boolean(document.hidden);
     aktifZilSesiniCal(baslik, detay, arkaPlanda);
@@ -103,18 +119,19 @@ export const masaustuBildirimIzniIste = async (): Promise<boolean> => {
  * Masaüstüne & Arka Plana Sesli Bildirim Kartı Gönderir
  * (Sekme arkadayken veya simge durumundayken Windows/Mac bildirim sesiyle çalar)
  */
-export const masaustuBildirimGonder = (baslik: string, detay: string) => {
+export const masaustuBildirimGonder = (baslik: string, detay: string, etiket?: string) => {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
 
   try {
+    const tag = etiket ? `afyon-patron-${etiket}` : `afyon-patron-${baslik}`;
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
       navigator.serviceWorker.controller.postMessage({
         type: 'BILDIRIM_GOSTER',
         baslik,
         detay,
         icon: '/favicon.png',
-        tag: 'afyon-patron-' + Date.now(),
+        tag,
       });
       return;
     }
@@ -122,7 +139,7 @@ export const masaustuBildirimGonder = (baslik: string, detay: string) => {
     const bildirim = new Notification(baslik, {
       body: detay,
       icon: '/favicon.png',
-      tag: 'afyon-patron-' + Date.now(),
+      tag,
     });
     bildirim.onclick = () => {
       window.focus();
@@ -165,6 +182,9 @@ export const patronBildirimiEkle = (
   };
 
   try {
+    // Canlı dinleyicinin aynı bildirimi geri okuyup ikinci kez zil çalmasını engelle
+    bilinenBildirimIdleri.add(yeniBildirim.id);
+
     const mevcut = patronBildirimleriniGetir();
     mevcut.unshift(yeniBildirim);
     if (mevcut.length > 100) mevcut.pop();
@@ -181,7 +201,7 @@ export const patronBildirimiEkle = (
     patronZilSesiCal(baslik, detay);
 
     // Masaüstü / Arka plana sesli işletim sistemi bildirimi fırlat
-    masaustuBildirimGonder(baslik, detay);
+    masaustuBildirimGonder(baslik, detay, yeniBildirim.id);
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('afyon_patron_yeni_bildirim', { detail: yeniBildirim }));
@@ -246,9 +266,13 @@ export const patronBildirimiSil = (id: string): void => {
 
 // Canlı Patron Bildirimlerini Dinleyen React Hook'u
 export function usePatronBildirimleri() {
-  const [bildirimler, setBildirimler] = useState<PatronBildirimi[]>(patronBildirimleriniGetir());
-  const bilinenIdlerRef = useRef<Set<string>>(new Set(patronBildirimleriniGetir().map(b => b.id)));
-  const ilkYuklemeBittiRef = useRef<boolean>(false);
+  const [bildirimler, setBildirimler] = useState<PatronBildirimi[]>(() => {
+    const baslangic = patronBildirimleriniGetir();
+    baslangic.forEach((b) => {
+      if (b?.id) bilinenBildirimIdleri.add(b.id);
+    });
+    return baslangic;
+  });
 
   useEffect(() => {
     let aktif = true;
@@ -263,21 +287,28 @@ export function usePatronBildirimleri() {
           if (fbBildirimler && Array.isArray(fbBildirimler)) {
             const sirali = [...fbBildirimler].sort((a, b) => (b.id > a.id ? 1 : -1));
 
-            // İlk yükleme sonrası gelen GERÇEK YENİ bildirim varsa zil çal ve masaüstüne bildir
-            if (ilkYuklemeBittiRef.current) {
-              const yeniOlanlar = sirali.filter(b => !bilinenIdlerRef.current.has(b.id) && !b.okundu_mu);
+            // İlk yükleme sonrası gelen GERÇEK YENİ bildirim varsa tek sefer zil çal ve masaüstüne bildir
+            if (ilkBildirimYuklemesiTamamlandi) {
+              const yeniOlanlar = sirali.filter(
+                (b) => b?.id && !bilinenBildirimIdleri.has(b.id) && !b.okundu_mu
+              );
+              sirali.forEach((b) => {
+                if (b?.id) bilinenBildirimIdleri.add(b.id);
+              });
               if (yeniOlanlar.length > 0) {
                 const enSon = yeniOlanlar[0];
                 patronZilSesiCal(enSon?.baslik, enSon?.detay);
                 if (enSon) {
-                  masaustuBildirimGonder(enSon.baslik, enSon.detay);
+                  masaustuBildirimGonder(enSon.baslik, enSon.detay, enSon.id);
                 }
               }
             } else {
-              ilkYuklemeBittiRef.current = true;
+              sirali.forEach((b) => {
+                if (b?.id) bilinenBildirimIdleri.add(b.id);
+              });
+              ilkBildirimYuklemesiTamamlandi = true;
             }
 
-            sirali.forEach(b => bilinenIdlerRef.current.add(b.id));
             const tutulacak = sirali.slice(0, 50);
             setBildirimler(tutulacak);
             try {
@@ -285,15 +316,15 @@ export function usePatronBildirimleri() {
             } catch {}
             eskiBildirimleriOtomatikBudamaYap(sirali);
           } else {
-            ilkYuklemeBittiRef.current = true;
+            ilkBildirimYuklemesiTamamlandi = true;
           }
         },
         () => {
-          ilkYuklemeBittiRef.current = true;
+          ilkBildirimYuklemesiTamamlandi = true;
         }
       );
     } else {
-      ilkYuklemeBittiRef.current = true;
+      ilkBildirimYuklemesiTamamlandi = true;
     }
 
     // 2. Global pencere içi olayı dinle

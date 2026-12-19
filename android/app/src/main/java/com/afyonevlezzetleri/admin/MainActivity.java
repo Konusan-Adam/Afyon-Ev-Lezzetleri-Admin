@@ -288,6 +288,24 @@ public class MainActivity extends Activity {
                 .edit()
                 .putBoolean("uygulama_on_planda", true)
                 .apply();
+        try {
+            Intent susturIntent = new Intent(this, DinleyiciServisi.class);
+            susturIntent.setAction(DinleyiciServisi.EYLEM_ZIL_SUSTUR);
+            startService(susturIntent);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        try {
+            Intent susturIntent = new Intent(this, DinleyiciServisi.class);
+            susturIntent.setAction(DinleyiciServisi.EYLEM_ZIL_SUSTUR);
+            startService(susturIntent);
+        } catch (Exception ignored) {
+        }
     }
 
     @Override

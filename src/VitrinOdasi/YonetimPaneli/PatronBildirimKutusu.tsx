@@ -109,13 +109,23 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
 
       const subeBildirimiMi =
         b.hedefSekme === 'sube_siparisleri' ||
+        b.hedefSekme === 'gel_al_subeleri' ||
         baslikKucuk.includes('şube') ||
-        baslikKucuk.includes('sube');
+        baslikKucuk.includes('sube') ||
+        baslikKucuk.includes('tezgâh') ||
+        baslikKucuk.includes('tezgah') ||
+        baslikKucuk.includes('stok');
 
       if (subeBildirimiMi) {
+        const stokBildirimiMi =
+          baslikKucuk.includes('stok') ||
+          baslikKucuk.includes('tezgâh') ||
+          baslikKucuk.includes('tezgah') ||
+          detayKucuk.includes('stok');
+
         onSekmeSec('gel_al_subeleri', {
           sekme: 'gel_al_subeleri',
-          altSekme: 'siparisler',
+          altSekme: stokBildirimiMi ? 'stoklar' : 'siparisler',
           subeId: b.subeId || (b.ilgiliKimlik?.startsWith('sube-') ? b.ilgiliKimlik : undefined),
           metinIpucu: `${b.baslik || ''} ${b.detay || ''}`.trim(),
         });

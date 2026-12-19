@@ -4,7 +4,7 @@ import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHaked
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
 import { hareketlerdenBakiyeHesapla } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriTipleri';
 import { useCanliKuryeKonumlari } from '@/src/MalzemeCekmeceleri/Kurye/useCanliKuryeKonumlari';
-import { kuryeIcinKonumBul } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
+import { kuryeDurumuCoz, kuryeIcinKonumBul } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
 import { KuryeCanliHaritasi } from './KuryeTakip/KuryeCanliHaritasi';
 import { KuryeKonumOzeti } from './KuryeTakip/KuryeKonumOzeti';
 import { TestKurye, HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
@@ -48,7 +48,7 @@ export const YonetimKuryeler: React.FC = () => {
           puan: k.puan || 5.0,
           aktif_konum: { mahalle: k.ilce ? `${k.ilce} Bölgesi` : 'Afyon Merkez', enlem: 38.7569, boylam: 30.5387 },
           bakiye: k.bakiye || 0,
-          durum: (k.durum ? k.durum : (k.onayli_mi === false || k.askida_mi === true ? 'molada' : 'bosta')) as 'bosta' | 'molada' | 'yolda',
+          durum: (kuryeDurumuCoz(k) || 'bosta') as 'bosta' | 'molada' | 'yolda',
           askida_mi: k.onayli_mi === false || k.askida_mi === true
         }));
       setKuryeler(fbKuryeler);
@@ -385,11 +385,14 @@ export const YonetimKuryeler: React.FC = () => {
                           className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer border ${
                             kurye.durum === 'bosta'
                               ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
-                              : 'bg-amber-950 text-amber-300 border-amber-800'
+                              : kurye.durum === 'yolda'
+                              ? 'bg-sky-950 text-sky-300 border-sky-800'
+                              : 'bg-amber-950 text-amber-300 border-amber-700'
                           }`}
                         >
-                          <option value="bosta">🟢 Müsait</option>
-                          <option value="yolda">🛵 Yolda</option>
+                          <option value="bosta">Müsait</option>
+                          <option value="yolda">Yolda</option>
+                          <option value="molada">Molada</option>
                         </select>
                       </div>
                     </div>
@@ -409,6 +412,7 @@ export const YonetimKuryeler: React.FC = () => {
 
                     <KuryeKonumOzeti
                       konum={kuryeIcinKonumBul(canliKonumlar, kurye)}
+                      kuryeDurumu={kurye.durum}
                       simdiMs={simdiMs}
                       onHaritadaAc={() => {
                         setOdakKuryeId(kurye.id);

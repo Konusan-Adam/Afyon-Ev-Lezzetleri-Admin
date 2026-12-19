@@ -4,22 +4,26 @@ import {
   googleHaritalarLinki,
   goreliZamanFormatla,
   type IslenmisKuryeKonumu,
+  type KuryeDurumTipi,
   saatFormatla,
   sinyalDurumuHesapla,
 } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
 
 interface KuryeKonumOzetiProps {
   konum?: IslenmisKuryeKonumu;
+  kuryeDurumu?: KuryeDurumTipi;
   simdiMs: number;
   onHaritadaAc: () => void;
 }
 
 export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
   konum,
+  kuryeDurumu,
   simdiMs,
   onHaritadaAc,
 }) => {
   const durum = konum ? sinyalDurumuHesapla(konum.zamanMs, simdiMs) : 'yok';
+  const etkinDurum = kuryeDurumu === 'molada' ? 'molada' : konum?.durum || kuryeDurumu;
 
   return (
     <div className="bg-[#130713] border border-purple-900/70 rounded-xl p-3 space-y-2 text-[11px]">
@@ -27,7 +31,9 @@ export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
         <span className="text-purple-200 font-bold flex items-center gap-1.5">
           <Radio
             className={`w-3.5 h-3.5 ${
-              durum === 'canli'
+              etkinDurum === 'molada'
+                ? 'text-amber-400'
+                : durum === 'canli'
                 ? 'text-emerald-400 animate-pulse'
                 : durum === 'eski'
                 ? 'text-amber-400'
@@ -36,17 +42,24 @@ export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
           />
           <span>Anlık GPS Durumu</span>
         </span>
-        <span
-          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-            durum === 'canli'
-              ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
-              : durum === 'eski'
-              ? 'bg-amber-950 text-amber-300 border-amber-700'
-              : 'bg-rose-950/70 text-rose-300 border-rose-800/80'
-          }`}
-        >
-          {durum === 'canli' ? 'Canlı Sinyal' : durum === 'eski' ? 'Sinyal Eskidi' : 'Sinyal Yok'}
-        </span>
+        <div className="flex items-center gap-1">
+          {etkinDurum === 'molada' && (
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-amber-950 text-amber-300 border-amber-600">
+              Molada
+            </span>
+          )}
+          <span
+            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+              durum === 'canli'
+                ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                : durum === 'eski'
+                ? 'bg-amber-950 text-amber-300 border-amber-700'
+                : 'bg-rose-950/70 text-rose-300 border-rose-800/80'
+            }`}
+          >
+            {durum === 'canli' ? 'Canlı Sinyal' : durum === 'eski' ? 'Sinyal Eskidi' : 'Sinyal Yok'}
+          </span>
+        </div>
       </div>
 
       {konum ? (

@@ -159,19 +159,21 @@ export function androidOturumunuSenkronizeEt(kullanici: {
 
 export function aktifZilSesiniCal(baslik?: string, detay?: string, nativeZorla = false) {
   const ayar = zilAyarlariniGetir();
-  webZiliniCal(ayar.seciliKimlik, ayar.sesSeviyesi, ayar.ozelSesVeriUrl);
-
   const kopru = kopruAl();
-  if (kopru?.zilCal) {
+
+  if (kopru?.zilCal && nativeZorla) {
     try {
       kopru.zilCal(
         baslik || 'Afyon Patron Alarmı',
         detay || 'Yeni kritik sipariş/talep geldi.',
-        true,
-        25
+        false,
+        15
       );
+      return;
     } catch {}
   }
+
+  webZiliniCal(ayar.seciliKimlik, ayar.sesSeviyesi, ayar.ozelSesVeriUrl);
 }
 
 export function aktifZilSesiniSustur() {

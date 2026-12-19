@@ -46,6 +46,8 @@ export function usePatronCanliAlarmMerkezi() {
     };
   }, [sesDurumunuGuncelle]);
 
+  const ilkSubeYuklendiRef = useRef<boolean>(false);
+
   // 1. Canlı 'siparisler' dinleyicisi (Normal siparişler)
   useEffect(() => {
     if (!canliFirebaseAktifMi()) return;
@@ -88,7 +90,7 @@ export function usePatronCanliAlarmMerkezi() {
           const detay = `#${id} • ${musteri} (₺${tutar.toFixed(2)})`;
 
           patronZilSesiCal(baslik, detay);
-          masaustuBildirimGonder(baslik, detay);
+          masaustuBildirimGonder(baslik, detay, `siparis-${id}`);
         }
       });
     });
@@ -96,6 +98,54 @@ export function usePatronCanliAlarmMerkezi() {
     return () => {
       aktif = false;
       durdurSiparisler();
+    };
+  }, []);
+
+  // 2. Canlı 'sube_siparisleri' dinleyicisi (Gel-Al Şube siparişleri)
+  useEffect(() => {
+    if (!canliFirebaseAktifMi()) return;
+
+    let aktif = true;
+
+    const durdurSube = koleksiyonuCanliDinle<any>('sube_siparisleri', (subeListesi) => {
+      if (!aktif || !Array.isArray(subeListesi)) return;
+
+      if (!ilkSubeYuklendiRef.current) {
+        subeListesi.forEach((s) => {
+          const rawId = String(s.id || s.siparis_kodu || s.siparis_no || '');
+          if (rawId) calinanSiparisKimlikleri.add('sube_' + rawId);
+        });
+        ilkSubeYuklendiRef.current = true;
+        void tamamlananListedenEskileriTemizle('sube_siparisleri', subeListesi, 180);
+        return;
+      }
+
+      subeListesi.forEach((s) => {
+        const rawId = String(s.id || s.siparis_kodu || s.siparis_no || '');
+        const id = 'sube_' + rawId;
+        if (!rawId || calinanSiparisKimlikleri.has(id)) return;
+
+        calinanSiparisKimlikleri.add(id);
+
+        const hamDurum = String(s.durum || '').toLowerCase();
+        const aktifMi = !hamDurum || hamDurum === 'hazirlaniyor' || hamDurum === 'beklemede' || hamDurum === 'yeni';
+
+        if (aktifMi) {
+          const sube = s.sube_adi || 'Gel-Al Şubesi';
+          const musteri = s.musteri_adi || 'Müşteri';
+          const tutar = Number(s.toplam_tutar || 0);
+          const baslik = '🛍️ Yeni Şube Siparişi Geldi!';
+          const detay = `#${rawId} • ${sube} (${musteri} - ₺${tutar.toFixed(2)})`;
+
+          patronZilSesiCal(baslik, detay);
+          masaustuBildirimGonder(baslik, detay, `sube-${rawId}`);
+        }
+      });
+    });
+
+    return () => {
+      aktif = false;
+      durdurSube();
     };
   }, []);
 

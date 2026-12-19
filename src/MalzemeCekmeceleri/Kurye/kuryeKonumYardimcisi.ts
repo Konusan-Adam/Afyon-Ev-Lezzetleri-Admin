@@ -1,4 +1,5 @@
 export type SinyalDurumu = 'canli' | 'eski' | 'yok';
+export type KuryeDurumTipi = 'bosta' | 'yolda' | 'molada';
 
 export interface IslenmisKuryeKonumu {
   kayitId: string;
@@ -13,6 +14,7 @@ export interface IslenmisKuryeKonumu {
   siparisId?: string;
   aracTipi?: string;
   plaka?: string;
+  durum?: KuryeDurumTipi;
   tamamlandiMi: boolean;
   zamanMs: number;
   zamanMetni: string;
@@ -59,6 +61,61 @@ export function koordinatGecerliMi(enlem?: number, boylam?: number): boolean {
   return enlem >= -90 && enlem <= 90 && boylam >= -180 && boylam <= 180;
 }
 
+export function kuryeDurumuCoz(ham: any): KuryeDurumTipi | undefined {
+  if (!ham || typeof ham !== 'object') return undefined;
+
+  if (
+    ham.molada_mi === true ||
+    ham.mola === true ||
+    ham.askida_mi === true ||
+    ham.onayli_mi === false ||
+    ham.aktif_mi === false ||
+    ham.musait_mi === false
+  ) {
+    const hamYazi = String(ham.durum ?? ham.kurye_durumu ?? ham.calisma_durumu ?? '').trim().toLowerCase();
+    if (hamYazi === 'yolda' || hamYazi === 'teslimatta' || hamYazi === 'gorevde') {
+      return 'yolda';
+    }
+    return 'molada';
+  }
+
+  const aday = ham.durum ?? ham.kurye_durumu ?? ham.calisma_durumu ?? ham.status;
+  if (aday === undefined || aday === null || aday === '') return undefined;
+
+  const metin = String(aday).trim().toLowerCase();
+  if (
+    metin === 'molada' ||
+    metin === 'mola' ||
+    metin === 'break' ||
+    metin === 'pasif' ||
+    metin === 'kapali' ||
+    metin === 'cevrimdisi' ||
+    metin === 'offline' ||
+    metin === 'dinleniyor'
+  ) {
+    return 'molada';
+  }
+  if (
+    metin === 'yolda' ||
+    metin === 'teslimatta' ||
+    metin === 'gorevde' ||
+    metin === 'mesgul' ||
+    metin === 'kuryede'
+  ) {
+    return 'yolda';
+  }
+  if (
+    metin === 'bosta' ||
+    metin === 'musait' ||
+    metin === 'aktif' ||
+    metin === 'online' ||
+    metin === 'cevrimici'
+  ) {
+    return 'bosta';
+  }
+  return undefined;
+}
+
 export function hamKonumuIsle(ham: any): IslenmisKuryeKonumu | null {
   if (!ham || typeof ham !== 'object') return null;
   const enlem = gecerliSayiOku(ham.enlem ?? ham.lat ?? ham.latitude);
@@ -90,6 +147,7 @@ export function hamKonumuIsle(ham: any): IslenmisKuryeKonumu | null {
     siparisId: ham.siparis_id ? String(ham.siparis_id) : ham.siparis_kodu ? String(ham.siparis_kodu) : undefined,
     aracTipi: ham.arac_tipi ? String(ham.arac_tipi) : undefined,
     plaka: ham.plaka ? String(ham.plaka) : undefined,
+    durum: kuryeDurumuCoz(ham),
     tamamlandiMi: Boolean(ham.tamamlandi_mi),
     zamanMs: ms,
     zamanMetni: metin,

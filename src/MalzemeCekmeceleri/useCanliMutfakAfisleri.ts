@@ -1,6 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
+import { patronZilSesiCal, masaustuBildirimGonder } from './PatronBildirimServisi';
+
+const bilinenAfisIdleri = new Set<string>();
+let ilkAfisYuklendi = false;
 
 export interface MutfakAfisiKaydi {
   id: string;
@@ -57,7 +61,24 @@ export function useCanliMutfakAfisleri() {
         'mutfak_afisleri',
         (veri) => {
           if (aktif) {
-            setAfisler(afisleriSirala(veri || []));
+            const sirali = afisleriSirala(veri || []);
+            if (!ilkAfisYuklendi) {
+              sirali.forEach((a) => bilinenAfisIdleri.add(a.id));
+              ilkAfisYuklendi = true;
+            } else {
+              sirali.forEach((a) => {
+                if (!bilinenAfisIdleri.has(a.id)) {
+                  bilinenAfisIdleri.add(a.id);
+                  if (afisDurumunuGetir(a) === 'beklemede') {
+                    const baslik = '📢 Yeni Mutfak Afiş Talebi!';
+                    const detay = `${a.mutfak_adi || 'Mutfak'} — "${a.baslik}" vitrin afişi onayı bekliyor.`;
+                    patronZilSesiCal(baslik, detay);
+                    masaustuBildirimGonder(baslik, detay);
+                  }
+                }
+              });
+            }
+            setAfisler(sirali);
             setYukleniyor(false);
           }
         },
