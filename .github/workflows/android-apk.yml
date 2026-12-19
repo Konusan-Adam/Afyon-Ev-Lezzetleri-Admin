@@ -1,9 +1,23 @@
 name: Android APK Otomatik Derleyici
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'android/**'
+      - '!android/cikti/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - '.github/workflows/android-apk.yml'
   release:
     types: [published]
   workflow_dispatch:
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -66,7 +80,7 @@ jobs:
             android/cikti/apk-meta.json
 
       - name: Release oluştur / dosyaları ekle
-        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.surum.outputs.etiket }}
