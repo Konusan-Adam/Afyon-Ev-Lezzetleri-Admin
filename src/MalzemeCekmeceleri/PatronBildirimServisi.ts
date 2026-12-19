@@ -5,6 +5,10 @@ import {
   belgeSil, 
   koleksiyonuCanliDinle 
 } from '@/src/veritabani/VeritabaniServisi';
+import {
+  alarmKimliginiKaydet,
+  alarmKimlikleriniTopluKaydet,
+} from './Bildirim/kaliciBildirimHafizasi';
 
 export type PatronBildirimTuru = 
   | 'yeni_musteri'
@@ -41,10 +45,11 @@ let bildirimBudamaCalisiyor = false;
 
 // Birden fazla bileşende (YonetimPaneli + PatronBildirimKutusu) aynı anda açıldığında
 // çift zil/çift bildirim oluşmasını engelleyen modül düzeyi hafıza
-const bilinenBildirimIdleri = new Set<string>();
 let ilkBildirimYuklemesiTamamlandi = false;
 let sonCalinanImza = '';
 let sonCalinanZamanMs = 0;
+let sonBildirimImza = '';
+let sonBildirimZamanMs = 0;
 
 function eskiBildirimleriOtomatikBudamaYap(siraliBildirimler: PatronBildirimi[]): void {
   if (!canliFirebaseAktifMi() || bildirimBudamaCalisiyor) return;
@@ -125,6 +130,14 @@ export const masaustuBildirimGonder = (baslik: string, detay: string, etiket?: s
 
   try {
     const tag = etiket ? `afyon-patron-${etiket}` : `afyon-patron-${baslik}`;
+    const imza = etiket ? `tag:${tag}` : `${baslik}|${detay}`;
+    const simdi = Date.now();
+    if (imza === sonBildirimImza && simdi - sonBildirimZamanMs < TEKRAR_ENGEL_MS) {
+      return;
+    }
+    sonBildirimImza = imza;
+    sonBildirimZamanMs = simdi;
+
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
       navigator.serviceWorker.controller.postMessage({
         type: 'BILDIRIM_GOSTER',
@@ -183,7 +196,7 @@ export const patronBildirimiEkle = (
 
   try {
     // Canlı dinleyicinin aynı bildirimi geri okuyup ikinci kez zil çalmasını engelle
-    bilinenBildirimIdleri.add(yeniBildirim.id);
+    alarmKimliginiKaydet(`bildirim:${yeniBildirim.id}`);
 
     const mevcut = patronBildirimleriniGetir();
     mevcut.unshift(yeniBildirim);
@@ -268,9 +281,7 @@ export const patronBildirimiSil = (id: string): void => {
 export function usePatronBildirimleri() {
   const [bildirimler, setBildirimler] = useState<PatronBildirimi[]>(() => {
     const baslangic = patronBildirimleriniGetir();
-    baslangic.forEach((b) => {
-      if (b?.id) bilinenBildirimIdleri.add(b.id);
-    });
+    alarmKimlikleriniTopluKaydet(baslangic.filter((b) => b?.id).map((b) => `bildirim:${b.id}`));
     return baslangic;
   });
 
@@ -289,12 +300,14 @@ export function usePatronBildirimleri() {
 
             // İlk yükleme sonrası gelen GERÇEK YENİ bildirim varsa tek sefer zil çal ve masaüstüne bildir
             if (ilkBildirimYuklemesiTamamlandi) {
-              const yeniOlanlar = sirali.filter(
-                (b) => b?.id && !bilinenBildirimIdleri.has(b.id) && !b.okundu_mu
-              );
-              sirali.forEach((b) => {
-                if (b?.id) bilinenBildirimIdleri.add(b.id);
-              });
+              const yeniOlanlar: PatronBildirimi[] = [];
+              for (const b of sirali) {
+                if (!b?.id) continue;
+                const yeniMi = alarmKimliginiKaydet(`bildirim:${b.id}`);
+                if (yeniMi && !b.okundu_mu) {
+                  yeniOlanlar.push(b);
+                }
+              }
               if (yeniOlanlar.length > 0) {
                 const enSon = yeniOlanlar[0];
                 patronZilSesiCal(enSon?.baslik, enSon?.detay);
@@ -303,9 +316,7 @@ export function usePatronBildirimleri() {
                 }
               }
             } else {
-              sirali.forEach((b) => {
-                if (b?.id) bilinenBildirimIdleri.add(b.id);
-              });
+              alarmKimlikleriniTopluKaydet(sirali.filter((b) => b?.id).map((b) => `bildirim:${b.id}`));
               ilkBildirimYuklemesiTamamlandi = true;
             }
 

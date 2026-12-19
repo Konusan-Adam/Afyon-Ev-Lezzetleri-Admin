@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 import {
@@ -10,13 +10,16 @@ import {
   sesMotoruCalisiyorMu,
 } from './Android/ZilSesiOynatici';
 import { tamamlananListedenEskileriTemizle } from './SiparisVeOdeme/siparisArsivServisi';
+import {
+  alarmKimliginiKaydet,
+  alarmKimlikleriniTopluKaydet,
+} from './Bildirim/kaliciBildirimHafizasi';
 
-// Sayfa yenilemelerinde veya bileşen unmount/mount anlarında aynı siparişin tekrar çalmasını önleyen modül hafızası
-const calinanSiparisKimlikleri = new Set<string>();
+let ilkSiparisYuklendi = false;
+let ilkSubeYuklendi = false;
 
 export function usePatronCanliAlarmMerkezi() {
   const [sesAktifMi, setSesAktifMi] = useState<boolean>(sesMotoruCalisiyorMu());
-  const ilkSiparisYuklendiRef = useRef<boolean>(false);
 
   // Ses motoru durumunu periyodik ve etkileşimle takip et
   const sesDurumunuGuncelle = useCallback(() => {
@@ -46,8 +49,6 @@ export function usePatronCanliAlarmMerkezi() {
     };
   }, [sesDurumunuGuncelle]);
 
-  const ilkSubeYuklendiRef = useRef<boolean>(false);
-
   // 1. Canlı 'siparisler' dinleyicisi (Normal siparişler)
   useEffect(() => {
     if (!canliFirebaseAktifMi()) return;
@@ -57,12 +58,14 @@ export function usePatronCanliAlarmMerkezi() {
     const durdurSiparisler = koleksiyonuCanliDinle<any>('siparisler', (siparisListesi) => {
       if (!aktif || !Array.isArray(siparisListesi)) return;
 
-      if (!ilkSiparisYuklendiRef.current) {
-        siparisListesi.forEach((s) => {
-          const id = String(s.id || s.siparis_kodu || '');
-          if (id) calinanSiparisKimlikleri.add(id);
-        });
-        ilkSiparisYuklendiRef.current = true;
+      if (!ilkSiparisYuklendi) {
+        alarmKimlikleriniTopluKaydet(
+          siparisListesi
+            .map((s) => String(s.id || s.siparis_kodu || ''))
+            .filter(Boolean)
+            .map((id) => `siparis:${id}`)
+        );
+        ilkSiparisYuklendi = true;
         void tamamlananListedenEskileriTemizle('siparisler', siparisListesi, 180);
         return;
       }
@@ -70,9 +73,7 @@ export function usePatronCanliAlarmMerkezi() {
       // Yeni gelen ve daha önce çalınmamış aktif siparişleri bul
       siparisListesi.forEach((s) => {
         const id = String(s.id || s.siparis_kodu || '');
-        if (!id || calinanSiparisKimlikleri.has(id)) return;
-
-        calinanSiparisKimlikleri.add(id);
+        if (!id || !alarmKimliginiKaydet(`siparis:${id}`)) return;
 
         const hamDurum = String(s.durum || s.asama || '').toLowerCase();
         const aktifSiparisMi =
@@ -110,22 +111,21 @@ export function usePatronCanliAlarmMerkezi() {
     const durdurSube = koleksiyonuCanliDinle<any>('sube_siparisleri', (subeListesi) => {
       if (!aktif || !Array.isArray(subeListesi)) return;
 
-      if (!ilkSubeYuklendiRef.current) {
-        subeListesi.forEach((s) => {
-          const rawId = String(s.id || s.siparis_kodu || s.siparis_no || '');
-          if (rawId) calinanSiparisKimlikleri.add('sube_' + rawId);
-        });
-        ilkSubeYuklendiRef.current = true;
+      if (!ilkSubeYuklendi) {
+        alarmKimlikleriniTopluKaydet(
+          subeListesi
+            .map((s) => String(s.id || s.siparis_kodu || s.siparis_no || ''))
+            .filter(Boolean)
+            .map((rawId) => `sube:${rawId}`)
+        );
+        ilkSubeYuklendi = true;
         void tamamlananListedenEskileriTemizle('sube_siparisleri', subeListesi, 180);
         return;
       }
 
       subeListesi.forEach((s) => {
         const rawId = String(s.id || s.siparis_kodu || s.siparis_no || '');
-        const id = 'sube_' + rawId;
-        if (!rawId || calinanSiparisKimlikleri.has(id)) return;
-
-        calinanSiparisKimlikleri.add(id);
+        if (!rawId || !alarmKimliginiKaydet(`sube:${rawId}`)) return;
 
         const hamDurum = String(s.durum || '').toLowerCase();
         const aktifMi = !hamDurum || hamDurum === 'hazirlaniyor' || hamDurum === 'beklemede' || hamDurum === 'yeni';

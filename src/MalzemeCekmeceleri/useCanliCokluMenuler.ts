@@ -5,8 +5,11 @@ import {
   koleksiyonuCanliDinle,
 } from '@/src/veritabani/VeritabaniServisi';
 import { patronZilSesiCal, masaustuBildirimGonder } from './PatronBildirimServisi';
+import {
+  alarmKimliginiKaydet,
+  alarmKimlikleriniTopluKaydet,
+} from './Bildirim/kaliciBildirimHafizasi';
 
-const bilinenMenuIdleri = new Set<string>();
 let ilkMenuYuklendi = false;
 
 export interface CokluMenuKaydi {
@@ -49,18 +52,17 @@ export function useCanliCokluMenuler() {
           if (aktif) {
             const liste = veri || [];
             if (!ilkMenuYuklendi) {
-              liste.forEach((m) => bilinenMenuIdleri.add(m.id));
+              alarmKimlikleriniTopluKaydet(liste.filter((m) => m?.id).map((m) => `menu:${m.id}`));
               ilkMenuYuklendi = true;
             } else {
               liste.forEach((m) => {
-                if (!bilinenMenuIdleri.has(m.id)) {
-                  bilinenMenuIdleri.add(m.id);
+                if (m?.id && alarmKimliginiKaydet(`menu:${m.id}`)) {
                   if (!m.onay_durumu || m.onay_durumu === 'beklemede') {
                     const baslik = '🍲 Yeni Çoklu Menü Onayı!';
                     const ad = m.baslik || m.menu_adi || m.ad || 'Yeni Menü Paketi';
                     const detay = `${m.mutfak_adi || 'Mutfak'} — "${ad}" onayı bekliyor.`;
                     patronZilSesiCal(baslik, detay);
-                    masaustuBildirimGonder(baslik, detay);
+                    masaustuBildirimGonder(baslik, detay, `menu-${m.id}`);
                   }
                 }
               });

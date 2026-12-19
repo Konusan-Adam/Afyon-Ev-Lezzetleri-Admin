@@ -97,15 +97,22 @@ export const kacirilanSiparisSil = async (id: string): Promise<void> => {
 };
 
 import { patronZilSesiCal, masaustuBildirimGonder } from './PatronBildirimServisi';
+import {
+  alarmKimliginiKaydet,
+  alarmKimlikleriniTopluKaydet,
+} from './Bildirim/kaliciBildirimHafizasi';
 
-const bilinenKacirilanIdleri = new Set<string>();
 let ilkKacirilanVerisiAlindi = false;
 
 /**
  * Firestore'daki `kacirilan_siparisler` koleksiyonunu canlı dinleyen hook
  */
 export function useCanliKacirilanSiparisler() {
-  const [talepler, setTalepler] = useState<KacirilanSiparis[]>(yerelKacirilanSiparisleriGetir());
+  const [talepler, setTalepler] = useState<KacirilanSiparis[]>(() => {
+    const baslangic = yerelKacirilanSiparisleriGetir();
+    alarmKimlikleriniTopluKaydet(baslangic.filter((k) => k?.id).map((k) => `kacirilan:${k.id}`));
+    return baslangic;
+  });
   const [yukleniyor, setYukleniyor] = useState<boolean>(true);
 
   useEffect(() => {
@@ -124,19 +131,18 @@ export function useCanliKacirilanSiparisler() {
               return tB - tA;
             });
 
-            // Yeni gelen sıcak talep varsa alarm ve bildirim tetikle
+            // Yeni gelen sıcak talep varsa kalıcı hafızaya göre tek sefer alarm ve bildirim tetikle
             if (!ilkKacirilanVerisiAlindi) {
-              sirali.forEach((k) => bilinenKacirilanIdleri.add(k.id));
+              alarmKimlikleriniTopluKaydet(sirali.filter((k) => k?.id).map((k) => `kacirilan:${k.id}`));
               ilkKacirilanVerisiAlindi = true;
             } else {
               sirali.forEach((k) => {
-                if (!bilinenKacirilanIdleri.has(k.id)) {
-                  bilinenKacirilanIdleri.add(k.id);
+                if (k?.id && alarmKimliginiKaydet(`kacirilan:${k.id}`)) {
                   if (k.durum === 'yeni' || !k.durum) {
                     const baslik = '🚨 Kaçırılan Sıcak Sipariş Talebi!';
                     const detay = `${k.musteri_adi || 'Müşteri'} — Sepet: ₺${Number(k.toplam_tutar || 0).toFixed(2)}`;
                     patronZilSesiCal(baslik, detay);
-                    masaustuBildirimGonder(baslik, detay);
+                    masaustuBildirimGonder(baslik, detay, `kacirilan-${k.id}`);
                   }
                 }
               });

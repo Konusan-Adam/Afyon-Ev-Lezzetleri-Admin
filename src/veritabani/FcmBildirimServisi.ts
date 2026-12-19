@@ -172,7 +172,12 @@ export function fcmOnPlanDinleyicisiniBaslat(): () => void {
   const uyariTetikle = (baslik: string, detay: string, veri?: Record<string, any>, bildirimGoster = false) => {
     patronZilSesiCal(baslik, detay);
     if (bildirimGoster) {
-      masaustuBildirimGonder(baslik, detay);
+      const etiket = veri?.bildirim_id
+        ? String(veri.bildirim_id)
+        : veri?.siparis_id
+        ? `siparis-${String(veri.siparis_id)}`
+        : undefined;
+      masaustuBildirimGonder(baslik, detay, etiket);
     }
     window.dispatchEvent(
       new CustomEvent('afyon_fcm_bildirim_geldi', {

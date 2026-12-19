@@ -6,12 +6,15 @@ import {
   belgeSil
 } from '@/src/veritabani/VeritabaniServisi';
 import { patronBildirimiEkle, patronZilSesiCal, masaustuBildirimGonder } from './PatronBildirimServisi';
+import {
+  alarmKimliginiKaydet,
+  alarmKimlikleriniTopluKaydet,
+} from './Bildirim/kaliciBildirimHafizasi';
 import { hakedistenFaturaKes } from './Finans/otomatikFaturaUretici';
 import { talepOdemeHareketiKaydet } from './Finans/hakedisDefteriServisi';
 import { hukukiDelilDamgalaVeKaydet } from './HukukVeSozlesmeler/hukukiDelilServisi';
 
 let ornekTaleplerTemizlendi = false;
-const bilinenHakedisIdleri = new Set<string>();
 let ilkHakedisYuklendi = false;
 
 export function useCanliHakedisTalepleri() {
@@ -32,17 +35,16 @@ export function useCanliHakedisTalepleri() {
         const gecerliler = (guncel || []).filter(t => t.id !== 'hak-1' && t.id !== 'hak-2');
 
         if (!ilkHakedisYuklendi) {
-          gecerliler.forEach((t) => bilinenHakedisIdleri.add(t.id));
+          alarmKimlikleriniTopluKaydet(gecerliler.filter((t) => t?.id).map((t) => `hakedis:${t.id}`));
           ilkHakedisYuklendi = true;
         } else {
           gecerliler.forEach((t) => {
-            if (!bilinenHakedisIdleri.has(t.id)) {
-              bilinenHakedisIdleri.add(t.id);
+            if (t?.id && alarmKimliginiKaydet(`hakedis:${t.id}`)) {
               if (t.durum === 'beklemede' || !t.durum) {
                 const baslik = '💰 Yeni Hakediş Çekim Talebi!';
                 const detay = `${t.mutfak_adi || t.kurye_adi || 'Mutfak'} — ₺${Number(t.tutar || 0).toFixed(2)}`;
                 patronZilSesiCal(baslik, detay);
-                masaustuBildirimGonder(baslik, detay);
+                masaustuBildirimGonder(baslik, detay, `hakedis-${t.id}`);
               }
             }
           });
