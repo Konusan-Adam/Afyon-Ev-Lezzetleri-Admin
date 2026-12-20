@@ -7,6 +7,7 @@ import { siparisiTamamlananlaraArsivle, tamamlananAktifSiparisleriTemizle } from
 import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import { siparistenOtomatikBelgeKes, siparistenIadeBelgesiKes } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
 import { siparisTeslimHakedisKaydet, siparisIptalHakedisGeriAl } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriServisi';
+import { iptalSonrasiPaytrIadesiUygula } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/siparisPaytrIadeYardimcisi';
 
 interface YonetimSiparis {
   id: string;
@@ -27,6 +28,8 @@ interface YonetimSiparis {
   adres: string;
   atananKurye?: string;
   iptalKaynagi?: string;
+  odemeDurumu?: string;
+  iadeDurumu?: string;
 }
 
 const BASLANGIC_SIPARISLER: YonetimSiparis[] = [];
@@ -125,7 +128,9 @@ export const YonetimSiparisler: React.FC = () => {
           saat: s.olusturma_tarihi ? s.olusturma_tarihi.slice(11, 16) : '12:00',
           adres: s.teslimat_adresi_metni || s.adres || 'Afyonkarahisar',
           atananKurye: s.kurye_adi || s.atananKurye || '',
-          iptalKaynagi: s.iptal_kaynagi
+          iptalKaynagi: s.iptal_kaynagi,
+          odemeDurumu: s.odeme_durumu || s.odemeDurumu || '',
+          iadeDurumu: s.iade_durumu || ''
         };
       });
       setSiparisler5(donusturulen);
@@ -238,6 +243,16 @@ export const YonetimSiparisler: React.FC = () => {
           siparisTeslimHakedisKaydet(teslimVerisi).catch(() => {});
         }
       } else if (yeniDurum === 'iptal') {
+        const paytrIade = await iptalSonrasiPaytrIadesiUygula({
+          siparisId: id,
+          hamSiparis: hamSiparisHaritasiRef.current.get(id),
+          gerekce: temizGerekce,
+        });
+        if (paytrIade.islemYapildi && !paytrIade.basarili) {
+          setIslemHatasi(
+            `#${id} siparişi iptal edildi fakat PayTR kart iadesi başarısız: ${paytrIade.mesaj || 'Sanal POS sekmesinden kontrol edin.'}`
+          );
+        }
         siparistenIadeBelgesiKes(id, temizGerekce).catch(() => {});
         siparisIptalHakedisGeriAl(id, temizGerekce).catch(() => {});
       }
@@ -486,6 +501,11 @@ export const YonetimSiparisler: React.FC = () => {
                 <div>
                   <span className="text-gray-400 block text-[11px]">Sipariş Tutarı:</span>
                   <p className="text-lg font-black text-white">{sip.tutar} ₺</p>
+                  {sip.iadeDurumu === 'iade_edildi' ? (
+                    <span className="text-[10px] font-bold text-purple-300">PayTR Kart İadesi Tamamlandı</span>
+                  ) : sip.odemeDurumu === 'odendi' ? (
+                    <span className="text-[10px] font-bold text-emerald-400">Online Ödendi</span>
+                  ) : null}
                 </div>
               </div>
             </div>

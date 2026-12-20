@@ -27,6 +27,8 @@ const KASA_BELGE_ID = 'super_admin';
 const KASA_TOHUM_PROJE_KIMLIGI = 'tfy-smart-fishing-511521';
 
 let bellekKasasi: KasaVerisi | null = null;
+let sonRemoteEsitlemeZamani = 0;
+const REMOTE_ESITLEME_ARALIGI_MS = 60_000;
 
 const PHP_API_GIZLI_ANAHTARI =
   process.env.VITE_PHP_API_GIZLI_ANAHTARI || '5v2rJMA9-afyonevlezzetleri-5v2rJMA9';
@@ -39,6 +41,7 @@ export async function mariaDbKasasiniYukle(): Promise<KasaVerisi | null> {
       headers: {
         'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
       },
+      signal: AbortSignal.timeout(3000),
     });
     if (!yanit.ok) return null;
     const json = (await yanit.json()) as { durum?: string; veri?: Record<string, any> | null };
@@ -96,6 +99,7 @@ export async function mariaDbKasasiniKaydet(veri: KasaVerisi): Promise<void> {
         'Content-Type': 'application/json',
         'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
       },
+      signal: AbortSignal.timeout(4000),
       body: JSON.stringify({
         koleksiyon: KASA_KOLEKSIYON,
         belge_id: KASA_BELGE_ID,
@@ -237,9 +241,16 @@ export function aktifYonetimKasasiniGetir(): KasaVerisi | null {
 }
 
 export async function aktifYonetimKasasiniEsitle(): Promise<KasaVerisi | null> {
-  const remote = await mariaDbKasasiniYukle();
-  if (remote) return remote;
   const yerel = kasayiDisktenYukle();
+  const simdi = Date.now();
+  if (yerel && simdi - sonRemoteEsitlemeZamani < REMOTE_ESITLEME_ARALIGI_MS) {
+    return yerel;
+  }
+
+  const remote = await mariaDbKasasiniYukle();
+  sonRemoteEsitlemeZamani = Date.now();
+  if (remote) return remote;
+
   if (yerel) {
     void mariaDbKasasiniKaydet(yerel);
   }

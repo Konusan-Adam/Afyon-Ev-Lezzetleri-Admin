@@ -97,6 +97,17 @@ async function guvenliJsonOku(yanit: Response): Promise<Record<string, any> | nu
   }
 }
 
+function sunucuZamanAsimiSinyali(ms = 5000): AbortSignal | undefined {
+  if (typeof window === 'undefined' && typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal) {
+    return AbortSignal.timeout(ms);
+  }
+  return undefined;
+}
+
+function agHatasiSessizMi(): boolean {
+  return typeof window === 'undefined';
+}
+
 const PHP_API_GIZLI_ANAHTARI =
   (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_PHP_API_GIZLI_ANAHTARI) ||
   '5v2rJMA9-afyonevlezzetleri-5v2rJMA9';
@@ -129,14 +140,17 @@ async function mariaDbPost(
       method: 'POST',
       headers: phpApiBasliklariniOlustur({ json: true, yetkiliPanel }),
       body: JSON.stringify(tanimsizAlanlariTemizle(govde)),
+      signal: sunucuZamanAsimiSinyali(5000),
     });
     const json = await guvenliJsonOku(yanit);
     if (!yanit.ok) {
       return json || { durum: 'hata', mesaj: `HTTP ${yanit.status}` };
     }
     return json;
-  } catch (hata) {
-    console.warn(`MySQL API ${islem} post bağlantı uyarısı:`, hata);
+  } catch (hata: any) {
+    if (!agHatasiSessizMi()) {
+      console.warn(`MySQL API ${islem} post bağlantı uyarısı:`, hata?.message || 'Bağlantı hatası');
+    }
     return { durum: 'hata', mesaj: 'Sunucu bağlantı hatası' };
   }
 }
@@ -180,14 +194,17 @@ export async function mariaDbKoleksiyonGetirDetayli<T>(
       method: 'GET',
       headers: phpApiBasliklariniOlustur({ yetkiliPanel: true }),
       cache: 'no-store',
+      signal: sunucuZamanAsimiSinyali(5000),
     });
     const json = await guvenliJsonOku(yanit);
     if (yanit.ok && json?.durum === 'basarili' && Array.isArray(json.veriler)) {
       return { veriler: json.veriler as T[], hataOlustu: false };
     }
     return { veriler: [], hataOlustu: true };
-  } catch (hata) {
-    console.warn(`MySQL API ${koleksiyon} okuma hatası:`, hata);
+  } catch (hata: any) {
+    if (!agHatasiSessizMi()) {
+      console.warn(`MySQL API ${koleksiyon} okuma hatası:`, hata?.message || 'Bağlantı hatası');
+    }
     return { veriler: [], hataOlustu: true };
   }
 }
@@ -215,6 +232,10 @@ export async function mariaDbAktifSiparisleriGetir<T = Record<string, any>>(
       method: 'GET',
       headers: phpApiBasliklariniOlustur({ yetkiliPanel: istek.yetkiliPanel ?? true }),
       cache: 'no-store',
+      signal:
+        typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+          ? AbortSignal.timeout(8000)
+          : undefined,
     });
     const json = await guvenliJsonOku(yanit);
     if (yanit.ok && json?.durum === 'basarili') {
@@ -257,8 +278,7 @@ export async function mariaDbAktifSiparisleriGetir<T = Record<string, any>>(
       silinenIdler: [],
       hataOlustu: true,
     };
-  } catch (hata) {
-    console.warn('MySQL API aktif_siparisler_getir hatası:', hata);
+  } catch {
     return {
       veriler: [],
       degisiklikVar: false,
@@ -346,14 +366,17 @@ export async function mariaDbBelgeGetirDetayli<T>(
       method: 'GET',
       headers: phpApiBasliklariniOlustur({ yetkiliPanel: true }),
       cache: 'no-store',
+      signal: sunucuZamanAsimiSinyali(4000),
     });
     const json = await guvenliJsonOku(yanit);
     if (yanit.ok && json?.durum === 'basarili') {
       return { veri: (json.veri as T | null) ?? null, baglantiHatasi: false };
     }
     return { veri: null, baglantiHatasi: true };
-  } catch (hata) {
-    console.warn(`MySQL API ${koleksiyon}/${belgeId} belge okuma hatası:`, hata);
+  } catch (hata: any) {
+    if (!agHatasiSessizMi()) {
+      console.warn(`MySQL API ${koleksiyon}/${belgeId} belge okuma hatası:`, hata?.message || 'Bağlantı hatası');
+    }
     return { veri: null, baglantiHatasi: true };
   }
 }
@@ -370,8 +393,10 @@ export async function mariaDbSorgula<T>(param: MariaDbSorguParametresi): Promise
       return json.veriler as T[];
     }
     return [];
-  } catch (hata) {
-    console.warn(`MySQL API ${param.koleksiyon} sorgula hatası:`, hata);
+  } catch (hata: any) {
+    if (!agHatasiSessizMi()) {
+      console.warn(`MySQL API ${param.koleksiyon} sorgula hatası:`, hata?.message || 'Bağlantı hatası');
+    }
     return [];
   }
 }
@@ -511,17 +536,22 @@ interface MariaDinleyiciHavuzuKaydi {
   tamSenkronSayaci: number;
   sonVeriImzasi?: string;
   sonHata: boolean;
+  ardisikHataSayisi: number;
+  sonrakiDenemeZamani: number;
+  sonIstekZamani: number;
   zamanlayici?: ReturnType<typeof setInterval>;
   kapatmaZamanlayici?: ReturnType<typeof setTimeout>;
   yenilemeZamanlayici?: ReturnType<typeof setTimeout>;
   yukleniyor: boolean;
 }
 
-const CANLI_POLLING_ARALIGI_MS = 1_000;
+const CANLI_POLLING_ARALIGI_MS = 3_000;
+const ARKA_PLAN_AKTIF_ARALIK_MS = 10_000;
 const SABIT_POLLING_ARALIGI_MS = 15_000;
 const CANLI_OKUMA_LIMITI = 500;
 const SABIT_OKUMA_LIMITI = 2000;
 const HAVUZ_BEKLEME_MS = 10_000;
+const MAKS_HATA_BEKLEME_MS = 30_000;
 const mariaDinleyiciHavuzu = new Map<string, MariaDinleyiciHavuzuKaydi>();
 
 function sekmeGizliMi(): boolean {
@@ -545,8 +575,15 @@ function enGuncelZamanBul(kayitlar: any[], mevcut?: string): string | undefined 
 
 async function kaydiGuncelle(koleksiyonAdi: string, kayit: MariaDinleyiciHavuzuKaydi): Promise<void> {
   const aktifSiparisMi = aktifSiparisKoleksiyonuMu(koleksiyonAdi);
-  if ((!aktifSiparisMi && sekmeGizliMi()) || kayit.yukleniyor || kayit.aboneler.size === 0) return;
+  const gizliMi = sekmeGizliMi();
+  if ((!aktifSiparisMi && gizliMi) || kayit.yukleniyor || kayit.aboneler.size === 0) return;
+
+  const simdi = Date.now();
+  if (simdi < kayit.sonrakiDenemeZamani) return;
+  if (aktifSiparisMi && gizliMi && simdi - kayit.sonIstekZamani < ARKA_PLAN_AKTIF_ARALIK_MS) return;
+
   kayit.yukleniyor = true;
+  kayit.sonIstekZamani = simdi;
   try {
     let yeniVeriler: any[] = [];
     let hataOlustu = false;
@@ -601,6 +638,8 @@ async function kaydiGuncelle(koleksiyonAdi: string, kayit: MariaDinleyiciHavuzuK
     }
 
     if (!hataOlustu) {
+      kayit.ardisikHataSayisi = 0;
+      kayit.sonrakiDenemeZamani = 0;
       let yeniImza = '';
       try {
         yeniImza = JSON.stringify(yeniVeriler);
@@ -619,6 +658,12 @@ async function kaydiGuncelle(koleksiyonAdi: string, kayit: MariaDinleyiciHavuzuK
       }
     } else {
       kayit.sonHata = true;
+      kayit.ardisikHataSayisi += 1;
+      const beklemeMs = Math.min(
+        MAKS_HATA_BEKLEME_MS,
+        5_000 * Math.pow(2, Math.max(0, kayit.ardisikHataSayisi - 1))
+      );
+      kayit.sonrakiDenemeZamani = Date.now() + beklemeMs;
       for (const abone of [...kayit.aboneler]) {
         if (abone.aktif) abone.hataCagirimi?.(false);
       }
@@ -692,6 +737,9 @@ export function mariaDbKoleksiyonuCanliDinle<T>(
       aktifHarita: new Map(),
       tamSenkronSayaci: 0,
       sonHata: false,
+      ardisikHataSayisi: 0,
+      sonrakiDenemeZamani: 0,
+      sonIstekZamani: 0,
       yukleniyor: false,
     };
     const aktifSiparisMi = aktifSiparisKoleksiyonuMu(koleksiyonAdi);

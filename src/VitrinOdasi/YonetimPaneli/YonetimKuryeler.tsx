@@ -1,10 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Bike, Phone, Award, Wallet, Plus, Trash2, Edit3, CheckCircle2, Clock, Building, CreditCard, Search, MapPin, Radio } from 'lucide-react';
 import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHakedisTalepleri';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
 import { hareketlerdenBakiyeHesapla } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriTipleri';
 import { useCanliKuryeKonumlari } from '@/src/MalzemeCekmeceleri/Kurye/useCanliKuryeKonumlari';
-import { kuryeDurumuCoz, kuryeIcinKonumBul } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
+import {
+  gercekKuryeDurumuHesapla,
+  kuryeAktifSiparisiBul,
+  kuryeDurumuCoz,
+  type KuryeDurumTipi,
+  kuryeGorunumEtiketi,
+  kuryeIcinKonumBul,
+  sinyalDurumuHesapla,
+  siparisYoldaMi,
+} from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
 import { KuryeCanliHaritasi } from './KuryeTakip/KuryeCanliHaritasi';
 import { KuryeKonumOzeti } from './KuryeTakip/KuryeKonumOzeti';
 import { TestKurye, HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
@@ -21,6 +30,9 @@ export const YonetimKuryeler: React.FC = () => {
   const [altSekme, setAltSekme] = useState<'kuryeler' | 'canli_harita' | 'hakedisler'>('kuryeler');
   const [odakKuryeId, setOdakKuryeId] = useState<string | null>(null);
   const [kuryeler, setKuryeler] = useState<(TestKurye & { askida_mi?: boolean })[]>([]);
+  const [normalSiparisler, setNormalSiparisler] = useState<any[]>([]);
+  const [subeSiparisleri, setSubeSiparisleri] = useState<any[]>([]);
+  const [topluSiparisler, setTopluSiparisler] = useState<any[]>([]);
   const [yeniModalAcik, setYeniModalAcik] = useState<boolean>(false);
   const [duzenlenenKurye, setDuzenlenenKurye] = useState<(TestKurye & { askida_mi?: boolean }) | null>(null);
   const [aramaMetni, setAramaMetni] = useState('');
@@ -31,9 +43,12 @@ export const YonetimKuryeler: React.FC = () => {
   useEffect(() => {
     if (!canliFirebaseAktifMi()) {
       setKuryeler([]);
+      setNormalSiparisler([]);
+      setSubeSiparisleri([]);
+      setTopluSiparisler([]);
       return;
     }
-    const durdur = koleksiyonuCanliDinle<any>('kullanicilar', (tumKullanicilar) => {
+    const durdurKurye = koleksiyonuCanliDinle<any>('kullanicilar', (tumKullanicilar) => {
       const fbKuryeler: (TestKurye & { askida_mi?: boolean })[] = tumKullanicilar
         .filter((k) => k.rol === 'kurye')
         .map((k) => ({
@@ -48,13 +63,32 @@ export const YonetimKuryeler: React.FC = () => {
           puan: k.puan || 5.0,
           aktif_konum: { mahalle: k.ilce ? `${k.ilce} Bölgesi` : 'Afyon Merkez', enlem: 38.7569, boylam: 30.5387 },
           bakiye: k.bakiye || 0,
-          durum: (kuryeDurumuCoz(k) || 'bosta') as 'bosta' | 'molada' | 'yolda',
+          durum: (kuryeDurumuCoz(k) || 'cevrimdisi') as KuryeDurumTipi,
           askida_mi: k.onayli_mi === false || k.askida_mi === true
         }));
       setKuryeler(fbKuryeler);
     });
-    return () => durdur();
+    const durdurSiparis = koleksiyonuCanliDinle<any>('siparisler', (liste) => {
+      setNormalSiparisler((liste || []).filter(siparisYoldaMi));
+    });
+    const durdurSube = koleksiyonuCanliDinle<any>('sube_siparisleri', (liste) => {
+      setSubeSiparisleri((liste || []).filter(siparisYoldaMi));
+    });
+    const durdurToplu = koleksiyonuCanliDinle<any>('toplu_siparis_talepleri', (liste) => {
+      setTopluSiparisler((liste || []).filter(siparisYoldaMi));
+    });
+    return () => {
+      durdurKurye();
+      durdurSiparis();
+      durdurSube();
+      durdurToplu();
+    };
   }, []);
+
+  const aktifSiparisler = useMemo(
+    () => [...normalSiparisler, ...subeSiparisleri, ...topluSiparisler],
+    [normalSiparisler, subeSiparisleri, topluSiparisler]
+  );
 
   // Yeni kurye formu state
   const [adSoyad, setAdSoyad] = useState('');
@@ -201,7 +235,7 @@ export const YonetimKuryeler: React.FC = () => {
     });
   };
 
-  const durumDegistir = async (id: string, yeniDurum: 'bosta' | 'yolda' | 'molada') => {
+  const durumDegistir = async (id: string, yeniDurum: KuryeDurumTipi) => {
     setKuryeler(kuryeler.map(k => {
       if (k.id === id) {
         return { ...k, durum: yeniDurum };
@@ -210,7 +244,13 @@ export const YonetimKuryeler: React.FC = () => {
     }));
     if (canliFirebaseAktifMi()) {
       try {
-        await belgeKaydet('kullanicilar', id, { durum: yeniDurum });
+        await belgeKaydet('kullanicilar', id, {
+          durum: yeniDurum,
+          aktif_mi: yeniDurum !== 'cevrimdisi',
+          cevrimici_mi: yeniDurum !== 'cevrimdisi',
+          musait_mi: yeniDurum === 'bosta',
+          molada_mi: yeniDurum === 'molada',
+        });
       } catch (err) {
         console.error('Kurye durum güncelleme hatası:', err);
       }
@@ -347,6 +387,25 @@ export const YonetimKuryeler: React.FC = () => {
               const toplamHakedis =
                 defter.hareketSayisi > 0 ? Math.round(defter.kalanBakiye) : Math.round(Number(kurye.bakiye || 0));
               const askida = kurye.askida_mi;
+              const konum = kuryeIcinKonumBul(canliKonumlar, kurye);
+              const sinyal = konum ? sinyalDurumuHesapla(konum.zamanMs, simdiMs) : 'yok';
+              const aktifSiparis = kuryeAktifSiparisiBul(kurye, aktifSiparisler, konum);
+              const aktifSiparisVarMi = Boolean(aktifSiparis);
+              const aktifSiparisKodu = aktifSiparis
+                ? String(
+                    aktifSiparis.siparis_kodu ||
+                      aktifSiparis.siparisKodu ||
+                      aktifSiparis.talep_kodu ||
+                      aktifSiparis.id ||
+                      ''
+                  )
+                : '';
+              const gercekDurum = gercekKuryeDurumuHesapla({
+                kuryeDurum: kurye.durum,
+                konum,
+                sinyal,
+                aktifSiparisVarMi,
+              });
               return (
                 <div
                   key={kurye.id}
@@ -355,9 +414,9 @@ export const YonetimKuryeler: React.FC = () => {
                   }`}
                 >
                   <div className="space-y-3">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="font-bold text-white text-base">{kurye.ad_soyad}</h3>
                           {askida ? (
                             <span className="text-[10px] px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 font-bold">
@@ -378,21 +437,30 @@ export const YonetimKuryeler: React.FC = () => {
                         </p>
                       </div>
                       
-                      <div className="flex flex-col items-end gap-1.5">
-                        <select
-                          value={kurye.durum}
-                          onChange={(e) => durumDegistir(kurye.id, e.target.value as any)}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer border ${
-                            kurye.durum === 'bosta'
-                              ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
-                              : kurye.durum === 'yolda'
-                              ? 'bg-sky-950 text-sky-300 border-sky-800'
-                              : 'bg-amber-950 text-amber-300 border-amber-700'
+                      <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                            gercekDurum === 'bosta'
+                              ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                              : gercekDurum === 'yolda'
+                              ? 'bg-sky-950 text-sky-300 border-sky-700'
+                              : gercekDurum === 'molada'
+                              ? 'bg-amber-950 text-amber-300 border-amber-700'
+                              : 'bg-gray-900 text-gray-300 border-gray-700'
                           }`}
                         >
-                          <option value="bosta">Müsait</option>
-                          <option value="yolda">Yolda</option>
-                          <option value="molada">Molada</option>
+                          Canlı: {kuryeGorunumEtiketi(gercekDurum)}
+                        </span>
+                        <select
+                          value={kurye.durum || 'cevrimdisi'}
+                          onChange={(e) => durumDegistir(kurye.id, e.target.value as KuryeDurumTipi)}
+                          title="Kayıtlı Durum (Manuel Değiştir)"
+                          className="px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer border bg-[#130713] text-purple-200 border-purple-800/80"
+                        >
+                          <option value="bosta">Kayıt: Müsait</option>
+                          <option value="molada">Kayıt: Molada</option>
+                          <option value="cevrimdisi">Kayıt: Çevrimdışı</option>
+                          <option value="yolda">Kayıt: Yolda</option>
                         </select>
                       </div>
                     </div>
@@ -411,8 +479,10 @@ export const YonetimKuryeler: React.FC = () => {
                     </div>
 
                     <KuryeKonumOzeti
-                      konum={kuryeIcinKonumBul(canliKonumlar, kurye)}
+                      konum={konum}
                       kuryeDurumu={kurye.durum}
+                      aktifSiparisVarMi={aktifSiparisVarMi}
+                      aktifSiparisKodu={aktifSiparisKodu}
                       simdiMs={simdiMs}
                       onHaritadaAc={() => {
                         setOdakKuryeId(kurye.id);
@@ -482,6 +552,7 @@ export const YonetimKuryeler: React.FC = () => {
         <KuryeCanliHaritasi
           kuryeler={kuryeler}
           konumlar={canliKonumlar}
+          aktifSiparisler={aktifSiparisler}
           simdiMs={simdiMs}
           odakKuryeId={odakKuryeId}
           onOdakSec={setOdakKuryeId}

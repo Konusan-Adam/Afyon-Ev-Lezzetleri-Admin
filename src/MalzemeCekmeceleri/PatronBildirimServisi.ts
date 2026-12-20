@@ -19,6 +19,8 @@ export type PatronBildirimTuru =
   | 'iade_talebi'
   | 'hakedis_talebi'
   | 'yeni_siparis'
+  | 'toplu_ihale'
+  | 'toplu_siparis'
   | 'kacirilan_siparis'
   | 'eksik_belge'
   | 'siparis_durumu'
@@ -32,6 +34,7 @@ export interface PatronBildirimi {
   tarihSaat: string;
   okundu_mu: boolean;
   ilgiliKimlik?: string;
+  talep_kodu?: string;
   hedefSekme?: string;
   subeId?: string;
 }

@@ -17,7 +17,8 @@ import {
   Clock,
   Megaphone,
   Music,
-  AlertOctagon
+  AlertOctagon,
+  Layers
 } from 'lucide-react';
 import { 
   usePatronBildirimleri,
@@ -88,6 +89,27 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
     if (onSekmeSec) {
       const baslikKucuk = (b.baslik || '').toLocaleLowerCase('tr-TR');
       const detayKucuk = (b.detay || '').toLocaleLowerCase('tr-TR');
+
+      const topluIhaleBildirimiMi =
+        Boolean(b.talep_kodu) ||
+        b.hedefSekme === 'toplu_siparisler' ||
+        b.hedefSekme === 'toplu_siparis_talepleri' ||
+        b.tur === 'toplu_ihale' ||
+        b.tur === 'toplu_siparis' ||
+        baslikKucuk.includes('toplu') ||
+        baslikKucuk.includes('ihale') ||
+        detayKucuk.includes('toplu sipariş') ||
+        detayKucuk.includes('toplu siparis') ||
+        detayKucuk.includes('toplu ihale');
+
+      if (topluIhaleBildirimiMi) {
+        onSekmeSec('toplu_siparisler', {
+          sekme: 'toplu_siparisler',
+          metinIpucu: b.talep_kodu || b.ilgiliKimlik || `${b.baslik || ''} ${b.detay || ''}`.trim(),
+        });
+        onKapat();
+        return;
+      }
 
       const afisBildirimiMi =
         b.hedefSekme === 'mutfak_afisleri' ||
@@ -216,6 +238,16 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
       baslikKucuk.includes('kacirilan')
     ) {
       return <AlertOctagon className="w-4 h-4 text-amber-400" />;
+    }
+    if (
+      b.tur === 'toplu_ihale' ||
+      b.tur === 'toplu_siparis' ||
+      b.hedefSekme === 'toplu_siparisler' ||
+      b.hedefSekme === 'toplu_siparis_talepleri' ||
+      baslikKucuk.includes('toplu') ||
+      baslikKucuk.includes('ihale')
+    ) {
+      return <Layers className="w-4 h-4 text-amber-400" />;
     }
     if (b.tur === 'mutfak_afis_talebi' || b.hedefSekme === 'mutfak_afisleri' || baslikKucuk.includes('afiş') || baslikKucuk.includes('afis')) {
       return <Megaphone className="w-4 h-4 text-amber-400" />;

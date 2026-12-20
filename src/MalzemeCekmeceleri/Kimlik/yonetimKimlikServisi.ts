@@ -61,10 +61,20 @@ async function jsonYanitOku(yanit: Response): Promise<Record<string, any> | null
   }
 }
 
+async function kisaZamanliFetch(url: string, init: RequestInit, ms = 5000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function yonetimDurumGetir(): Promise<YonetimDurumSonucu> {
   if (sunucuApiKullanilabilirMi()) {
     try {
-      const yanit = await fetch(apiUrlOlustur('/api/yonetim/durum'), {
+      const yanit = await kisaZamanliFetch(apiUrlOlustur('/api/yonetim/durum'), {
         credentials: 'include',
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
       });
@@ -536,7 +546,7 @@ export async function yonetimOturumuGeriYukle(): Promise<YonetimGirisSonucu> {
 
   if (sunucuApiKullanilabilirMi()) {
     try {
-      const yanit = await fetch(apiUrlOlustur('/api/yonetim/oturum'), {
+      const yanit = await kisaZamanliFetch(apiUrlOlustur('/api/yonetim/oturum'), {
         method: 'GET',
         credentials: 'include',
         headers: { 'X-Requested-With': 'XMLHttpRequest' },

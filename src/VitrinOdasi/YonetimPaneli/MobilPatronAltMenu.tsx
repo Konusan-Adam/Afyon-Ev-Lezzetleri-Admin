@@ -5,6 +5,7 @@ export type MobilAnaSekmeKimligi =
   | 'mutfaklar'
   | 'mutfak_afisleri'
   | 'siparisler'
+  | 'toplu_siparisler'
   | 'kacirilan_siparisler'
   | 'kuryeler'
   | 'yemekler'
@@ -15,6 +16,7 @@ export type MobilAnaSekmeKimligi =
   | 'musteriler'
   | 'trafik_analiz'
   | 'hukuki_delil'
+  | 'sistem_bildirimleri'
   | 'sistem_ayarlari'
   | 'lezzet_danismani';
 

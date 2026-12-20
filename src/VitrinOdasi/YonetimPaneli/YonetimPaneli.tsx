@@ -19,7 +19,9 @@ import {
   FileCheck2,
   AlertOctagon,
   Volume2,
-  Activity
+  Activity,
+  Layers,
+  BellRing
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { PatronBildirimKutusu, type BildirimYonlendirmeHedefi } from './PatronBildirimKutusu';
@@ -33,6 +35,10 @@ import { useCanliKacirilanSiparisler } from '@/src/MalzemeCekmeceleri/useCanliKa
 import { YonetimMutfaklar, type MutfakYonlendirmeBilgisi } from './YonetimMutfaklar';
 import { YonetimMutfakAfisleri } from './YonetimMutfaklar/YonetimMutfakAfisleri';
 import { YonetimSiparisBirlesik } from './YonetimSiparisBirlesik';
+import {
+  TopluSiparisYonetimi,
+  type TopluSiparisYonlendirmeBilgisi,
+} from './TopluSiparis/TopluSiparisYonetimi';
 import { YonetimKacirilanSiparisler } from './YonetimKacirilanSiparisler';
 import { YonetimKuryeBirlesik } from './YonetimKuryeBirlesik';
 import { YonetimMenuBirlesik, type MenuYonlendirmeBilgisi } from './YonetimMenuBirlesik';
@@ -45,6 +51,7 @@ import { YonetimSistemBirlesik } from './YonetimSistemBirlesik';
 import { YonetimLezzetDanismani } from '../Bilesenler/YapayZekaDanismani/YonetimLezzetDanismani';
 import { HukukVeZamanDamgasiMasasi } from './HukukiDelilMerkezi/HukukVeZamanDamgasiMasasi';
 import { YonetimTrafikIzleme } from './TrafikIzleme/YonetimTrafikIzleme';
+import { SistemBildirimleriMerkezi } from './SistemBildirimleri/SistemBildirimleriMerkezi';
 import { MobilPatronAltMenu, type MobilAnaSekmeKimligi } from './MobilPatronAltMenu';
 import { ApkGuncellemeUyarisi } from '../Bilesenler/Android/ApkGuncellemeUyarisi';
 import { uygulamaSurumuGetir } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
@@ -74,6 +81,8 @@ export const YonetimPaneli: React.FC = () => {
   const [subeYonlendirme, setSubeYonlendirme] = useState<SubeYonlendirmeBilgisi | null>(null);
   const [mutfakYonlendirme, setMutfakYonlendirme] = useState<MutfakYonlendirmeBilgisi | null>(null);
   const [menuYonlendirme, setMenuYonlendirme] = useState<MenuYonlendirmeBilgisi | null>(null);
+  const [topluSiparisYonlendirme, setTopluSiparisYonlendirme] =
+    useState<TopluSiparisYonlendirmeBilgisi | null>(null);
   const { okunmamisSayisi: okunmamisBildirimSayisi } = usePatronBildirimleri();
   const [altMenuGorunur, setAltMenuGorunur] = useState(true);
   const [sayfaAsagidaMi, setSayfaAsagidaMi] = useState(false);
@@ -150,6 +159,12 @@ export const YonetimPaneli: React.FC = () => {
         anahtar: Date.now(),
       });
     }
+    if (sekme === 'toplu_siparisler') {
+      setTopluSiparisYonlendirme({
+        talepIpucu: hedef?.metinIpucu,
+        anahtar: Date.now(),
+      });
+    }
   };
 
   const menuElemanlari: { id: YonetimSekmesi; baslik: string; ikon: any; rozet?: string; sayi?: number }[] = [
@@ -166,6 +181,7 @@ export const YonetimPaneli: React.FC = () => {
       rozet: bekleyenAfisSayisi > 0 ? `${bekleyenAfisSayisi} Bekleyen` : undefined
     },
     { id: 'siparisler', baslik: 'Sipariş & Ciro Takibi', ikon: ShoppingBag },
+    { id: 'toplu_siparisler', baslik: 'Toplu Sipariş & İhale', ikon: Layers },
     {
       id: 'kacirilan_siparisler',
       baslik: 'Kaçırılan Siparişler',
@@ -186,6 +202,7 @@ export const YonetimPaneli: React.FC = () => {
     { id: 'musteriler', baslik: 'Müşteri & Yorumlar', ikon: Users },
     { id: 'trafik_analiz', baslik: 'Canlı Ziyaretçi & Bot', ikon: Activity, rozet: 'Canlı' },
     { id: 'hukuki_delil', baslik: 'Hukuki Delil & Damga', ikon: FileCheck2, rozet: 'Salt-Okunur' },
+    { id: 'sistem_bildirimleri', baslik: 'Sistem Bildirimleri & Duyurular', ikon: BellRing },
     { id: 'sistem_ayarlari', baslik: 'Sistem, Ödeme & Site', ikon: Database },
     { id: 'lezzet_danismani', baslik: 'Lezzet Danışmanı', ikon: Sparkles }
   ];
@@ -195,6 +212,7 @@ export const YonetimPaneli: React.FC = () => {
       case 'mutfaklar': return 'Mutfak Yönetimi, Hakediş & Toplu Ödeme Merkezi';
       case 'mutfak_afisleri': return 'Mutfak Afişleri ve Tepe Vitrin Yönetimi';
       case 'siparisler': return 'Canlı Sipariş Sevk ve Ciro Takip Masası';
+      case 'toplu_siparisler': return 'Toplu Sipariş İhale ve Mutfak Pay Dağıtım Merkezi';
       case 'kacirilan_siparisler': return 'Test Aşamasında Kaçırılan Müşteri Siparişleri ve Sıcak Talepler';
       case 'kuryeler': return 'Kurye Operasyonları, Rota ve KM Fiyatlandırma';
       case 'yemekler': return 'Menü, Kategori ve Varyasyon Yönetimi';
@@ -205,6 +223,7 @@ export const YonetimPaneli: React.FC = () => {
       case 'musteriler': return 'Müşteriler, Cüzdan ve Yorum Yönetimi';
       case 'trafik_analiz': return 'Canlı Ziyaretçi, Müşteri & Bot Trafik Analiz Masası';
       case 'hukuki_delil': return 'Hukuki Delil & Zaman Damgası Çıktı Merkezi';
+      case 'sistem_bildirimleri': return 'Sistem Bildirimleri & Duyurular';
       case 'sistem_ayarlari': return 'Ödeme Seçenekleri, Sanal POS, Arşiv, Reklam, Hukuk ve Footer';
       case 'lezzet_danismani': return 'Lezzet Danışmanı Yönetimi';
       default: return 'Patron Masası';
@@ -432,6 +451,7 @@ export const YonetimPaneli: React.FC = () => {
           )}
           {aktifSekme === 'mutfak_afisleri' && <YonetimMutfakAfisleri />}
           {aktifSekme === 'siparisler' && <YonetimSiparisBirlesik />}
+          {aktifSekme === 'toplu_siparisler' && <TopluSiparisYonetimi yonlendirme={topluSiparisYonlendirme} />}
           {aktifSekme === 'kacirilan_siparisler' && <YonetimKacirilanSiparisler />}
           {aktifSekme === 'kuryeler' && <YonetimKuryeBirlesik />}
           {aktifSekme === 'yemekler' && <YonetimMenuBirlesik menuYonlendirme={menuYonlendirme} />}
@@ -442,6 +462,7 @@ export const YonetimPaneli: React.FC = () => {
           {aktifSekme === 'musteriler' && <YonetimMusteriBirlesik />}
           {aktifSekme === 'trafik_analiz' && <YonetimTrafikIzleme />}
           {aktifSekme === 'hukuki_delil' && <HukukVeZamanDamgasiMasasi />}
+          {aktifSekme === 'sistem_bildirimleri' && <SistemBildirimleriMerkezi />}
           {aktifSekme === 'sistem_ayarlari' && <YonetimSistemBirlesik />}
           {aktifSekme === 'lezzet_danismani' && <YonetimLezzetDanismani />}
         </main>

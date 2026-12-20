@@ -4,10 +4,13 @@ import 'leaflet/dist/leaflet.css';
 import { Battery, Crosshair, ExternalLink, Gauge, MapPin, Phone, Radio } from 'lucide-react';
 import {
   AFYON_MERKEZ_KONUM,
+  gercekKuryeDurumuHesapla,
   googleHaritalarLinki,
   goreliZamanFormatla,
   type IslenmisKuryeKonumu,
+  kuryeAktifSiparisiBul,
   type KuryeDurumTipi,
+  kuryeGorunumEtiketi,
   kuryeIcinKonumBul,
   saatFormatla,
   sinyalDurumuHesapla,
@@ -24,6 +27,7 @@ interface KuryeHaritaBilgisi {
 interface KuryeCanliHaritasiProps {
   kuryeler: KuryeHaritaBilgisi[];
   konumlar: IslenmisKuryeKonumu[];
+  aktifSiparisler?: any[];
   simdiMs: number;
   odakKuryeId: string | null;
   onOdakSec: (kuryeId: string | null) => void;
@@ -37,21 +41,11 @@ function guvenliMetin(deger: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function etkinKuryeDurumuBul(
-  kuryeDurum: KuryeDurumTipi | undefined,
-  konum: IslenmisKuryeKonumu | undefined,
-  sinyal: 'canli' | 'eski' | 'yok'
-): KuryeDurumTipi {
-  if (kuryeDurum === 'molada') return 'molada';
-  if (konum?.durum && (sinyal === 'canli' || sinyal === 'eski')) return konum.durum;
-  if (kuryeDurum) return kuryeDurum;
-  return konum?.durum || 'bosta';
-}
-
-function kuryeDurumEtiketi(durum: KuryeDurumTipi): string {
-  if (durum === 'molada') return 'Molada';
-  if (durum === 'yolda') return 'Yolda';
-  return 'Müsait';
+function durumRozetSinifi(durum: KuryeDurumTipi): string {
+  if (durum === 'molada') return 'bg-amber-950 text-amber-300 border-amber-600';
+  if (durum === 'yolda') return 'bg-sky-950 text-sky-300 border-sky-700';
+  if (durum === 'cevrimdisi') return 'bg-gray-900 text-gray-300 border-gray-700';
+  return 'bg-emerald-950 text-emerald-300 border-emerald-700';
 }
 
 function markerIkonuOlustur(
@@ -61,20 +55,27 @@ function markerIkonuOlustur(
   secili: boolean
 ): L.DivIcon {
   const renk =
-    kuryeDurumu === 'molada'
+    kuryeDurumu === 'cevrimdisi'
+      ? '#6b7280'
+      : kuryeDurumu === 'molada'
       ? '#f59e0b'
       : kuryeDurumu === 'yolda'
       ? '#38bdf8'
       : sinyal === 'canli'
       ? '#10b981'
-      : sinyal === 'eski'
-      ? '#f59e0b'
-      : '#9ca3af';
+      : '#f59e0b';
   const halka = secili ? '0 0 0 4px rgba(245, 158, 11, 0.55)' : '0 4px 12px rgba(0, 0, 0, 0.45)';
   const ilkAd = guvenliMetin(adSoyad.split(' ')[0] || 'Kurye');
   const durumEk =
-    kuryeDurumu === 'molada' ? ' • Molada' : kuryeDurumu === 'yolda' ? ' • Yolda' : '';
-  const etiketBg = kuryeDurumu === 'molada' ? '#451a03' : '#180A1F';
+    kuryeDurumu === 'cevrimdisi'
+      ? ' • Çevrimdışı'
+      : kuryeDurumu === 'molada'
+      ? ' • Molada'
+      : kuryeDurumu === 'yolda'
+      ? ' • Yolda'
+      : '';
+  const etiketBg =
+    kuryeDurumu === 'cevrimdisi' ? '#111827' : kuryeDurumu === 'molada' ? '#451a03' : '#180A1F';
 
   return L.divIcon({
     className: 'afyon-kurye-marker',
@@ -94,6 +95,7 @@ function markerIkonuOlustur(
 export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
   kuryeler,
   konumlar,
+  aktifSiparisler = [],
   simdiMs,
   odakKuryeId,
   onOdakSec,
@@ -184,10 +186,36 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
     for (const nokta of tumAktifNoktalar) {
       mevcutAnahtarlar.add(nokta.id);
       const sinyal = sinyalDurumuHesapla(nokta.konum.zamanMs, simdiMs);
-      const etkinDurum = etkinKuryeDurumuBul(nokta.durum, nokta.konum, sinyal);
-      const durumMetin = kuryeDurumEtiketi(etkinDurum);
+      const aktifSiparis = kuryeAktifSiparisiBul(
+        { id: nokta.id, telefon: nokta.telefon, ad_soyad: nokta.ad },
+        aktifSiparisler,
+        nokta.konum
+      );
+      const etkinDurum = gercekKuryeDurumuHesapla({
+        kuryeDurum: nokta.durum,
+        konum: nokta.konum,
+        sinyal,
+        aktifSiparisVarMi: Boolean(aktifSiparis),
+      });
+      const durumMetin = kuryeGorunumEtiketi(etkinDurum);
       const durumRenk =
-        etkinDurum === 'molada' ? '#d97706' : etkinDurum === 'yolda' ? '#0284c7' : '#059669';
+        etkinDurum === 'cevrimdisi'
+          ? '#6b7280'
+          : etkinDurum === 'molada'
+          ? '#d97706'
+          : etkinDurum === 'yolda'
+          ? '#0284c7'
+          : '#059669';
+      const aktifSiparisKod = aktifSiparis
+        ? String(
+            aktifSiparis.siparis_kodu ||
+              aktifSiparis.siparisKodu ||
+              aktifSiparis.talep_kodu ||
+              aktifSiparis.id ||
+              nokta.konum.siparisId ||
+              ''
+          )
+        : '';
       const secili = odakKuryeId === nokta.id;
       const latLng: [number, number] = [nokta.konum.enlem, nokta.konum.boylam];
       const popupIcerigi = `
@@ -198,7 +226,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
           ${nokta.telefon ? `<div>Tel: ${guvenliMetin(nokta.telefon)}</div>` : ''}
           ${nokta.konum.hizKmh !== undefined ? `<div>Hız: <strong>${nokta.konum.hizKmh} km/s</strong></div>` : ''}
           ${nokta.konum.bataryaYuzde !== undefined ? `<div>Pil: <strong>%${nokta.konum.bataryaYuzde}</strong></div>` : ''}
-          ${nokta.konum.siparisId ? `<div>Sipariş: <strong>${guvenliMetin(nokta.konum.siparisId)}</strong></div>` : ''}
+          ${aktifSiparisKod ? `<div>Aktif Sipariş: <strong>${guvenliMetin(aktifSiparisKod)}</strong></div>` : ''}
           <div style="color:#4b5563;margin-top:4px;">Son sinyal: ${guvenliMetin(goreliZamanFormatla(nokta.konum.zamanMs, simdiMs))} (${guvenliMetin(saatFormatla(nokta.konum.zamanMs))})</div>
           <a href="${googleHaritalarLinki(nokta.konum.enlem, nokta.konum.boylam)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;color:#7e22ce;font-weight:700;text-decoration:underline;">Google Haritalar'da Aç</a>
         </div>
@@ -234,7 +262,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
       );
       harita.fitBounds(sinirlar, { padding: [48, 48], maxZoom: 15 });
     }
-  }, [tumAktifNoktalar, simdiMs, odakKuryeId, onOdakSec]);
+  }, [tumAktifNoktalar, aktifSiparisler, simdiMs, odakKuryeId, onOdakSec]);
 
   useEffect(() => {
     const harita = haritaRef.current;
@@ -300,7 +328,13 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
 
         {birlesikListe.map(({ kurye, konum }) => {
           const sinyal = konum ? sinyalDurumuHesapla(konum.zamanMs, simdiMs) : 'yok';
-          const etkinDurum = etkinKuryeDurumuBul(kurye.durum, konum, sinyal);
+          const aktifSiparis = kuryeAktifSiparisiBul(kurye, aktifSiparisler, konum);
+          const etkinDurum = gercekKuryeDurumuHesapla({
+            kuryeDurum: kurye.durum,
+            konum,
+            sinyal,
+            aktifSiparisVarMi: Boolean(aktifSiparis),
+          });
           const secili = odakKuryeId === kurye.id;
           return (
             <div
@@ -313,6 +347,8 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                   ? 'bg-[#2A1030] border-amber-500'
                   : etkinDurum === 'molada'
                   ? 'bg-[#1D120A] border-amber-700/70 hover:border-amber-500'
+                  : etkinDurum === 'cevrimdisi'
+                  ? 'bg-[#110C13] border-gray-800 hover:border-gray-700'
                   : 'bg-[#130713] border-purple-950 hover:border-purple-700'
               }`}
             >
@@ -325,16 +361,8 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                      etkinDurum === 'molada'
-                        ? 'bg-amber-950 text-amber-300 border-amber-600'
-                        : etkinDurum === 'yolda'
-                        ? 'bg-sky-950 text-sky-300 border-sky-700'
-                        : 'bg-emerald-950 text-emerald-300 border-emerald-700'
-                    }`}
-                  >
-                    {kuryeDurumEtiketi(etkinDurum)}
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${durumRozetSinifi(etkinDurum)}`}>
+                    {kuryeGorunumEtiketi(etkinDurum)}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
@@ -391,7 +419,17 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
 
         {ekstraKonumlar.map((konum) => {
           const sinyal = sinyalDurumuHesapla(konum.zamanMs, simdiMs);
-          const etkinDurum = etkinKuryeDurumuBul(konum.durum, konum, sinyal);
+          const aktifSiparis = kuryeAktifSiparisiBul(
+            { id: konum.kuryeId, telefon: konum.kuryeTelefon, ad_soyad: konum.kuryeAdi },
+            aktifSiparisler,
+            konum
+          );
+          const etkinDurum = gercekKuryeDurumuHesapla({
+            kuryeDurum: konum.durum,
+            konum,
+            sinyal,
+            aktifSiparisVarMi: Boolean(aktifSiparis),
+          });
           return (
             <div
               key={konum.kayitId}
@@ -399,25 +437,27 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
               className={`p-3 rounded-xl border cursor-pointer space-y-1 text-xs ${
                 etkinDurum === 'molada'
                   ? 'bg-[#1D120A] border-amber-700/70 hover:border-amber-500'
+                  : etkinDurum === 'cevrimdisi'
+                  ? 'bg-[#110C13] border-gray-800 hover:border-gray-700'
                   : 'bg-[#130713] border-purple-900 hover:border-amber-500/60'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <strong className="text-white truncate">{konum.kuryeAdi}</strong>
                 <div className="flex items-center gap-1 shrink-0">
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${durumRozetSinifi(etkinDurum)}`}>
+                    {kuryeGorunumEtiketi(etkinDurum)}
+                  </span>
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                      etkinDurum === 'molada'
-                        ? 'bg-amber-950 text-amber-300 border-amber-600'
-                        : etkinDurum === 'yolda'
-                        ? 'bg-sky-950 text-sky-300 border-sky-700'
-                        : 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                      sinyal === 'canli'
+                        ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800'
+                        : sinyal === 'eski'
+                        ? 'bg-amber-950/60 text-amber-300 border-amber-800'
+                        : 'bg-rose-950/60 text-rose-300 border-rose-800'
                     }`}
                   >
-                    {kuryeDurumEtiketi(etkinDurum)}
-                  </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold border bg-emerald-950/60 text-emerald-300 border-emerald-800">
-                    {sinyal === 'canli' ? 'Canlı' : 'Kayıtlı'}
+                    {sinyal === 'canli' ? 'Canlı' : sinyal === 'eski' ? 'Eski' : 'Sinyal Yok'}
                   </span>
                 </div>
               </div>

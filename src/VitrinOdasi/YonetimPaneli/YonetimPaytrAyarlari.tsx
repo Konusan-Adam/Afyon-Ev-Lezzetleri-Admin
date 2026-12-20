@@ -7,6 +7,7 @@ import {
   PaytrOperasyonAyarlari
 } from '@/src/MalzemeCekmeceleri/Finans/paytrAyarServisi';
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';
+import { YonetimPaytrIslemleri } from './YonetimPaytrIslemleri';
 
 export const YonetimPaytrAyarlari: React.FC = () => {
   const { ayarlar: canliAyarlar, paytrAyarlariniKaydet } = useCanliPaytrAyarlari();
@@ -191,6 +192,8 @@ export const YonetimPaytrAyarlari: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <YonetimPaytrIslemleri />
     </div>
   );
 };

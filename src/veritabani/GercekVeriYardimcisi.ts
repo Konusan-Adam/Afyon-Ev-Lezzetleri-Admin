@@ -29,7 +29,7 @@ export interface TestKurye {
   puan?: number;
   aktif_konum?: { mahalle: string; enlem: number; boylam: number };
   bakiye?: number;
-  durum?: 'bosta' | 'molada' | 'yolda';
+  durum?: 'bosta' | 'molada' | 'yolda' | 'cevrimdisi';
   askida_mi?: boolean;
   [key: string]: any;
 }

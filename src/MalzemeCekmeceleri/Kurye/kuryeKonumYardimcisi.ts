@@ -1,5 +1,5 @@
 export type SinyalDurumu = 'canli' | 'eski' | 'yok';
-export type KuryeDurumTipi = 'bosta' | 'yolda' | 'molada';
+export type KuryeDurumTipi = 'bosta' | 'yolda' | 'molada' | 'cevrimdisi';
 
 export interface IslenmisKuryeKonumu {
   kayitId: string;
@@ -23,6 +23,29 @@ export interface IslenmisKuryeKonumu {
 export const AFYON_MERKEZ_KONUM: [number, number] = [38.7569, 30.5387];
 const CANLI_ESIK_MS = 60_000;
 const ESKI_ESIK_MS = 300_000;
+
+const BITMIS_SIPARIS_DURUMLARI = new Set([
+  'teslim_edildi',
+  'teslim',
+  'tamamlandi',
+  'iptal',
+  'iptal_edildi',
+  'reddedildi',
+  'iade',
+  'iade_edildi',
+  'arsivlendi',
+]);
+
+const YOLDA_SIPARIS_DURUMLARI = new Set([
+  'kuryede',
+  'yolda',
+  'teslimatta',
+  'dagitimda',
+  'teslim_ediliyor',
+  'paketi_aldi',
+  'yola_cikti',
+  'gorevde',
+]);
 
 export function telefonNormallestir(telefon: unknown): string {
   const rakam = String(telefon ?? '').replace(/\D/g, '');
@@ -64,37 +87,42 @@ export function koordinatGecerliMi(enlem?: number, boylam?: number): boolean {
 export function kuryeDurumuCoz(ham: any): KuryeDurumTipi | undefined {
   if (!ham || typeof ham !== 'object') return undefined;
 
+  const aday = ham.durum ?? ham.kurye_durumu ?? ham.calisma_durumu ?? ham.status;
+  const metin = aday === undefined || aday === null ? '' : String(aday).trim().toLowerCase();
+
+  if (
+    metin === 'cevrimdisi' ||
+    metin === 'çevrimdışı' ||
+    metin === 'kapali' ||
+    metin === 'offline' ||
+    metin === 'mesai_disi' ||
+    metin === 'gorev_disi' ||
+    metin === 'pasif' ||
+    ham.aktif_mi === false ||
+    ham.cevrimici_mi === false
+  ) {
+    if (metin === 'yolda' || metin === 'teslimatta' || metin === 'gorevde' || metin === 'kuryede') {
+      return 'yolda';
+    }
+    return 'cevrimdisi';
+  }
+
   if (
     ham.molada_mi === true ||
     ham.mola === true ||
     ham.askida_mi === true ||
     ham.onayli_mi === false ||
-    ham.aktif_mi === false ||
-    ham.musait_mi === false
+    metin === 'molada' ||
+    metin === 'mola' ||
+    metin === 'break' ||
+    metin === 'dinleniyor'
   ) {
-    const hamYazi = String(ham.durum ?? ham.kurye_durumu ?? ham.calisma_durumu ?? '').trim().toLowerCase();
-    if (hamYazi === 'yolda' || hamYazi === 'teslimatta' || hamYazi === 'gorevde') {
+    if (metin === 'yolda' || metin === 'teslimatta' || metin === 'gorevde' || metin === 'kuryede') {
       return 'yolda';
     }
     return 'molada';
   }
 
-  const aday = ham.durum ?? ham.kurye_durumu ?? ham.calisma_durumu ?? ham.status;
-  if (aday === undefined || aday === null || aday === '') return undefined;
-
-  const metin = String(aday).trim().toLowerCase();
-  if (
-    metin === 'molada' ||
-    metin === 'mola' ||
-    metin === 'break' ||
-    metin === 'pasif' ||
-    metin === 'kapali' ||
-    metin === 'cevrimdisi' ||
-    metin === 'offline' ||
-    metin === 'dinleniyor'
-  ) {
-    return 'molada';
-  }
   if (
     metin === 'yolda' ||
     metin === 'teslimatta' ||
@@ -104,6 +132,11 @@ export function kuryeDurumuCoz(ham: any): KuryeDurumTipi | undefined {
   ) {
     return 'yolda';
   }
+
+  if (ham.musait_mi === false) {
+    return 'molada';
+  }
+
   if (
     metin === 'bosta' ||
     metin === 'musait' ||
@@ -203,3 +236,91 @@ export function kuryeIcinKonumBul(
 export function googleHaritalarLinki(enlem: number, boylam: number): string {
   return `https://www.google.com/maps?q=${enlem},${boylam}`;
 }
+
+export function siparisYoldaMi(siparis: any): boolean {
+  if (!siparis || typeof siparis !== 'object') return false;
+  if (siparis.teslim_edildi_mi === true || siparis.tamamlandi_mi === true || siparis.iptal_mi === true) {
+    return false;
+  }
+  const durum = String(siparis.durum ?? siparis.asama ?? '').trim().toLowerCase();
+  if (!durum || BITMIS_SIPARIS_DURUMLARI.has(durum)) return false;
+  return YOLDA_SIPARIS_DURUMLARI.has(durum);
+}
+
+export function siparisKuryeyeAitMi(
+  siparis: any,
+  kurye: { id?: string; telefon?: string; ad_soyad?: string }
+): boolean {
+  if (!siparis || typeof siparis !== 'object') return false;
+  const hedefId = String(kurye.id ?? '').trim();
+  const siparisKuryeId = String(siparis.kurye_id ?? siparis.atanan_kurye_id ?? '').trim();
+  if (hedefId && siparisKuryeId && hedefId === siparisKuryeId) return true;
+
+  const hedefTel = telefonNormallestir(kurye.telefon);
+  const siparisTel = telefonNormallestir(siparis.kurye_telefon ?? siparis.kuryeTelefon);
+  if (hedefTel && siparisTel && hedefTel === siparisTel) return true;
+
+  const hedefAd = String(kurye.ad_soyad ?? '').trim().toLowerCase();
+  const siparisAd = String(siparis.atananKurye ?? siparis.kurye_adi ?? '').trim().toLowerCase();
+  if (hedefAd && siparisAd && hedefAd !== 'kurye' && hedefAd === siparisAd) return true;
+
+  return false;
+}
+
+export function kuryeAktifSiparisiBul(
+  kurye: { id?: string; telefon?: string; ad_soyad?: string },
+  siparisler: any[] | undefined,
+  konum?: IslenmisKuryeKonumu
+): any | undefined {
+  if (!Array.isArray(siparisler) || siparisler.length === 0) return undefined;
+
+  const yoldakiEslesen = siparisler.find(
+    (s) => siparisYoldaMi(s) && siparisKuryeyeAitMi(s, kurye)
+  );
+  if (yoldakiEslesen) return yoldakiEslesen;
+
+  const konumSiparisId = String(konum?.siparisId ?? '').trim();
+  if (konumSiparisId) {
+    return siparisler.find((s) => {
+      if (!siparisYoldaMi(s)) return false;
+      const sId = String(s.id ?? s.siparis_kodu ?? s.siparisKodu ?? s.talep_kodu ?? '').trim();
+      const sKod = String(s.siparis_kodu ?? s.siparisKodu ?? s.talep_kodu ?? '').trim();
+      return sId === konumSiparisId || (sKod && sKod === konumSiparisId);
+    });
+  }
+
+  return undefined;
+}
+
+export function gercekKuryeDurumuHesapla(param: {
+  kuryeDurum?: KuryeDurumTipi;
+  konum?: IslenmisKuryeKonumu;
+  sinyal: SinyalDurumu;
+  aktifSiparisVarMi: boolean;
+}): KuryeDurumTipi {
+  const { kuryeDurum, konum, sinyal, aktifSiparisVarMi } = param;
+
+  if (aktifSiparisVarMi) return 'yolda';
+
+  if (kuryeDurum === 'molada' || (konum?.durum === 'molada' && sinyal !== 'yok')) {
+    return 'molada';
+  }
+
+  if (
+    kuryeDurum === 'cevrimdisi' ||
+    (konum?.durum === 'cevrimdisi' && sinyal !== 'canli') ||
+    sinyal === 'yok'
+  ) {
+    return 'cevrimdisi';
+  }
+
+  return 'bosta';
+}
+
+export function kuryeGorunumEtiketi(durum: KuryeDurumTipi): string {
+  if (durum === 'cevrimdisi') return 'Çevrimdışı';
+  if (durum === 'molada') return 'Molada';
+  if (durum === 'yolda') return 'Yolda';
+  return 'Müsait';
+}
+

@@ -1,10 +1,12 @@
 import React from 'react';
 import { Battery, ExternalLink, Gauge, MapPin, Navigation, Radio } from 'lucide-react';
 import {
+  gercekKuryeDurumuHesapla,
   googleHaritalarLinki,
   goreliZamanFormatla,
   type IslenmisKuryeKonumu,
   type KuryeDurumTipi,
+  kuryeGorunumEtiketi,
   saatFormatla,
   sinyalDurumuHesapla,
 } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
@@ -12,18 +14,34 @@ import {
 interface KuryeKonumOzetiProps {
   konum?: IslenmisKuryeKonumu;
   kuryeDurumu?: KuryeDurumTipi;
+  aktifSiparisVarMi?: boolean;
+  aktifSiparisKodu?: string;
   simdiMs: number;
   onHaritadaAc: () => void;
+}
+
+function durumRozetSinifi(durum: KuryeDurumTipi): string {
+  if (durum === 'molada') return 'bg-amber-950 text-amber-300 border-amber-600';
+  if (durum === 'yolda') return 'bg-sky-950 text-sky-300 border-sky-700';
+  if (durum === 'cevrimdisi') return 'bg-gray-900 text-gray-300 border-gray-700';
+  return 'bg-emerald-950 text-emerald-300 border-emerald-700';
 }
 
 export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
   konum,
   kuryeDurumu,
+  aktifSiparisVarMi = false,
+  aktifSiparisKodu,
   simdiMs,
   onHaritadaAc,
 }) => {
-  const durum = konum ? sinyalDurumuHesapla(konum.zamanMs, simdiMs) : 'yok';
-  const etkinDurum = kuryeDurumu === 'molada' ? 'molada' : konum?.durum || kuryeDurumu;
+  const sinyal = konum ? sinyalDurumuHesapla(konum.zamanMs, simdiMs) : 'yok';
+  const etkinDurum = gercekKuryeDurumuHesapla({
+    kuryeDurum: kuryeDurumu,
+    konum,
+    sinyal,
+    aktifSiparisVarMi,
+  });
 
   return (
     <div className="bg-[#130713] border border-purple-900/70 rounded-xl p-3 space-y-2 text-[11px]">
@@ -31,33 +49,33 @@ export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
         <span className="text-purple-200 font-bold flex items-center gap-1.5">
           <Radio
             className={`w-3.5 h-3.5 ${
-              etkinDurum === 'molada'
+              etkinDurum === 'cevrimdisi'
+                ? 'text-gray-500'
+                : etkinDurum === 'molada'
                 ? 'text-amber-400'
-                : durum === 'canli'
+                : etkinDurum === 'yolda'
+                ? 'text-sky-400 animate-pulse'
+                : sinyal === 'canli'
                 ? 'text-emerald-400 animate-pulse'
-                : durum === 'eski'
-                ? 'text-amber-400'
-                : 'text-gray-500'
+                : 'text-amber-400'
             }`}
           />
           <span>Anlık GPS Durumu</span>
         </span>
         <div className="flex items-center gap-1">
-          {etkinDurum === 'molada' && (
-            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-amber-950 text-amber-300 border-amber-600">
-              Molada
-            </span>
-          )}
+          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${durumRozetSinifi(etkinDurum)}`}>
+            {kuryeGorunumEtiketi(etkinDurum)}
+          </span>
           <span
             className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-              durum === 'canli'
+              sinyal === 'canli'
                 ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
-                : durum === 'eski'
+                : sinyal === 'eski'
                 ? 'bg-amber-950 text-amber-300 border-amber-700'
                 : 'bg-rose-950/70 text-rose-300 border-rose-800/80'
             }`}
           >
-            {durum === 'canli' ? 'Canlı Sinyal' : durum === 'eski' ? 'Sinyal Eskidi' : 'Sinyal Yok'}
+            {sinyal === 'canli' ? 'Canlı Sinyal' : sinyal === 'eski' ? 'Sinyal Eskidi' : 'Sinyal Yok'}
           </span>
         </div>
       </div>
@@ -87,9 +105,9 @@ export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
                 %{konum.bataryaYuzde}
               </span>
             )}
-            {konum.siparisId && (
-              <span className="px-2 py-0.5 rounded bg-amber-950/60 border border-amber-700/60 text-amber-200">
-                Sipariş: {konum.siparisId}
+            {aktifSiparisVarMi && (aktifSiparisKodu || konum.siparisId) && (
+              <span className="px-2 py-0.5 rounded bg-sky-950/70 border border-sky-700/70 text-sky-200">
+                Aktif Sipariş: {aktifSiparisKodu || konum.siparisId}
               </span>
             )}
           </div>

@@ -17,6 +17,17 @@ function izinliOriginMi(origin: string | undefined, hostHeader: string | undefin
     if (hostHeader && parsed.host === hostHeader) return true;
     if (origin === 'https://appassets.androidplatform.net') return true;
     if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') return true;
+    if (
+      parsed.hostname === 'afyonevlezzetleri.com.tr' ||
+      parsed.hostname.endsWith('.afyonevlezzetleri.com.tr')
+    ) {
+      return true;
+    }
+    const ekOriginler = (process.env.PAYTR_IZINLI_ORIGINLER || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (ekOriginler.includes(origin)) return true;
     const appUrl = (process.env.APP_URL || '').trim();
     if (appUrl) {
       const appOrigin = new URL(appUrl).origin;
@@ -58,6 +69,7 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use('/api/arsivle', express.json({ limit: '50mb' }));
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ limit: '15mb', extended: true }));
 

@@ -30,7 +30,7 @@ import {
 import { kritikIslemOtpGerekliMi } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import { OtpDogrulamaModali } from '../Bilesenler/GuvenlikZirhi/OtpDogrulamaModali';
 
-const CRON_KOMUTU = '0 3 * * * /home/pazarafyon/domains/yedek_betikleri/cron_yedekle.sh >/dev/null 2>&1';
+const CRON_KOMUTU = '0 3 * * * /home/pazarafyon/yedek_betikleri/cron_yedekle.sh >/dev/null 2>&1';
 
 export const YonetimYedeklemeMerkezi: React.FC = () => {
   const [ayarlar, setAyarlar] = useState<YedeklemeAyarlari>(yedeklemeAyarlariniGetir());
@@ -113,14 +113,27 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
     setYukleniyor(true);
     try {
       const paket = await tumVeritabaniPaketiniOlustur();
-      const jsonStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(paket, null, 2));
+      const engelli = paket.erisimEngelliKoleksiyonlar || [];
+      if (engelli.length === YEDEKLENECEK_KOLEKSIYONLAR.length) {
+        mesajGoster('hata', 'Hiçbir tablo okunamadığı için yedek dosyası oluşturulmadı.');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(paket, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const blobUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.setAttribute('href', jsonStr);
-      link.setAttribute('download', `Afyon_Ev_Lezzetleri_MySQL_Yedek_${new Date().toISOString().split('T')[0]}.json`);
+      link.href = blobUrl;
+      link.download = `Afyon_Ev_Lezzetleri_MySQL_Yedek_${new Date().toISOString().split('T')[0]}.json`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      mesajGoster('basarili', `${paket.toplam_kayit} kayıt (${paket.tablo_sayisi} tablo) JSON olarak indirildi.`);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      const uyari = engelli.length > 0 ? ` (Uyarı: ${engelli.length} tablo okunamadı: ${engelli.join(', ')})` : '';
+      mesajGoster(
+        engelli.length > 0 ? 'hata' : 'basarili',
+        `${paket.toplam_kayit} kayıt (${paket.tablo_sayisi} tablo) JSON olarak indirildi.${uyari}`
+      );
     } catch {
       mesajGoster('hata', 'Yedek dosyası oluşturulurken hata meydana geldi.');
     } finally {
@@ -331,7 +344,17 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
                       setYukleniyor(true);
                       const sonuc = await yedekDosyasindanGeriYukle(icerik);
                       await tablolariTara();
-                      mesajGoster('basarili', `${sonuc.yuklenenKoleksiyon} tablodan ${sonuc.yuklenenKayit} kayıt geri yüklendi.`);
+                      if (sonuc.basarisizTablolar.length > 0) {
+                        mesajGoster(
+                          'hata',
+                          `${sonuc.yuklenenKayit} kayıt yüklendi ancak şu tablolarda aktarım başarısız: ${sonuc.basarisizTablolar.join(', ')}`
+                        );
+                      } else {
+                        mesajGoster(
+                          'basarili',
+                          `${sonuc.yuklenenKoleksiyon} tablodan ${sonuc.yuklenenKayit} kayıt geri yüklendi.`
+                        );
+                      }
                     } catch {
                       mesajGoster('hata', 'Seçilen dosya geçerli bir yedek paketi değil.');
                     } finally {
@@ -355,7 +378,7 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
           </div>
         </div>
 
-        {/* Sağ Sütun: Doğrulanmış 37 Tablo İstatistikleri */}
+        {/* Sağ Sütun: Doğrulanmış Aktif Tablo İstatistikleri */}
         <div className="bg-[#1C0722] border border-purple-900/60 rounded-2xl p-4 sm:p-6 space-y-4 shadow-xl">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-purple-950">
             <h3 className="text-sm font-black text-white flex items-center gap-2 min-w-0">
@@ -447,7 +470,17 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
           try {
             const sonuc = await yedekDosyasindanGeriYukle(bekleyenGeriYuklemePaketi);
             await tablolariTara();
-            mesajGoster('basarili', `${sonuc.yuklenenKoleksiyon} tablodan ${sonuc.yuklenenKayit} kayıt geri yüklendi.`);
+            if (sonuc.basarisizTablolar.length > 0) {
+              mesajGoster(
+                'hata',
+                `${sonuc.yuklenenKayit} kayıt yüklendi ancak şu tablolarda aktarım başarısız: ${sonuc.basarisizTablolar.join(', ')}`
+              );
+            } else {
+              mesajGoster(
+                'basarili',
+                `${sonuc.yuklenenKoleksiyon} tablodan ${sonuc.yuklenenKayit} kayıt geri yüklendi.`
+              );
+            }
           } finally {
             setBekleyenGeriYuklemePaketi(null);
             setYukleniyor(false);

@@ -15,7 +15,7 @@ export interface YedeklemeAyarlari {
 export const TABLO_OKUMA_LIMITI = 10000;
 
 /**
- * Canlı MySQL PHP API üzerinde doğrulanmış 37 aktif tablo.
+ * Canlı MySQL PHP API üzerinde doğrulanmış 39 aktif tablo.
  * Eski Firebase döneminden kalan tanımsız tablolar (musteriler, kuryeler,
  * odeme_talepleri, kuponlar, yorumlar) çıkarılmıştır.
  */
@@ -29,6 +29,8 @@ export const YEDEKLENECEK_KOLEKSIYONLAR = [
   'musteri_favorileri',
   'siparisler',
   'tamamlanan_siparisler',
+  'toplu_siparis_talepleri',
+  'toplu_siparis_paylari',
   'faturalar',
   'tedarikci_hakedisleri',
   'hakedis_talepleri',
@@ -217,11 +219,17 @@ export const tumVeritabaniPaketiniOlustur = async () => {
 
 export const yedekDosyasindanGeriYukle = async (
   paket: any
-): Promise<{ yuklenenKoleksiyon: number; yuklenenKayit: number }> => {
+): Promise<{
+  yuklenenKoleksiyon: number;
+  yuklenenKayit: number;
+  basarisizTablolar: string[];
+}> => {
   const kaynak = paket?.veriPaketi;
   if (!kaynak || typeof kaynak !== 'object') throw new Error('Geçersiz yedek JSON formatı.');
   let yuklenenKoleksiyon = 0;
   let yuklenenKayit = 0;
+  const basarisizSet = new Set<string>();
+
   for (const kol of Object.keys(kaynak)) {
     if (!Array.isArray(kaynak[kol])) continue;
     yuklenenKoleksiyon++;
@@ -236,10 +244,18 @@ export const yedekDosyasindanGeriYukle = async (
     for (let i = 0; i < gecerliKayitlar.length; i += 100) {
       const parca = gecerliKayitlar.slice(i, i + 100);
       const basarili = await mariaDbTopluAktar(kol, parca);
-      if (basarili) yuklenenKayit += parca.length;
+      if (basarili) {
+        yuklenenKayit += parca.length;
+      } else {
+        basarisizSet.add(kol);
+      }
     }
   }
-  return { yuklenenKoleksiyon, yuklenenKayit };
+  return {
+    yuklenenKoleksiyon,
+    yuklenenKayit,
+    basarisizTablolar: Array.from(basarisizSet),
+  };
 };
 
 export const bulutaYedekGonder = async (
@@ -252,6 +268,22 @@ export const bulutaYedekGonder = async (
   }
 
   const veriPaketi = await tumVeritabaniPaketiniOlustur();
+  const engelliSayisi = veriPaketi.erisimEngelliKoleksiyonlar.length;
+  const sinirSayisi = veriPaketi.siniraUlasanTablolar.length;
+  const eksikUyariMetni =
+    engelliSayisi > 0
+      ? ` Uyarı: ${engelliSayisi} tablo okunamadı (${veriPaketi.erisimEngelliKoleksiyonlar.join(', ')}).`
+      : sinirSayisi > 0
+      ? ` Uyarı: ${sinirSayisi} tablo ${TABLO_OKUMA_LIMITI.toLocaleString('tr-TR')} kayıt sınırına ulaştı.`
+      : '';
+
+  if (engelliSayisi === YEDEKLENECEK_KOLEKSIYONLAR.length) {
+    return {
+      basarili: false,
+      mesaj: 'Hiçbir tablo okunamadığı için yedek paketi gönderilmedi. MySQL API bağlantısını kontrol edin.',
+    };
+  }
+
   const boyutKb = Math.max(1, Math.round(new Blob([JSON.stringify(veriPaketi)]).size / 1024));
   const toplamKayit = veriPaketi.toplam_kayit;
 
@@ -269,12 +301,44 @@ export const bulutaYedekGonder = async (
   };
 
   const { yetkiliFetch } = await import('@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi');
+  const temizApiKey = apiKey?.trim() || '';
+  let dogrudanHata: string | null = null;
 
+  // 1) Doğrudan HTTPS POST (tarayıcı / APK / AI Studio preview doğrudan DirectAdmin'e ulaşabilir)
+  try {
+    const basliklar: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (temizApiKey) basliklar['X-Api-Key'] = temizApiKey;
+    const dogrudanYanit = await fetch(temizUrl, {
+      method: 'POST',
+      headers: basliklar,
+      body: JSON.stringify(veriPaketi),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (dogrudanYanit.ok) {
+      await zamaniIsaretle();
+      return {
+        basarili: true,
+        boyutKb,
+        toplamKayit,
+        mesaj: `${toplamKayit} kayıt (${boyutKb} KB) DirectAdmin sunucusuna başarıyla arşivlendi.${eksikUyariMetni}`,
+      };
+    }
+    const hataJson = await dogrudanYanit.json().catch(() => null);
+    const detay = hataJson?.mesaj ? `: ${hataJson.mesaj}` : '';
+    return {
+      basarili: false,
+      mesaj: `DirectAdmin yanıtı HTTP ${dogrudanYanit.status}${detay}`,
+    };
+  } catch (err: any) {
+    dogrudanHata = err?.message || 'Doğrudan bağlantı başarısız';
+  }
+
+  // 2) CORS veya doğrudan erişim engeli varsa güvenli /api/arsivle sunucu köprüsünü dene
   try {
     const yanit = await yetkiliFetch('/api/arsivle', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hedefUrl: temizUrl, apiKey: apiKey?.trim() || '', veriPaketi }),
+      body: JSON.stringify({ hedefUrl: temizUrl, apiKey: temizApiKey, veriPaketi }),
     });
     const icerikTipi = yanit.headers.get('content-type') || '';
     if (icerikTipi.includes('application/json')) {
@@ -285,39 +349,28 @@ export const bulutaYedekGonder = async (
           basarili: true,
           boyutKb,
           toplamKayit,
-          mesaj: `${toplamKayit} kayıt (${boyutKb} KB) DirectAdmin sunucusuna başarıyla arşivlendi!`,
+          mesaj: `${toplamKayit} kayıt (${boyutKb} KB) DirectAdmin sunucusuna köprü üzerinden arşivlendi.${eksikUyariMetni}`,
         };
       }
-      // Sunucu proxy'si net bir hata mesajı döndürdüyse doğrudan kullanıcıya göster (403/502/504 vb.)
-      if (yanit.status >= 400 && yanit.status !== 404) {
-        return {
-          basarili: false,
-          mesaj: sonuc?.mesaj || `Arşiv sunucusu hatası: HTTP ${yanit.status}`,
-        };
-      }
-    }
-  } catch {}
-
-  // APK / statik web ortamında /api/arsivle bulunmadığında doğrudan HTTPS POST
-  try {
-    const basliklar: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (apiKey?.trim()) basliklar['X-Api-Key'] = apiKey.trim();
-    const dogrudanYanit = await fetch(temizUrl, {
-      method: 'POST',
-      headers: basliklar,
-      body: JSON.stringify(veriPaketi),
-    });
-    if (dogrudanYanit.ok) {
-      await zamaniIsaretle();
       return {
-        basarili: true,
-        boyutKb,
-        toplamKayit,
-        mesaj: `${toplamKayit} kayıt (${boyutKb} KB) doğrudan DirectAdmin sunucusuna iletildi!`,
+        basarili: false,
+        mesaj: sonuc?.mesaj || `Arşiv sunucusu hatası: HTTP ${yanit.status}`,
       };
     }
-    return { basarili: false, mesaj: `Hedef sunucu yanıtı: HTTP ${dogrudanYanit.status}` };
+    if (yanit.status === 413) {
+      return {
+        basarili: false,
+        mesaj: `Yedek paketi (${boyutKb} KB) sunucu boyutu sınırını aştı.`,
+      };
+    }
+    return {
+      basarili: false,
+      mesaj: `Arşiv köprüsü hatası: HTTP ${yanit.status} (${dogrudanHata})`,
+    };
   } catch (err: any) {
-    return { basarili: false, mesaj: `Yedekleme iletilemedi: ${err?.message || 'Bağlantı hatası'}` };
+    return {
+      basarili: false,
+      mesaj: `Yedekleme iletilemedi: ${dogrudanHata || err?.message || 'Bağlantı hatası'}`,
+    };
   }
 };
