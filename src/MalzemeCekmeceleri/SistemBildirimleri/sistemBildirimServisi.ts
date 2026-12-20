@@ -10,6 +10,7 @@ import {
   koleksiyonGetir,
   koleksiyonuCanliDinle,
 } from '@/src/veritabani/VeritabaniServisi';
+import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServisi';
 import type {
   HedefSecenegi,
   SistemBildirimKaydi,
@@ -83,11 +84,13 @@ export async function sistemBildirimiYayinla(
   };
 
   try {
-    const yanit = await fetch(MYSQL_API_URL, {
+    const yanit = await fetch(`${MYSQL_API_URL}?islem=sistem_bildirimi_yayinla`, {
       method: 'POST',
       headers: phpApiBasliklariniOlustur({ json: true, yetkiliPanel: true }),
       body: JSON.stringify({
         islem: 'sistem_bildirimi_yayinla',
+        koleksiyon: 'sistem_bildirimleri',
+        ...veri,
         veri,
       }),
     });
@@ -108,6 +111,16 @@ export async function sistemBildirimiYayinla(
     const bildirimId = json?.id || json?.bildirim_id || detay?.id || detay?.bildirim_id;
 
     mariaDbYerelYenile('sistem_bildirimleri', false);
+
+    if (form.tur === 'toplu_ihale') {
+      patronBildirimiEkle(
+        'toplu_ihale',
+        `📢 Toplu İhale Yayını: ${baslik}`,
+        mesaj,
+        bildirimId ? String(bildirimId) : undefined,
+        { hedefSekme: 'toplu_siparisler' }
+      );
+    }
 
     return {
       basarili: true,

@@ -4,6 +4,7 @@ import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 import {
   patronZilSesiCal,
   masaustuBildirimGonder,
+  patronBildirimiEkle,
 } from './PatronBildirimServisi';
 import {
   sesMotorunuUyandir,
@@ -17,6 +18,7 @@ import {
 
 let ilkSiparisYuklendi = false;
 let ilkSubeYuklendi = false;
+let ilkTopluYuklendi = false;
 
 export function usePatronCanliAlarmMerkezi() {
   const [sesAktifMi, setSesAktifMi] = useState<boolean>(sesMotoruCalisiyorMu());
@@ -146,6 +148,64 @@ export function usePatronCanliAlarmMerkezi() {
     return () => {
       aktif = false;
       durdurSube();
+    };
+  }, []);
+
+  // 3. Canlı 'toplu_siparis_talepleri' dinleyicisi (Toplu Sipariş / İhale Talepleri)
+  useEffect(() => {
+    if (!canliFirebaseAktifMi()) return;
+
+    let aktif = true;
+
+    const durdurToplu = koleksiyonuCanliDinle<any>('toplu_siparis_talepleri', (topluListesi) => {
+      if (!aktif || !Array.isArray(topluListesi)) return;
+
+      if (!ilkTopluYuklendi) {
+        alarmKimlikleriniTopluKaydet(
+          topluListesi
+            .map((t) => String(t.id || t.talep_kodu || t.kimlik || ''))
+            .filter(Boolean)
+            .map((rawId) => `toplu:${rawId}`)
+        );
+        ilkTopluYuklendi = true;
+        return;
+      }
+
+      topluListesi.forEach((t) => {
+        const rawId = String(t.id || t.talep_kodu || t.kimlik || '');
+        if (!rawId || !alarmKimliginiKaydet(`toplu:${rawId}`)) return;
+
+        const hamDurum = String(t.durum || '').toLowerCase();
+        const aktifTalepMi =
+          !hamDurum ||
+          hamDurum === 'beklemede' ||
+          hamDurum === 'yeni' ||
+          hamDurum === 'teklif_toplaniyor' ||
+          hamDurum === 'onay_bekliyor' ||
+          hamDurum === 'hazirlaniyor';
+
+        if (aktifTalepMi) {
+          const musteri = t.musteri_adi || t.ad_soyad || t.kurum_adi || 'Müşteri';
+          const kisiSayisi = t.kisi_sayisi || t.porsiyon || t.adet || '';
+          const baslik = '🍱 Yeni Toplu Sipariş / İhale Talebi!';
+          const detay = `#${t.talep_kodu || rawId} • ${musteri} ${kisiSayisi ? `(${kisiSayisi} Kişilik)` : ''}`;
+
+          patronZilSesiCal(baslik, detay);
+          masaustuBildirimGonder(baslik, detay, `toplu-${rawId}`);
+          patronBildirimiEkle(
+            'toplu_ihale',
+            baslik,
+            detay,
+            rawId,
+            { hedefSekme: 'toplu_siparisler' }
+          );
+        }
+      });
+    });
+
+    return () => {
+      aktif = false;
+      durdurToplu();
     };
   }, []);
 

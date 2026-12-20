@@ -19,6 +19,7 @@ export const CANLI_YOKLAMA_KOLEKSIYONLARI = new Set<string>([
   'patron_bildirimleri',
   'canli_trafik',
   'sistem_uyari_bandi',
+  'toplu_siparis_talepleri',
 ]);
 
 export function aktifSiparisKoleksiyonuMu(koleksiyonAdi: string): boolean {
