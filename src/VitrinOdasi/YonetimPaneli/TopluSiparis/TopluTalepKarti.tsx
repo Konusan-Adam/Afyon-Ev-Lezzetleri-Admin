@@ -1,7 +1,8 @@
-import React from 'react';
-import { Lock, MapPin, Phone } from 'lucide-react';
+import React, { useState } from 'react';
+import { Lock, MapPin, Phone, ShieldCheck, ShieldAlert } from 'lucide-react';
 import {
   TOPLU_DURUM_SECENEKLERI,
+  topluOdemeOnayliMi,
   type AtanabilirMutfakSecenegi,
   type KuryeSecenegi,
   type TopluPayDurumu,
@@ -26,6 +27,7 @@ interface TopluTalepKartiProps {
     miktar: number;
     birimFiyat: number;
   }) => Promise<{ basarili: boolean; mesaj: string }>;
+  onOdemeOnayiDegistir: (talepId: string, onayliMi: boolean) => Promise<boolean>;
   onGuncelle: (talepId: string, bilgi: TopluTalepGuncellemeVerisi) => Promise<boolean>;
   onPayDurumuDegistir: (payId: string, yeniDurum: TopluPayDurumu) => Promise<boolean>;
   onKuryeAta: (talepId: string, kurye: KuryeSecenegi) => Promise<boolean>;
@@ -39,16 +41,25 @@ export const TopluTalepKarti: React.FC<TopluTalepKartiProps> = ({
   kuryeler,
   vurguluMu,
   onAta,
+  onOdemeOnayiDegistir,
   onGuncelle,
   onPayDurumuDegistir,
   onKuryeAta,
   onTeslimTamamla,
 }) => {
+  const [odemeIslemde, setOdemeIslemde] = useState(false);
   const paylardanToplam = paylar.reduce((t, p) => t + p.ustlenilen_miktar, 0);
   const ustlenilen = Math.max(talep.ustlenilen_miktar, paylardanToplam);
   const kalanMiktar = Math.max(0, talep.toplam_miktar - ustlenilen);
   const yuzde = talep.toplam_miktar > 0 ? Math.min(100, Math.round((ustlenilen / talep.toplam_miktar) * 100)) : 0;
   const durumBilgi = TOPLU_DURUM_SECENEKLERI.find((d) => d.id === talep.durum) || TOPLU_DURUM_SECENEKLERI[0];
+  const odemeOnayli = topluOdemeOnayliMi(talep.odeme_durumu);
+
+  const odemeDegistir = async (hedefOnay: boolean) => {
+    setOdemeIslemde(true);
+    await onOdemeOnayiDegistir(talep.id, hedefOnay);
+    setOdemeIslemde(false);
+  };
 
   return (
     <article
@@ -114,25 +125,62 @@ export const TopluTalepKarti: React.FC<TopluTalepKartiProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-300 pt-2 border-t border-purple-950/70">
-        <span className="font-bold text-white">{talep.musteri_adi}</span>
-        {talep.musteri_telefon && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 font-mono text-amber-200">
-              <Phone className="w-3 h-3" /> {talep.musteri_telefon}
-            </span>
-          </>
-        )}
-        <span aria-hidden="true">·</span>
-        <span className="inline-flex items-center gap-1 text-gray-300">
-          <MapPin className="w-3 h-3 text-purple-300" /> {talep.teslimat_adresi}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-300 pt-2 border-t border-purple-950/70">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-bold text-white">{talep.musteri_adi}</span>
+          {talep.musteri_telefon && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 font-mono text-amber-200">
+                <Phone className="w-3 h-3" /> {talep.musteri_telefon}
+              </span>
+            </>
+          )}
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1 text-gray-300">
+            <MapPin className="w-3 h-3 text-purple-300" /> {talep.teslimat_adresi}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span
+            className={`inline-flex items-center gap-1 text-xs font-bold ${
+              odemeOnayli ? 'text-emerald-300' : 'text-amber-300'
+            }`}
+          >
+            {odemeOnayli ? (
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>{odemeOnayli ? 'Ödeme Onaylandı' : 'Ödeme Onayı Bekleniyor'}</span>
+          </span>
+
+          {talep.durum !== 'iptal' && talep.durum !== 'teslim_edildi' && (
+            <button
+              type="button"
+              disabled={odemeIslemde}
+              onClick={() => void odemeDegistir(!odemeOnayli)}
+              className={`h-8 px-3 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer disabled:opacity-50 transition-colors ${
+                odemeOnayli
+                  ? 'bg-[#2A1130] hover:bg-[#381640] text-gray-200 border border-[#4A1B54]'
+                  : 'bg-emerald-500 hover:bg-emerald-400 text-purple-950'
+              }`}
+            >
+              {odemeIslemde
+                ? 'İşleniyor...'
+                : odemeOnayli
+                  ? 'Onayı Kaldır'
+                  : 'Ödemeyi Onayla'}
+            </button>
+          )}
+        </div>
       </div>
 
       <TopluTalepPaylarListesi
         birim={talep.olcu_birimi}
         paylar={paylar}
+        odemeOnayliMi={odemeOnayli}
         onPayDurumuDegistir={onPayDurumuDegistir}
       />
 
@@ -156,7 +204,11 @@ export const TopluTalepKarti: React.FC<TopluTalepKartiProps> = ({
         onTeslimTamamla={onTeslimTamamla}
       />
 
-      <TopluTalepDuzenlemeSatiri talep={talep} onGuncelle={onGuncelle} />
+      <TopluTalepDuzenlemeSatiri
+        talep={talep}
+        odemeOnayliMi={odemeOnayli}
+        onGuncelle={onGuncelle}
+      />
     </article>
   );
 };

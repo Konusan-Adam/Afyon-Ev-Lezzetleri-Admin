@@ -21,7 +21,8 @@ import {
   Volume2,
   Activity,
   Layers,
-  BellRing
+  BellRing,
+  Globe
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { PatronBildirimKutusu, type BildirimYonlendirmeHedefi } from './PatronBildirimKutusu';
@@ -52,6 +53,7 @@ import { YonetimLezzetDanismani } from '../Bilesenler/YapayZekaDanismani/Yonetim
 import { HukukVeZamanDamgasiMasasi } from './HukukiDelilMerkezi/HukukVeZamanDamgasiMasasi';
 import { YonetimTrafikIzleme } from './TrafikIzleme/YonetimTrafikIzleme';
 import { SistemBildirimleriMerkezi } from './SistemBildirimleri/SistemBildirimleriMerkezi';
+import { SeoMerkezi } from './SeoMerkezi/SeoMerkezi';
 import { MobilPatronAltMenu, type MobilAnaSekmeKimligi } from './MobilPatronAltMenu';
 import { ApkGuncellemeUyarisi } from '../Bilesenler/Android/ApkGuncellemeUyarisi';
 import { uygulamaSurumuGetir } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
@@ -203,6 +205,7 @@ export const YonetimPaneli: React.FC = () => {
     { id: 'trafik_analiz', baslik: 'Canlı Ziyaretçi & Bot', ikon: Activity, rozet: 'Canlı' },
     { id: 'hukuki_delil', baslik: 'Hukuki Delil & Damga', ikon: FileCheck2, rozet: 'Salt-Okunur' },
     { id: 'sistem_bildirimleri', baslik: 'Sistem Bildirimleri & Duyurular', ikon: BellRing },
+    { id: 'seo_merkezi', baslik: 'SEO & Bot Karşılama', ikon: Globe, rozet: 'Yeni' },
     { id: 'sistem_ayarlari', baslik: 'Sistem, Ödeme & Site', ikon: Database },
     { id: 'lezzet_danismani', baslik: 'Lezzet Danışmanı', ikon: Sparkles }
   ];
@@ -224,6 +227,7 @@ export const YonetimPaneli: React.FC = () => {
       case 'trafik_analiz': return 'Canlı Ziyaretçi, Müşteri & Bot Trafik Analiz Masası';
       case 'hukuki_delil': return 'Hukuki Delil & Zaman Damgası Çıktı Merkezi';
       case 'sistem_bildirimleri': return 'Sistem Bildirimleri & Duyurular';
+      case 'seo_merkezi': return 'Yapay Zeka SEO & Bot Karşılama Merkezi';
       case 'sistem_ayarlari': return 'Ödeme Seçenekleri, Sanal POS, Arşiv, Reklam, Hukuk ve Footer';
       case 'lezzet_danismani': return 'Lezzet Danışmanı Yönetimi';
       default: return 'Patron Masası';
@@ -463,6 +467,7 @@ export const YonetimPaneli: React.FC = () => {
           {aktifSekme === 'trafik_analiz' && <YonetimTrafikIzleme />}
           {aktifSekme === 'hukuki_delil' && <HukukVeZamanDamgasiMasasi />}
           {aktifSekme === 'sistem_bildirimleri' && <SistemBildirimleriMerkezi />}
+          {aktifSekme === 'seo_merkezi' && <SeoMerkezi />}
           {aktifSekme === 'sistem_ayarlari' && <YonetimSistemBirlesik />}
           {aktifSekme === 'lezzet_danismani' && <YonetimLezzetDanismani />}
         </main>

@@ -19,6 +19,7 @@ import {
 let ilkSiparisYuklendi = false;
 let ilkSubeYuklendi = false;
 let ilkTopluYuklendi = false;
+let ilkTopluPayYuklendi = false;
 
 export function usePatronCanliAlarmMerkezi() {
   const [sesAktifMi, setSesAktifMi] = useState<boolean>(sesMotoruCalisiyorMu());
@@ -206,6 +207,57 @@ export function usePatronCanliAlarmMerkezi() {
     return () => {
       aktif = false;
       durdurToplu();
+    };
+  }, []);
+
+  // 4. Canlı 'toplu_siparis_paylari' dinleyicisi (Mutfak Pay Alma Bildirimleri)
+  useEffect(() => {
+    if (!canliFirebaseAktifMi()) return;
+
+    let aktif = true;
+
+    const durdurTopluPay = koleksiyonuCanliDinle<any>('toplu_siparis_paylari', (payListesi) => {
+      if (!aktif || !Array.isArray(payListesi)) return;
+
+      if (!ilkTopluPayYuklendi) {
+        alarmKimlikleriniTopluKaydet(
+          payListesi
+            .map((p) => String(p.id || ''))
+            .filter(Boolean)
+            .map((rawId) => `toplu_pay:${rawId}`)
+        );
+        ilkTopluPayYuklendi = true;
+        return;
+      }
+
+      payListesi.forEach((p) => {
+        const payId = String(p.id || '');
+        if (!payId || !alarmKimliginiKaydet(`toplu_pay:${payId}`)) return;
+
+        const mutfakAdi = String(p.mutfak_adi || p.sube_adi || 'Bir mutfak');
+        const talepKodu = String(p.talep_kodu || p.talep_id || '');
+        const miktar = Number(p.alinan_miktar ?? p.ustlenilen_miktar ?? p.miktar ?? 0);
+        const birim = String(p.olcu_birimi || p.birim || 'birim');
+        const baslik = '🤝 Toplu Sipariş Payı Alındı!';
+        const detay = `${mutfakAdi}${talepKodu ? ` (#${talepKodu})` : ''}${
+          miktar > 0 ? ` • ${miktar} ${birim} üstlendi` : ''
+        }`;
+
+        patronZilSesiCal(baslik, detay);
+        masaustuBildirimGonder(baslik, detay, `toplu-pay-${payId}`);
+        patronBildirimiEkle(
+          'toplu_ihale',
+          baslik,
+          detay,
+          String(p.talep_id || talepKodu || payId),
+          { hedefSekme: 'toplu_siparisler' }
+        );
+      });
+    });
+
+    return () => {
+      aktif = false;
+      durdurTopluPay();
     };
   }, []);
 

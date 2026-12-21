@@ -9,11 +9,13 @@ import {
 
 interface TopluTalepDuzenlemeSatiriProps {
   talep: TopluSiparisTalebi;
+  odemeOnayliMi: boolean;
   onGuncelle: (talepId: string, bilgi: TopluTalepGuncellemeVerisi) => Promise<boolean>;
 }
 
 export const TopluTalepDuzenlemeSatiri: React.FC<TopluTalepDuzenlemeSatiriProps> = ({
   talep,
+  odemeOnayliMi,
   onGuncelle,
 }) => {
   const [durum, setDurum] = useState<TopluSiparisDurumu>(talep.durum);
@@ -48,8 +50,15 @@ export const TopluTalepDuzenlemeSatiri: React.FC<TopluTalepDuzenlemeSatiriProps>
     'w-full bg-[#120415] border border-purple-800/70 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400';
 
   const kaydet = async () => {
-    setKaydediliyor(true);
     setBildirim(null);
+    if (!odemeOnayliMi && (durum === 'uretimde' || durum === 'teslim_edildi')) {
+      setBildirim({
+        tur: 'hata',
+        metin: 'Ödeme onayı verilmeden talep Üretimde veya Teslim Edildi durumuna alınamaz.',
+      });
+      return;
+    }
+    setKaydediliyor(true);
     const ok = await onGuncelle(talep.id, {
       durum,
       birim_fiyat: Math.max(0, Number(birimFiyat || 0)),
@@ -77,9 +86,15 @@ export const TopluTalepDuzenlemeSatiri: React.FC<TopluTalepDuzenlemeSatiriProps>
             onChange={(e) => setDurum(e.target.value as TopluSiparisDurumu)}
             className={inputSinifi}
           >
-            {TOPLU_DURUM_SECENEKLERI.map((d) => (
-              <option key={d.id} value={d.id}>{d.etiket}</option>
-            ))}
+            {TOPLU_DURUM_SECENEKLERI.map((d) => {
+              const kilitli =
+                !odemeOnayliMi && (d.id === 'uretimde' || d.id === 'teslim_edildi');
+              return (
+                <option key={d.id} value={d.id} disabled={kilitli}>
+                  {d.etiket}{kilitli ? ' (Ödeme Gerekli)' : ''}
+                </option>
+              );
+            })}
           </select>
         </label>
 

@@ -36,6 +36,7 @@ export const TopluSiparisYonetimi: React.FC<TopluSiparisYonetimiProps> = ({ yonl
     hata,
     yenile,
     eksikMiktariAta,
+    odemeOnayiDegistir,
     talepBilgisiGuncelle,
     payDurumuGuncelle,
     kuryeAta,
@@ -172,6 +173,7 @@ export const TopluSiparisYonetimi: React.FC<TopluSiparisYonetimiProps> = ({ yonl
                   kuryeler={kuryeler}
                   vurguluMu={talepVurguluMu(talep.id, talep.talep_kodu)}
                   onAta={eksikMiktariAta}
+                  onOdemeOnayiDegistir={odemeOnayiDegistir}
                   onGuncelle={talepBilgisiGuncelle}
                   onPayDurumuDegistir={payDurumuGuncelle}
                   onKuryeAta={kuryeAta}

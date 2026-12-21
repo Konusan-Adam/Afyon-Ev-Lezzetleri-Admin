@@ -12,6 +12,20 @@ export type TopluPayDurumu =
   | 'teslime_hazir'
   | 'teslim_edildi';
 
+export type TopluOdemeDurumu = 'bekliyor' | 'odendi' | 'onaylandi' | 'reddedildi';
+
+export function topluOdemeOnayliMi(durum?: unknown): boolean {
+  const temiz = String(durum || '').toLowerCase().trim();
+  return temiz === 'odendi' || temiz === 'onaylandi';
+}
+
+export function mutfakTipiEtiketiAl(tip?: string): string {
+  const temiz = String(tip || '').toLowerCase().trim();
+  if (temiz === 'sube' || temiz.includes('sube')) return 'Gel-Al Şubesi';
+  if (temiz.includes('ticari') || temiz.includes('restoran')) return 'Ticari Mutfak';
+  return 'Ev Mutfağı';
+}
+
 export interface TopluSiparisTalebi {
   id: string;
   talep_kodu?: string;
@@ -32,6 +46,10 @@ export interface TopluSiparisTalebi {
   teslim_tarihi: string;
   teslim_saati: string;
   durum: TopluSiparisDurumu;
+  odeme_durumu: TopluOdemeDurumu;
+  odeme_yontemi?: string;
+  odeme_onay_tarihi?: string;
+  odeme_onaylayan?: string;
   musteri_adi: string;
   musteri_telefon: string;
   teslimat_adresi: string;
@@ -45,9 +63,18 @@ export interface TopluSiparisTalebi {
 export interface TopluSiparisPayi {
   id: string;
   talep_id: string;
+  talep_kodu?: string;
   mutfak_id: string;
   mutfak_adi: string;
   mutfak_tipi: string;
+  mutfak_tipi_etiket: string;
+  mutfak_telefon?: string;
+  mutfak_yetkili?: string;
+  mutfak_ilce?: string;
+  mutfak_mahalle?: string;
+  mutfak_adres?: string;
+  olcu_birimi?: string;
+  standart_onaylandi_mi?: boolean;
   ustlenilen_miktar: number;
   birim_fiyat: number;
   brut_hakedis: number;

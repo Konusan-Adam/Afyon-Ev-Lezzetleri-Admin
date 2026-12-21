@@ -7,6 +7,7 @@ import zamanDamgasiSunucu from './src/SunucuIsleri/ZamanDamgasiSunucu';
 import apkIndirmeSunucu from './src/SunucuIsleri/ApkIndirmeSunucu';
 import yonetimKimlikSunucu from './src/SunucuIsleri/YonetimKimlikSunucu';
 import trafikIzlemeSunucu, { trafikKayitAraKatmani } from './src/SunucuIsleri/TrafikIzlemeSunucu';
+import { seoApiRouter, seoGenelRouter } from './src/SunucuIsleri/SeoSunucu';
 
 const app = express();
 
@@ -82,6 +83,8 @@ app.use('/api', paytrSunucu);
 app.use('/api', zamanDamgasiSunucu);
 app.use('/api', apkIndirmeSunucu);
 app.use('/api', trafikIzlemeSunucu);
+app.use('/api', seoApiRouter);
+app.use('/', seoGenelRouter);
 app.use(trafikKayitAraKatmani);
 
 // Vite middleware entegrasyonu (dev ortamı) ve statik dosya sunumu (prodüksiyon ortamı)

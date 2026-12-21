@@ -1,10 +1,12 @@
-import type {
-  AtanabilirMutfakSecenegi,
-  KuryeSecenegi,
-  TopluPayDurumu,
-  TopluSiparisDurumu,
-  TopluSiparisPayi,
-  TopluSiparisTalebi,
+import {
+  mutfakTipiEtiketiAl,
+  type AtanabilirMutfakSecenegi,
+  type KuryeSecenegi,
+  type TopluOdemeDurumu,
+  type TopluPayDurumu,
+  type TopluSiparisDurumu,
+  type TopluSiparisPayi,
+  type TopluSiparisTalebi,
 } from './topluSiparisTipleri';
 
 const GECERLI_DURUMLAR = new Set<TopluSiparisDurumu>([
@@ -31,6 +33,12 @@ function durumNormalizeEt(ham?: unknown): TopluSiparisDurumu {
 function payDurumuNormalizeEt(ham?: unknown): TopluPayDurumu {
   const deger = String(ham || 'ustlenildi').toLowerCase().trim() as TopluPayDurumu;
   return GECERLI_PAY_DURUMLARI.has(deger) ? deger : 'ustlenildi';
+}
+
+function odemeDurumuNormalizeEt(ham?: unknown): TopluOdemeDurumu {
+  const deger = String(ham || 'bekliyor').toLowerCase().trim();
+  if (deger === 'odendi' || deger === 'onaylandi' || deger === 'reddedildi') return deger;
+  return 'bekliyor';
 }
 
 export function hamTalebiCoz(s: Record<string, any>, varsayilanKomisyon = 15): TopluSiparisTalebi {
@@ -82,6 +90,10 @@ export function hamTalebiCoz(s: Record<string, any>, varsayilanKomisyon = 15): T
     teslim_tarihi: String(s.teslim_tarihi || s.hedef_tarih || s.teslimat_tarihi || ''),
     teslim_saati: String(s.teslim_saati || s.teslimat_saati || ''),
     durum: durumNormalizeEt(s.durum),
+    odeme_durumu: odemeDurumuNormalizeEt(s.odeme_durumu ?? s.odemeDurumu),
+    odeme_yontemi: s.odeme_yontemi ? String(s.odeme_yontemi) : undefined,
+    odeme_onay_tarihi: s.odeme_onay_tarihi ? String(s.odeme_onay_tarihi) : undefined,
+    odeme_onaylayan: s.odeme_onaylayan ? String(s.odeme_onaylayan) : undefined,
     musteri_adi: String(s.musteri_adi || s.ad_soyad || 'Kurumsal / Bireysel Müşteri'),
     musteri_telefon: String(s.musteri_telefon || s.telefon || ''),
     teslimat_adresi: adres || 'Afyonkarahisar Merkez',
@@ -94,31 +106,62 @@ export function hamTalebiCoz(s: Record<string, any>, varsayilanKomisyon = 15): T
 }
 
 export function hamPayiCoz(p: Record<string, any>, komisyonOrani = 15): TopluSiparisPayi {
-  const miktar = Math.max(0, Number(p.ustlenilen_miktar ?? p.miktar ?? 0));
+  const hamMiktar = p.alinan_miktar ?? p.ustlenilen_miktar ?? p.miktar ?? 0;
+  let miktar = Math.max(0, Number(hamMiktar || 0));
   const birimFiyat = Math.max(0, Number(p.birim_fiyat ?? p.fiyat ?? 0));
-  const brut =
+  const hamKomisyon =
+    p.komisyon_tutari !== undefined && p.komisyon_tutari !== null
+      ? Math.max(0, Number(p.komisyon_tutari))
+      : null;
+  const hamNet =
+    p.net_hakedis !== undefined && p.net_hakedis !== null
+      ? Math.max(0, Number(p.net_hakedis))
+      : null;
+
+  let brut =
     p.brut_hakedis !== undefined && p.brut_hakedis !== null
       ? Math.max(0, Number(p.brut_hakedis))
-      : Number((miktar * birimFiyat).toFixed(2));
+      : p.toplam_hakedis !== undefined && p.toplam_hakedis !== null
+        ? Math.max(0, Number(p.toplam_hakedis))
+        : Number((miktar * birimFiyat).toFixed(2));
+
+  if (brut <= 0 && (hamKomisyon !== null || hamNet !== null)) {
+    brut = Number(((hamKomisyon || 0) + (hamNet || 0)).toFixed(2));
+  }
+  if (miktar <= 0 && brut > 0 && birimFiyat > 0) {
+    miktar = Number((brut / birimFiyat).toFixed(2));
+  }
+
   const oran =
     p.komisyon_orani !== undefined && p.komisyon_orani !== null
       ? Math.max(0, Math.min(100, Number(p.komisyon_orani)))
       : komisyonOrani;
   const komisyon =
-    p.komisyon_tutari !== undefined && p.komisyon_tutari !== null
-      ? Math.max(0, Number(p.komisyon_tutari))
+    hamKomisyon !== null
+      ? hamKomisyon
       : Number(((brut * oran) / 100).toFixed(2));
   const net =
-    p.net_hakedis !== undefined && p.net_hakedis !== null
-      ? Math.max(0, Number(p.net_hakedis))
+    hamNet !== null
+      ? hamNet
       : Number(Math.max(0, brut - komisyon).toFixed(2));
+
+  const mutfakTipi = String(p.mutfak_tipi || 'ticari_mutfak');
 
   return {
     id: String(p.id || ''),
     talep_id: String(p.talep_id || p.toplu_siparis_id || ''),
+    talep_kodu: p.talep_kodu ? String(p.talep_kodu) : undefined,
     mutfak_id: String(p.mutfak_id || p.sube_id || ''),
     mutfak_adi: String(p.mutfak_adi || p.sube_adi || 'Mutfak / Şube'),
-    mutfak_tipi: String(p.mutfak_tipi || 'ticari_mutfak'),
+    mutfak_tipi: mutfakTipi,
+    mutfak_tipi_etiket: mutfakTipiEtiketiAl(mutfakTipi),
+    mutfak_telefon: p.mutfak_telefon ? String(p.mutfak_telefon) : undefined,
+    mutfak_yetkili: p.mutfak_yetkili ? String(p.mutfak_yetkili) : undefined,
+    mutfak_ilce: p.mutfak_ilce ? String(p.mutfak_ilce) : undefined,
+    mutfak_mahalle: p.mutfak_mahalle ? String(p.mutfak_mahalle) : undefined,
+    mutfak_adres: p.mutfak_adres ? String(p.mutfak_adres) : undefined,
+    olcu_birimi: p.olcu_birimi ? String(p.olcu_birimi) : undefined,
+    standart_onaylandi_mi: Boolean(p.standart_onaylandi_mi),
     ustlenilen_miktar: miktar,
     birim_fiyat: birimFiyat,
     brut_hakedis: brut,
@@ -128,6 +171,60 @@ export function hamPayiCoz(p: Record<string, any>, komisyonOrani = 15): TopluSip
     atayan: p.atayan ? String(p.atayan) : undefined,
     olusturma_tarihi: p.olusturma_tarihi ? String(p.olusturma_tarihi) : undefined,
   };
+}
+
+export function paylaraMutfakDetayEkle(
+  paylar: TopluSiparisPayi[],
+  mutfaklar: Record<string, any>[],
+  subeler: Record<string, any>[]
+): TopluSiparisPayi[] {
+  const mutfakHaritasi = new Map<string, Record<string, any>>();
+  for (const m of mutfaklar || []) {
+    const id = String(m?.id || m?.kimlik || '').trim();
+    if (id) mutfakHaritasi.set(id, m);
+  }
+  const subeHaritasi = new Map<string, Record<string, any>>();
+  for (const s of subeler || []) {
+    const id = String(s?.id || s?.kimlik || '').trim();
+    if (id) subeHaritasi.set(id, s);
+  }
+
+  return paylar.map((pay) => {
+    const sube = subeHaritasi.get(pay.mutfak_id);
+    if (sube) {
+      return {
+        ...pay,
+        mutfak_adi: pay.mutfak_adi || String(sube.ad || 'Gel-Al Şubesi'),
+        mutfak_tipi: 'sube',
+        mutfak_tipi_etiket: 'Gel-Al Şubesi',
+        mutfak_telefon: pay.mutfak_telefon || String(sube.telefon || ''),
+        mutfak_yetkili: pay.mutfak_yetkili || String(sube.yetkili_adi || sube.sorumlu_adi || ''),
+        mutfak_ilce: pay.mutfak_ilce || String(sube.ilce || ''),
+        mutfak_mahalle: pay.mutfak_mahalle || String(sube.mahalle || ''),
+        mutfak_adres: pay.mutfak_adres || String(sube.adres || ''),
+      };
+    }
+
+    const mutfak = mutfakHaritasi.get(pay.mutfak_id);
+    if (mutfak) {
+      const tipHam = String(mutfak.tip || pay.mutfak_tipi || 'ev_mutfagi');
+      return {
+        ...pay,
+        mutfak_adi: pay.mutfak_adi || String(mutfak.mutfak_adi || mutfak.ad || 'Mutfak'),
+        mutfak_tipi: tipHam,
+        mutfak_tipi_etiket: mutfakTipiEtiketiAl(tipHam),
+        mutfak_telefon: pay.mutfak_telefon || String(mutfak.telefon || mutfak.iletisim_telefon || ''),
+        mutfak_yetkili:
+          pay.mutfak_yetkili ||
+          String(mutfak.yetkili_adi || mutfak.sahibi || mutfak.ad_soyad || ''),
+        mutfak_ilce: pay.mutfak_ilce || String(mutfak.ilce || ''),
+        mutfak_mahalle: pay.mutfak_mahalle || String(mutfak.mahalle || ''),
+        mutfak_adres: pay.mutfak_adres || String(mutfak.adres || ''),
+      };
+    }
+
+    return pay;
+  });
 }
 
 export function atanabilirMutfaklariBirlestir(

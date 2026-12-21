@@ -15,7 +15,7 @@ export interface YedeklemeAyarlari {
 export const TABLO_OKUMA_LIMITI = 10000;
 
 /**
- * Canlı MySQL PHP API üzerinde doğrulanmış 39 aktif tablo.
+ * Canlı MySQL PHP API üzerinde tanımlanan 40 aktif tablo.
  * Eski Firebase döneminden kalan tanımsız tablolar (musteriler, kuryeler,
  * odeme_talepleri, kuponlar, yorumlar) çıkarılmıştır.
  */
@@ -59,6 +59,7 @@ export const YEDEKLENECEK_KOLEKSIYONLAR = [
   'ortak_sepet_elemanlari',
   'ortak_sepet_katilimcilari',
   'sepet_elemanlari',
+  'urun_seo_kayitlari',
 ] as const;
 
 const YEREL_YEDEK_AYARLARI_KEY = 'afyon_yedekleme_ayarlari_v2';

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { koleksiyonGetir } from '@/src/veritabani/VeritabaniServisi';
 import {
   topluSiparisKuryeAta,
+  topluSiparisOdemeDurumuGuncelle,
   topluSiparisPayAlIstegi,
   topluSiparisPayDurumuGuncelle,
   topluSiparisTalepGuncelle,
@@ -11,14 +12,16 @@ import {
 import {
   atanabilirMutfaklariBirlestir,
   kuryeListesiniCoz,
+  paylaraMutfakDetayEkle,
 } from './topluSiparisDonusturucu';
-import type {
-  AtanabilirMutfakSecenegi,
-  KuryeSecenegi,
-  TopluPayDurumu,
-  TopluSiparisPayi,
-  TopluSiparisTalebi,
-  TopluTalepGuncellemeVerisi,
+import {
+  topluOdemeOnayliMi,
+  type AtanabilirMutfakSecenegi,
+  type KuryeSecenegi,
+  type TopluPayDurumu,
+  type TopluSiparisPayi,
+  type TopluSiparisTalebi,
+  type TopluTalepGuncellemeVerisi,
 } from './topluSiparisTipleri';
 
 export function useCanliTopluSiparisler(varsayilanKomisyon = 15) {
@@ -39,7 +42,7 @@ export function useCanliTopluSiparisler(varsayilanKomisyon = 15) {
         koleksiyonGetir<Record<string, any>>('kullanicilar').catch(() => []),
       ]);
       setTalepler(topluSonuc.talepler);
-      setPaylar(topluSonuc.paylar);
+      setPaylar(paylaraMutfakDetayEkle(topluSonuc.paylar, mutfaklar, subeler));
       setAtanabilirMutfaklar(atanabilirMutfaklariBirlestir(mutfaklar, subeler));
       setKuryeler(kuryeListesiniCoz(kullanicilar));
       setHata(topluSonuc.hataOlustu ? 'Toplu sipariş verileri MySQL API üzerinden alınamadı.' : null);
@@ -84,13 +87,34 @@ export function useCanliTopluSiparisler(varsayilanKomisyon = 15) {
     return sonuc;
   };
 
+  const odemeOnayiDegistir = async (talepId: string, onayliMi: boolean) => {
+    const ok = await topluSiparisOdemeDurumuGuncelle(talepId, onayliMi);
+    if (ok) await verileriYukle(true);
+    return ok;
+  };
+
   const talepBilgisiGuncelle = async (talepId: string, bilgi: TopluTalepGuncellemeVerisi) => {
+    const hedefTalep = talepler.find((t) => t.id === talepId);
+    if (
+      hedefTalep &&
+      !topluOdemeOnayliMi(hedefTalep.odeme_durumu) &&
+      (bilgi.durum === 'uretimde' || bilgi.durum === 'teslim_edildi')
+    ) {
+      return false;
+    }
     const ok = await topluSiparisTalepGuncelle(talepId, bilgi);
     if (ok) await verileriYukle(true);
     return ok;
   };
 
   const payDurumuGuncelle = async (payId: string, yeniDurum: TopluPayDurumu) => {
+    const hedefPay = paylar.find((p) => p.id === payId);
+    if (hedefPay && yeniDurum !== 'ustlenildi') {
+      const parentTalep = talepler.find((t) => t.id === hedefPay.talep_id);
+      if (parentTalep && !topluOdemeOnayliMi(parentTalep.odeme_durumu)) {
+        return false;
+      }
+    }
     const ok = await topluSiparisPayDurumuGuncelle(payId, yeniDurum);
     if (ok) await verileriYukle(true);
     return ok;
@@ -103,6 +127,10 @@ export function useCanliTopluSiparisler(varsayilanKomisyon = 15) {
   };
 
   const teslimiTamamla = async (talepId: string) => {
+    const hedefTalep = talepler.find((t) => t.id === talepId);
+    if (hedefTalep && !topluOdemeOnayliMi(hedefTalep.odeme_durumu)) {
+      return false;
+    }
     const payIdleri = (paylarHaritasi.get(talepId) || []).map((p) => p.id);
     const ok = await topluSiparisTeslimTamamla(talepId, payIdleri);
     if (ok) await verileriYukle(true);
@@ -118,6 +146,7 @@ export function useCanliTopluSiparisler(varsayilanKomisyon = 15) {
     hata,
     yenile: () => verileriYukle(false),
     eksikMiktariAta,
+    odemeOnayiDegistir,
     talepBilgisiGuncelle,
     payDurumuGuncelle,
     kuryeAta,

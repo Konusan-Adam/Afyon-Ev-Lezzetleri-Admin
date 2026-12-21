@@ -47,6 +47,22 @@ interface PatronBildirimKutusuProps {
   onSekmeSec?: (sekme: string, hedef?: BildirimYonlendirmeHedefi) => void;
 }
 
+function bildirimSaatiGetir(b: PatronBildirimi): string {
+  const hamTarih = String(b.tarihSaat || '').trim();
+  if (hamTarih) {
+    const parcalar = hamTarih.split(' ');
+    return parcalar[1] || hamTarih;
+  }
+  const iso = String(b.olusturma_tarihi || '').trim();
+  if (iso) {
+    const d = new Date(iso);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+  }
+  return '--:--';
+}
+
 export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({ 
   acikMi, 
   onKapat,
@@ -358,7 +374,7 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <h5 className="font-bold text-xs text-white truncate">{b.baslik}</h5>
                   <span className="text-[10px] text-purple-400 shrink-0 font-mono">
-                    {b.tarihSaat.split(' ')[1] || b.tarihSaat}
+                    {bildirimSaatiGetir(b)}
                   </span>
                 </div>
                 <p className="text-[11px] text-purple-200/80 mt-1 leading-snug">{b.detay}</p>

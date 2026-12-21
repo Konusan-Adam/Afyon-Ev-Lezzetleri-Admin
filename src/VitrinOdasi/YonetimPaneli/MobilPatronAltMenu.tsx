@@ -17,6 +17,7 @@ export type MobilAnaSekmeKimligi =
   | 'trafik_analiz'
   | 'hukuki_delil'
   | 'sistem_bildirimleri'
+  | 'seo_merkezi'
   | 'sistem_ayarlari'
   | 'lezzet_danismani';
 

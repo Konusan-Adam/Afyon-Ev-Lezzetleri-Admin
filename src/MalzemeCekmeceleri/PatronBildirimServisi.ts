@@ -32,11 +32,41 @@ export interface PatronBildirimi {
   baslik: string;
   detay: string;
   tarihSaat: string;
+  olusturma_tarihi?: string;
   okundu_mu: boolean;
   ilgiliKimlik?: string;
   talep_kodu?: string;
   hedefSekme?: string;
   subeId?: string;
+}
+
+function bildirimZamanMetniOlustur(ham: Record<string, any>): string {
+  const hazir = String(ham.tarihSaat || '').trim();
+  if (hazir) return hazir;
+  const iso = String(ham.olusturma_tarihi || ham.tarih || '').trim();
+  if (iso) {
+    const d = new Date(iso);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleString('tr-TR');
+    }
+    return iso;
+  }
+  return new Date().toLocaleString('tr-TR');
+}
+
+export function patronBildirimiNormalizeEt(ham: any): PatronBildirimi | null {
+  if (!ham || typeof ham !== 'object') return null;
+  const id = String(ham.id || '').trim();
+  if (!id) return null;
+  return {
+    ...ham,
+    id,
+    tur: (ham.tur || 'genel') as PatronBildirimTuru,
+    baslik: String(ham.baslik || 'Yeni Bildirim'),
+    detay: String(ham.detay || ham.mesaj || ''),
+    tarihSaat: bildirimZamanMetniOlustur(ham),
+    okundu_mu: Boolean(ham.okundu_mu),
+  };
 }
 
 const YEREL_PATRON_BILDIRIMLERI_KEY = 'afyon_patron_canli_bildirimler_v1';
@@ -170,7 +200,12 @@ export const patronBildirimleriniGetir = (): PatronBildirimi[] => {
   try {
     const kayitli = localStorage.getItem(YEREL_PATRON_BILDIRIMLERI_KEY);
     if (kayitli) {
-      return JSON.parse(kayitli);
+      const dizi = JSON.parse(kayitli);
+      if (Array.isArray(dizi)) {
+        return dizi
+          .map(patronBildirimiNormalizeEt)
+          .filter((b): b is PatronBildirimi => Boolean(b));
+      }
     }
   } catch {}
   
@@ -299,7 +334,10 @@ export function usePatronBildirimleri() {
         (fbBildirimler) => {
           if (!aktif) return;
           if (fbBildirimler && Array.isArray(fbBildirimler)) {
-            const sirali = [...fbBildirimler].sort((a, b) => (b.id > a.id ? 1 : -1));
+            const sirali = fbBildirimler
+              .map(patronBildirimiNormalizeEt)
+              .filter((b): b is PatronBildirimi => Boolean(b))
+              .sort((a, b) => (b.id > a.id ? 1 : -1));
 
             // İlk yükleme sonrası gelen GERÇEK YENİ bildirim varsa tek sefer zil çal ve masaüstüne bildir
             if (ilkBildirimYuklemesiTamamlandi) {

@@ -62,9 +62,11 @@ export async function topluSiparisPayAlIstegi(param: {
         mutfak_id: param.mutfakId,
         mutfak_adi: param.mutfakAdi,
         mutfak_tipi: param.mutfakTipi,
+        alinan_miktar: param.miktar,
         miktar: param.miktar,
         ustlenilen_miktar: param.miktar,
         birim_fiyat: param.birimFiyat,
+        standart_onaylandi_mi: true,
         atayan: 'patron',
       }),
     });
@@ -101,6 +103,25 @@ export async function topluSiparisTalepGuncelle(
       komisyon_orani: guncelleme.komisyon_orani,
       notlar: guncelleme.notlar,
       guncellenme_tarihi: new Date().toISOString(),
+    },
+    true
+  );
+}
+
+export async function topluSiparisOdemeDurumuGuncelle(
+  talepId: string,
+  onayliMi: boolean,
+  onaylayan = 'Patron'
+): Promise<boolean> {
+  const simdi = new Date().toISOString();
+  return mariaDbBelgeKaydet(
+    'toplu_siparis_talepleri',
+    talepId,
+    {
+      odeme_durumu: onayliMi ? 'onaylandi' : 'bekliyor',
+      odeme_onay_tarihi: onayliMi ? simdi : '',
+      odeme_onaylayan: onayliMi ? onaylayan : '',
+      guncellenme_tarihi: simdi,
     },
     true
   );
