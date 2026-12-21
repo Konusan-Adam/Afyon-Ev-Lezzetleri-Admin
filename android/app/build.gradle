@@ -10,8 +10,8 @@ android {
         applicationId "com.afyonevlezzetleri.admin"
         minSdk 24
         targetSdk 34
-        versionCode 10092
-        versionName "1.0.92"
+        versionCode 10094
+        versionName "1.0.94"
     }
 
     buildTypes {

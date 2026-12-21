@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
+  Sparkles,
+  Power,
+} from 'lucide-react';
 import {
   aiIleUrunSeoUret,
   botlaraHaberVerApi,
@@ -7,46 +13,61 @@ import {
   seoKaydiKaydet,
   useCanliSeoMerkezi,
 } from '@/src/MalzemeCekmeceleri/Seo/seoServisi';
+import { otopilotTekTurCalistir } from '@/src/MalzemeCekmeceleri/Seo/useSeoOtopilot';
 import type {
   SeoAyarlari,
-  SeoDurumu,
   SeoUrunBirlesimi,
   UrunSeoKaydi,
 } from '@/src/MalzemeCekmeceleri/Seo/seoTipleri';
 import { guvenliUrlDogrula, turkceSlugOlustur } from '@/src/MalzemeCekmeceleri/Seo/seoYardimcisi';
-import { SeoUrunListesiKarti } from './SeoUrunListesiKarti';
+import {
+  SeoUrunListesiKarti,
+  type SeoListeFiltresi,
+} from './SeoUrunListesiKarti';
 import { SeoOnizlemeVeDuzenlePaneli } from './SeoOnizlemeVeDuzenlePaneli';
+import { SeoBotGunlukKarti } from './SeoBotGunlukKarti';
 import { SeoAyarlarKarti } from './SeoAyarlarKarti';
 import { SeoAjanKomutlariKarti } from './SeoAjanKomutlariKarti';
 
-type SeoAltSekme = 'urunler' | 'ayarlar' | 'komutlar';
+type SeoAltSekme = 'onizleme' | 'botlar' | 'ayarlar';
 
 const ALT_SEKMELER: { id: SeoAltSekme; etiket: string }[] = [
-  { id: 'urunler', etiket: 'Ürünler & Önizleme' },
-  { id: 'ayarlar', etiket: 'Ayarlar & Bot Daveti' },
-  { id: 'komutlar', etiket: 'Ajan Komutları' },
+  { id: 'onizleme', etiket: 'Önizleme & Kontrol' },
+  { id: 'botlar', etiket: 'Bot Karşılama & Günlük' },
+  { id: 'ayarlar', etiket: 'Ayarlar & Ajanlar' },
 ];
 
-export const SeoMerkezi: React.FC = () => {
+interface SeoMerkeziProps {
+  otopilotDurumu?: 'bekliyor' | 'calisiyor' | 'duraklatildi';
+  otopilotSonOzet?: string;
+}
+
+export const SeoMerkezi: React.FC<SeoMerkeziProps> = ({
+  otopilotDurumu = 'bekliyor',
+  otopilotSonOzet = '',
+}) => {
   const {
     urunBirlesimleri,
     ayarlar,
+    botZiyaretleri,
     yukleniyor,
     hata,
     tabloUyarisi,
     yenile,
+    sessizYenile,
     yerelKaydiGuncelle,
     yerelAyarlariGuncelle,
+    botKayitlariniYenile,
   } = useCanliSeoMerkezi();
 
-  const [altSekme, setAltSekme] = useState<SeoAltSekme>('urunler');
+  const [altSekme, setAltSekme] = useState<SeoAltSekme>('onizleme');
   const [seciliUrunId, setSeciliUrunId] = useState<string | null>(null);
   const [arama, setArama] = useState('');
-  const [filtre, setFiltre] = useState<'tumu' | SeoDurumu>('tumu');
+  const [filtre, setFiltre] = useState<SeoListeFiltresi>('tumu');
   const [aiYukleniyor, setAiYukleniyor] = useState(false);
   const [kaydetYukleniyor, setKaydetYukleniyor] = useState(false);
   const [botYukleniyor, setBotYukleniyor] = useState(false);
-  const [topluIslemYukleniyor, setTopluIslemYukleniyor] = useState(false);
+  const [otopilotTuruYukleniyor, setOtopilotTuruYukleniyor] = useState(false);
   const [ayarKaydediliyor, setAyarKaydediliyor] = useState(false);
   const [bildirim, setBildirim] = useState<{ tip: 'basari' | 'hata'; metin: string } | null>(null);
 
@@ -56,6 +77,14 @@ export const SeoMerkezi: React.FC = () => {
     }
   }, [seciliUrunId, urunBirlesimleri]);
 
+  useEffect(() => {
+    const otopilotTamamlandi = () => {
+      void sessizYenile();
+    };
+    window.addEventListener('afyon_seo_otopilot_olayi', otopilotTamamlandi);
+    return () => window.removeEventListener('afyon_seo_otopilot_olayi', otopilotTamamlandi);
+  }, [sessizYenile]);
+
   const seciliOge = useMemo(
     () => urunBirlesimleri.find((o) => o.urun.id === seciliUrunId) || null,
     [urunBirlesimleri, seciliUrunId]
@@ -63,16 +92,19 @@ export const SeoMerkezi: React.FC = () => {
 
   const istatistikler = useMemo(() => {
     const toplam = urunBirlesimleri.length;
-    const hazir = urunBirlesimleri.filter((o) => o.puanSonucu.durum === 'hazir').length;
-    const bildirildi = urunBirlesimleri.filter((o) => o.puanSonucu.durum === 'bildirildi').length;
-    const eksik = urunBirlesimleri.filter((o) => o.puanSonucu.durum === 'eksik').length;
+    const hazirVeyaBildirildi = urunBirlesimleri.filter(
+      (o) => !o.otomatikGuncellemeGerekliMi
+    ).length;
+    const siraBekleyen = urunBirlesimleri.filter(
+      (o) => o.otomatikGuncellemeGerekliMi
+    ).length;
     const ortPuan =
       toplam > 0
         ? Math.round(
             urunBirlesimleri.reduce((t, o) => t + o.puanSonucu.puan, 0) / toplam
           )
         : 0;
-    return { toplam, hazir, bildirildi, eksik, ortPuan };
+    return { toplam, hazirVeyaBildirildi, siraBekleyen, ortPuan };
   }, [urunBirlesimleri]);
 
   const tekUrunAiUret = async (oge: SeoUrunBirlesimi) => {
@@ -85,7 +117,7 @@ export const SeoMerkezi: React.FC = () => {
       );
       yerelKaydiGuncelle(kayitli);
 
-      let mesaj = `"${oge.urun.baslik}" için yapay zeka SEO paketi hazırlandı.`;
+      let mesaj = `"${oge.urun.baslik}" için yapay zeka SEO paketi güncellendi.`;
       if (ayarlar.otomatik_bot_davet_aktif && ayarlar.indexnow_anahtari) {
         const siteUrl = guvenliUrlDogrula(ayarlar.site_url);
         const url = `${siteUrl}/urun-seo/${encodeURIComponent(kayitli.slug)}`;
@@ -118,7 +150,12 @@ export const SeoMerkezi: React.FC = () => {
     try {
       const kayitli = await seoKaydiKaydet(oge.urun, oge.mutfak, kayit, ayarlar);
       yerelKaydiGuncelle(kayitli);
-      setBildirim({ tip: 'basari', metin: `"${oge.urun.baslik}" SEO ayarları kaydedildi.` });
+      setBildirim({
+        tip: 'basari',
+        metin: kayit.kilitli_mi
+          ? `"${oge.urun.baslik}" kilitlendi — otopilot artık bu ürüne dokunmaz.`
+          : `"${oge.urun.baslik}" SEO ayarları kaydedildi.`,
+      });
     } catch (err: unknown) {
       yerelKaydiGuncelle(kayit);
       setBildirim({
@@ -162,48 +199,49 @@ export const SeoMerkezi: React.FC = () => {
     }
   };
 
-  const topluEksikleriUret = async () => {
-    const eksikler = urunBirlesimleri
-      .filter((o) => o.puanSonucu.durum === 'eksik' && !o.kayit?.kilitli_mi)
-      .slice(0, 10);
-
-    if (eksikler.length === 0) return;
-
-    setTopluIslemYukleniyor(true);
+  const otopilotuSimdiCalistir = async () => {
+    setOtopilotTuruYukleniyor(true);
     setBildirim(null);
-    let basarili = 0;
-    let sonHata = '';
-
-    for (const oge of eksikler) {
-      try {
-        const uretilen = await aiIleUrunSeoUret(oge.urun, oge.mutfak, ayarlar);
-        const kayitli = await seoKaydiKaydet(oge.urun, oge.mutfak, uretilen, ayarlar).catch(
-          () => uretilen
-        );
-        yerelKaydiGuncelle(kayitli);
-        basarili += 1;
-      } catch (err: unknown) {
-        sonHata = err instanceof Error ? err.message : 'Bilinmeyen hata';
-        break;
-      }
-    }
-
-    setTopluIslemYukleniyor(false);
-    if (basarili > 0) {
-      setBildirim({
-        tip: sonHata ? 'hata' : 'basari',
-        metin: sonHata
-          ? `${basarili} ürün üretildi, sonra durdu: ${sonHata}`
-          : `${basarili} ürün için yapay zeka SEO paketi oluşturuldu.`,
+    try {
+      const sonuc = await otopilotTekTurCalistir({
+        maksUrun: 5,
+        onKayitHazir: (kayit) => yerelKaydiGuncelle(kayit),
       });
-    } else {
-      setBildirim({ tip: 'hata', metin: sonHata || 'Toplu SEO üretimi tamamlanamadı.' });
+      await sessizYenile();
+      if (sonuc.sonHata) {
+        setBildirim({
+          tip: 'hata',
+          metin:
+            sonuc.islenenSayisi > 0
+              ? `${sonuc.islenenSayisi} ürün güncellendi, sonra duraklatıldı: ${sonuc.sonHata}`
+              : sonuc.sonHata,
+        });
+      } else if (sonuc.islenenSayisi === 0) {
+        setBildirim({
+          tip: 'basari',
+          metin: 'Tüm ürünler güncel — bekleyen yeni veya değişmiş ürün bulunmadı.',
+        });
+      } else {
+        setBildirim({
+          tip: 'basari',
+          metin: `${sonuc.islenenSayisi} ürün otopilot tarafından Google uyumlu hale getirildi${
+            sonuc.bildirilenSayisi > 0 ? ' ve botlara bildirildi' : ''
+          }.`,
+        });
+      }
+    } catch (err: unknown) {
+      setBildirim({
+        tip: 'hata',
+        metin: err instanceof Error ? err.message : 'Otopilot taraması tamamlanamadı.',
+      });
+    } finally {
+      setOtopilotTuruYukleniyor(false);
     }
   };
 
   const topluBotlaraBildir = async () => {
     if (urunBirlesimleri.length === 0) return;
-    setTopluIslemYukleniyor(true);
+    setOtopilotTuruYukleniyor(true);
     setBildirim(null);
     try {
       const siteUrl = guvenliUrlDogrula(ayarlar.site_url);
@@ -220,7 +258,7 @@ export const SeoMerkezi: React.FC = () => {
         metin: err instanceof Error ? err.message : 'Toplu bot bildirimi gönderilemedi.',
       });
     } finally {
-      setTopluIslemYukleniyor(false);
+      setOtopilotTuruYukleniyor(false);
     }
   };
 
@@ -245,6 +283,17 @@ export const SeoMerkezi: React.FC = () => {
     }
   };
 
+  const otopilotAnahtariDegistir = () => {
+    const yeniMod = !ayarlar.otomatik_ai_aktif;
+    void ayarlariKaydet({
+      ...ayarlar,
+      otomatik_ai_aktif: yeniMod,
+      otomatik_bot_davet_aktif: yeniMod ? true : ayarlar.otomatik_bot_davet_aktif,
+    });
+  };
+
+  const calisiyorMu = otopilotTuruYukleniyor || otopilotDurumu === 'calisiyor';
+
   return (
     <div className="space-y-4">
       {/* Özet Satırı */}
@@ -256,6 +305,13 @@ export const SeoMerkezi: React.FC = () => {
           </div>
         </div>
         <div className="rounded-2xl bg-[#1A0A1D] border border-[#3E1646] p-4">
+          <div className="text-[11px] text-gray-400">Otopilot Senkron</div>
+          <div className="text-2xl font-extrabold text-emerald-300 tabular-nums mt-1">
+            {istatistikler.hazirVeyaBildirildi}
+            <span className="text-sm text-gray-400 font-normal">/{istatistikler.toplam}</span>
+          </div>
+        </div>
+        <div className="rounded-2xl bg-[#1A0A1D] border border-[#3E1646] p-4">
           <div className="text-[11px] text-gray-400">Ortalama SEO Puanı</div>
           <div className="text-2xl font-extrabold text-amber-300 tabular-nums mt-1">
             {istatistikler.ortPuan}
@@ -263,16 +319,64 @@ export const SeoMerkezi: React.FC = () => {
           </div>
         </div>
         <div className="rounded-2xl bg-[#1A0A1D] border border-[#3E1646] p-4">
-          <div className="text-[11px] text-gray-400">Hazır / Bildirilen</div>
-          <div className="text-2xl font-extrabold text-emerald-300 tabular-nums mt-1">
-            {istatistikler.hazir + istatistikler.bildirildi}
+          <div className="text-[11px] text-gray-400">Bot Karşılama</div>
+          <div className="text-2xl font-extrabold text-white tabular-nums mt-1">
+            {botZiyaretleri.length}
           </div>
         </div>
-        <div className="rounded-2xl bg-[#1A0A1D] border border-[#3E1646] p-4">
-          <div className="text-[11px] text-gray-400">SEO Eksik</div>
-          <div className="text-2xl font-extrabold text-rose-300 tabular-nums mt-1">
-            {istatistikler.eksik}
+      </section>
+
+      {/* Tam Otomatik SEO Otopilot Kontrol Şeridi */}
+      <section className="rounded-2xl bg-[#1A0A1D] border border-[#3E1646] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="text-sm font-bold text-white flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+            <span>
+              Tam Otomatik SEO Otopilotu:{' '}
+              <span className={ayarlar.otomatik_ai_aktif ? 'text-emerald-300' : 'text-gray-400'}>
+                {ayarlar.otomatik_ai_aktif ? 'Aktif' : 'Kapalı'}
+              </span>
+            </span>
           </div>
+          <p className="text-xs text-gray-400 leading-relaxed">
+            {otopilotDurumu === 'calisiyor'
+              ? 'Arka planda yeni veya değişen ürünler Google standartlarına göre düzenleniyor...'
+              : istatistikler.siraBekleyen > 0
+                ? `${istatistikler.siraBekleyen} ürün sırada bekliyor. Yeni yemek veya fiyat değişikliği olduğunda el değmeden hazırlanır ve botlara bildirilir.`
+                : otopilotSonOzet ||
+                  'Tüm açık ürünler güncel. Yeni yemek eklendiğinde el değmeden hazırlanıp Google ve yapay zeka botlarına sunulur.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={otopilotAnahtariDegistir}
+            disabled={ayarKaydediliyor}
+            className={`h-9 px-3.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              ayarlar.otomatik_ai_aktif
+                ? 'bg-emerald-950/60 text-emerald-200 border-emerald-700/60'
+                : 'bg-[#130713] text-gray-300 border-[#3E1646]'
+            }`}
+          >
+            <Power className="w-3.5 h-3.5" />
+            <span>{ayarlar.otomatik_ai_aktif ? 'Otopilotu Durdur' : 'Otopilotu Aç'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void otopilotuSimdiCalistir()}
+            disabled={calisiyorMu}
+            className="h-9 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-purple-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>
+              {calisiyorMu
+                ? 'Taranıyor...'
+                : istatistikler.siraBekleyen > 0
+                  ? `Şimdi Tara (${istatistikler.siraBekleyen})`
+                  : 'Şimdi Tara'}
+            </span>
+          </button>
         </div>
       </section>
 
@@ -340,8 +444,8 @@ export const SeoMerkezi: React.FC = () => {
         </div>
       )}
 
-      {/* İçerik */}
-      {altSekme === 'urunler' && (
+      {/* Sekme İçerikleri */}
+      {altSekme === 'onizleme' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
           <div className="xl:col-span-4 min-w-0">
             <SeoUrunListesiKarti
@@ -349,11 +453,11 @@ export const SeoMerkezi: React.FC = () => {
               seciliUrunId={seciliUrunId}
               arama={arama}
               filtre={filtre}
-              topluIslemYukleniyor={topluIslemYukleniyor}
+              otopilotCalisiyorMu={calisiyorMu}
               onAramaDegistir={setArama}
               onFiltreDegistir={setFiltre}
               onUrunSec={setSeciliUrunId}
-              onTopluAiUret={() => void topluEksikleriUret()}
+              onOtopilotSimdiCalistir={() => void otopilotuSimdiCalistir()}
               onTopluBotBildir={() => void topluBotlaraBildir()}
             />
           </div>
@@ -372,15 +476,23 @@ export const SeoMerkezi: React.FC = () => {
         </div>
       )}
 
-      {altSekme === 'ayarlar' && (
-        <SeoAyarlarKarti
-          ayarlar={ayarlar}
-          kaydediliyor={ayarKaydediliyor}
-          onKaydet={(yeni) => void ayarlariKaydet(yeni)}
+      {altSekme === 'botlar' && (
+        <SeoBotGunlukKarti
+          botZiyaretleri={botZiyaretleri}
+          onBotKayitlariniYenile={botKayitlariniYenile}
         />
       )}
 
-      {altSekme === 'komutlar' && <SeoAjanKomutlariKarti />}
+      {altSekme === 'ayarlar' && (
+        <div className="space-y-4">
+          <SeoAyarlarKarti
+            ayarlar={ayarlar}
+            kaydediliyor={ayarKaydediliyor}
+            onKaydet={(yeni) => void ayarlariKaydet(yeni)}
+          />
+          <SeoAjanKomutlariKarti />
+        </div>
+      )}
     </div>
   );
 };

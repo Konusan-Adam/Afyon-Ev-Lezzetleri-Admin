@@ -157,13 +157,15 @@ export async function geminiIleSeoUret(girdi: SeoUretimGirdisi): Promise<SeoUret
 Görevin: Verilen yemek veya tatlı bilgisini hem Google Arama hem de yapay zeka arama motorlarının (AI Overviews, ChatGPT Search, Perplexity) en iyi anlayacağı ve üst sıraya taşıyacağı gerçekçi, özgün ve iştah açıcı bir Türkçe SEO paketine dönüştürmek.
 
 Kurallar:
-- Yalnızca verilen ürün ve mutfak bilgilerine sadık kal; uydurma sertifika, ödül, indirim veya sahte yorum yazma.
+- Ürün ve ana marka ("${markaAdi}") odaklı yaz. Bireysel mutfak, usta veya satıcı isimlerini ASLA başlıkta, açıklamada, hikayede, slug'da veya SSS'de geçirme.
+- Yalnızca verilen ürün ve marka bilgilerine sadık kal; uydurma sertifika, ödül, indirim veya sahte yorum yazma.
 - Şehir ve yerel bağlam olarak "${sehir}" vurgusunu doğal biçimde kullan.
 - "seo_baslik" 35-58 karakter arasında, "seo_aciklama" 125-158 karakter arasında olsun.
-- "hikaye" kısmında ürünü arama motoru botuna bir usta şef gibi sade, bilgilendirici ve zengin Türkçe ile tanıt.
+- "hikaye" kısmında ürünü arama motoru botuna "${markaAdi}" standartlarında hazırlanan geleneksel bir lezzet gibi sade, bilgilendirici ve zengin Türkçe ile tanıt.
 - "sss" dizisinde tam 3 adet yararlı ve dürüst soru-cevap ver.`;
 
-  const kullaniciMesaji = `Ürün Adı: ${urun.baslik}
+  const kullaniciMesaji = `Marka: ${markaAdi}
+Ürün Adı: ${urun.baslik}
 Kategori: ${urun.kategori || 'Ev Yemekleri'}${urun.alt_kategori ? ` / ${urun.alt_kategori}` : ''}
 Açıklama: ${urun.aciklama || 'Belirtilmemiş'}
 Fiyat: ${Number(urun.fiyat || 0).toFixed(2)} TL / ${urun.birim || 'Porsiyon'}
@@ -171,9 +173,7 @@ Malzemeler: ${malzemeMetni}
 Alerjenler: ${alerjenMetni}
 Kalori Bilgisi: ${urun.kalori_bilgisi || 'Belirtilmemiş'}
 Stok Durumu: ${urun.stokta_var_mi === false ? 'Şu an tükendi' : 'Siparişe açık / stokta'}
-Mutfak: ${mutfak?.ad || markaAdi}
-İlçe / Mahalle: ${[mutfak?.ilce, mutfak?.mahalle].filter(Boolean).join(', ') || sehir}
-Mutfak Notu: ${mutfak?.aciklama || 'Yerel ev mutfağı'}`;
+Hizmet Bölgesi: ${[mutfak?.ilce, mutfak?.mahalle].filter(Boolean).join(', ') || sehir}`;
 
   let yanit: { output_text?: string };
   try {

@@ -58,6 +58,7 @@ import { MobilPatronAltMenu, type MobilAnaSekmeKimligi } from './MobilPatronAltM
 import { ApkGuncellemeUyarisi } from '../Bilesenler/Android/ApkGuncellemeUyarisi';
 import { uygulamaSurumuGetir } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
 import { useYonetimTrafikIzleyici } from '@/src/MalzemeCekmeceleri/Trafik/useYonetimTrafikIzleyici';
+import { useSeoOtopilot } from '@/src/MalzemeCekmeceleri/Seo/useSeoOtopilot';
 import paketBilgisi from '@/package.json';
 
 type YonetimSekmesi = MobilAnaSekmeKimligi;
@@ -77,6 +78,7 @@ export const YonetimPaneli: React.FC = () => {
   const { bekleyenSayisi: bekleyenCokluMenuSayisi } = useCanliCokluMenuler();
   const { yeniSayisi: yeniKacirilanSayisi } = useCanliKacirilanSiparisler();
   const { sesAktifMi, sesiEtkinlestir } = usePatronCanliAlarmMerkezi();
+  const { otopilotDurumu, sonOzet: otopilotSonOzet } = useSeoOtopilot(true);
 
   const bekleyenHakedisSayisi = talepler.filter(t => t.durum === 'beklemede').length;
   const [bildirimKutusuAcik, setBildirimKutusuAcik] = useState(false);
@@ -467,7 +469,12 @@ export const YonetimPaneli: React.FC = () => {
           {aktifSekme === 'trafik_analiz' && <YonetimTrafikIzleme />}
           {aktifSekme === 'hukuki_delil' && <HukukVeZamanDamgasiMasasi />}
           {aktifSekme === 'sistem_bildirimleri' && <SistemBildirimleriMerkezi />}
-          {aktifSekme === 'seo_merkezi' && <SeoMerkezi />}
+          {aktifSekme === 'seo_merkezi' && (
+            <SeoMerkezi
+              otopilotDurumu={otopilotDurumu}
+              otopilotSonOzet={otopilotSonOzet}
+            />
+          )}
           {aktifSekme === 'sistem_ayarlari' && <YonetimSistemBirlesik />}
           {aktifSekme === 'lezzet_danismani' && <YonetimLezzetDanismani />}
         </main>

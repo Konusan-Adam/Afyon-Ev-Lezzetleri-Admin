@@ -8,12 +8,14 @@ import type { MutfakTipi, YemekTipi } from '@/src/veritabani/VeriTipleri';
 import { yetkiliFetch } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import type {
   BotBildirimSonucu,
+  BotKarsilamaKaydi,
   SeoAyarlari,
   SeoUrunBirlesimi,
   UrunSeoKaydi,
 } from './seoTipleri';
 import {
   malzemeleriDiziyeCevir,
+  seoImzaOlustur,
   seoPuanHesapla,
   turkceSlugOlustur,
   urunJsonLdOlustur,
@@ -24,7 +26,7 @@ export const SEO_KOLEKSIYON_ADI = 'urun_seo_kayitlari';
 export const SEO_AYAR_KOLEKSIYON = 'genel_ayarlar';
 export const SEO_AYAR_BELGE_ID = 'seo_ayarlari';
 
-function seoKaydiDuzelt(ham: Record<string, unknown>, id: string): UrunSeoKaydi {
+export function seoKaydiDuzelt(ham: Record<string, unknown>, id: string): UrunSeoKaydi {
   const anahtarKelimeler = Array.isArray(ham.anahtar_kelimeler)
     ? ham.anahtar_kelimeler.map((x) => String(x || '').trim()).filter(Boolean)
     : typeof ham.anahtar_kelimeler === 'string'
@@ -67,6 +69,7 @@ function seoKaydiDuzelt(ham: Record<string, unknown>, id: string): UrunSeoKaydi 
       ham.json_ld && typeof ham.json_ld === 'object'
         ? (ham.json_ld as Record<string, unknown>)
         : undefined,
+    kaynak_imza: ham.kaynak_imza ? String(ham.kaynak_imza) : undefined,
     otomatik_durum,
     kilitli_mi: Boolean(ham.kilitli_mi || otomatik_durum === 'kilitli'),
     puan: typeof ham.puan === 'number' ? ham.puan : undefined,
@@ -97,6 +100,17 @@ export async function seoOnbelleginiEsitle(param: {
   }
 }
 
+export async function botKarsilamaKayitlariniGetir(): Promise<BotKarsilamaKaydi[]> {
+  try {
+    const yanit = await yetkiliFetch('/api/seo/bot-kayitlari');
+    if (!yanit.ok) return [];
+    const veri = await yanit.json().catch(() => null);
+    return Array.isArray(veri?.kayitlar) ? (veri.kayitlar as BotKarsilamaKaydi[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function seoKaydiKaydet(
   urun: YemekTipi,
   mutfak: MutfakTipi | undefined,
@@ -114,8 +128,9 @@ export async function seoKaydiKaydet(
     urun_id: urun.id,
     mutfak_id: urun.mutfak_id || kayit.mutfak_id || '',
     urun_baslik: urun.baslik,
-    mutfak_adi: mutfak?.mutfak_adi || mutfak?.ad || kayit.mutfak_adi,
+    mutfak_adi: ayarlar.marka_adi,
     slug: temizSlug,
+    kaynak_imza: kayit.kaynak_imza || seoImzaOlustur(urun, mutfak),
     guncelleme_tarihi: simdi,
   };
   hazirKayit.json_ld = urunJsonLdOlustur(urun, mutfak, hazirKayit, ayarlar);
@@ -161,10 +176,8 @@ export async function aiIleUrunSeoUret(
       mutfak: mutfak
         ? {
             id: mutfak.id,
-            ad: mutfak.mutfak_adi || mutfak.ad,
             ilce: mutfak.ilce || ayarlar.sehir_etiketi,
             mahalle: mutfak.mahalle || '',
-            aciklama: mutfak.aciklama || '',
           }
         : undefined,
       ayarlar: {
@@ -182,20 +195,19 @@ export async function aiIleUrunSeoUret(
     );
   }
 
-  const uretilen = seoKaydiDuzelt(
+  return seoKaydiDuzelt(
     {
       ...veri.seo,
       id: urun.id,
       urun_id: urun.id,
       mutfak_id: urun.mutfak_id,
+      kaynak_imza: seoImzaOlustur(urun, mutfak),
       otomatik_durum: 'otomatik',
       kilitli_mi: false,
       son_ai_tarihi: new Date().toISOString(),
     },
     urun.id
   );
-
-  return uretilen;
 }
 
 export async function botlaraHaberVerApi(
@@ -226,19 +238,21 @@ export function useCanliSeoMerkezi() {
   const [mutfaklar, setMutfaklar] = useState<MutfakTipi[]>([]);
   const [seoHaritasi, setSeoHaritasi] = useState<Record<string, UrunSeoKaydi>>({});
   const [ayarlar, setAyarlar] = useState<SeoAyarlari>(() => varsayilanSeoAyarlari());
+  const [botZiyaretleri, setBotZiyaretleri] = useState<BotKarsilamaKaydi[]>([]);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState<string | null>(null);
   const [tabloUyarisi, setTabloUyarisi] = useState<string | null>(null);
 
-  const verileriYukle = useCallback(async () => {
-    setYukleniyor(true);
+  const verileriYukle = useCallback(async (sessiz = false) => {
+    if (!sessiz) setYukleniyor(true);
     setHata(null);
     setTabloUyarisi(null);
 
     try {
-      const [yemekListesi, mutfakListesi] = await Promise.all([
+      const [yemekListesi, mutfakListesi, botKayitListesi] = await Promise.all([
         koleksiyonGetir('yemekler'),
         koleksiyonGetir('mutfaklar'),
+        botKarsilamaKayitlariniGetir(),
       ]);
 
       const temizUrunler = (Array.isArray(yemekListesi) ? yemekListesi : []) as YemekTipi[];
@@ -246,6 +260,7 @@ export function useCanliSeoMerkezi() {
 
       setUrunler(temizUrunler);
       setMutfaklar(temizMutfaklar);
+      setBotZiyaretleri(botKayitListesi);
 
       let yuklenenAyarlar = varsayilanSeoAyarlari();
       try {
@@ -279,13 +294,12 @@ export function useCanliSeoMerkezi() {
         const mesaj = seoErr instanceof Error ? seoErr.message : String(seoErr || '');
         if (mesaj) {
           setTabloUyarisi(
-            'urun_seo_kayitlari tablosu henüz api.php üzerinde tanımlanmamış olabilir. "Ajan Komutları" sekmesindeki SQL/PHP komutunu uygulayarak kalıcı kaydı etkinleştirebilirsiniz.'
+            'urun_seo_kayitlari tablosu henüz veritabanında oluşturulmadıysa "Ayarlar & Ajanlar" sekmesinden SQL/PHP adımını kontrol edin.'
           );
         }
       }
       setSeoHaritasi(harita);
 
-      // Sunucu bot sayfaları ve sitemap.xml için önbelleği sessizce eşitle
       void seoOnbelleginiEsitle({
         ayarlar: yuklenenAyarlar,
         urunler: temizUrunler,
@@ -300,7 +314,7 @@ export function useCanliSeoMerkezi() {
   }, []);
 
   useEffect(() => {
-    void verileriYukle();
+    void verileriYukle(false);
   }, [verileriYukle]);
 
   const mutfakHaritasi = useMemo(() => {
@@ -316,7 +330,19 @@ export function useCanliSeoMerkezi() {
       const mutfak = mutfakHaritasi[urun.mutfak_id];
       const kayit = seoHaritasi[urun.id] || null;
       const puanSonucu = seoPuanHesapla(urun, kayit);
-      return { urun, mutfak, kayit, puanSonucu };
+      const guncelImza = seoImzaOlustur(urun, mutfak);
+      const otomatikGuncellemeGerekliMi =
+        !kayit?.kilitli_mi &&
+        (!kayit || puanSonucu.puan < 70 || (Boolean(kayit.kaynak_imza) && kayit.kaynak_imza !== guncelImza));
+
+      return {
+        urun,
+        mutfak,
+        kayit,
+        puanSonucu,
+        otomatikGuncellemeGerekliMi,
+        guncelImza,
+      };
     });
   }, [urunler, mutfakHaritasi, seoHaritasi]);
 
@@ -349,17 +375,25 @@ export function useCanliSeoMerkezi() {
     [urunler, mutfaklar, seoHaritasi]
   );
 
+  const botKayitlariniYenile = useCallback(async () => {
+    const kayitlar = await botKarsilamaKayitlariniGetir();
+    setBotZiyaretleri(kayitlar);
+  }, []);
+
   return {
     urunler,
     mutfaklar,
     seoHaritasi,
     urunBirlesimleri,
     ayarlar,
+    botZiyaretleri,
     yukleniyor,
     hata,
     tabloUyarisi,
-    yenile: verileriYukle,
+    yenile: () => verileriYukle(false),
+    sessizYenile: () => verileriYukle(true),
     yerelKaydiGuncelle,
     yerelAyarlariGuncelle,
+    botKayitlariniYenile,
   };
 }

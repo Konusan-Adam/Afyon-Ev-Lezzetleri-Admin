@@ -35,14 +35,30 @@ CREATE TABLE IF NOT EXISTS urun_seo_kayitlari (
   },
   {
     id: 'mutfak_uygulamasi',
-    baslik: '2. Mutfak Uygulaması Ajanı',
-    aciklama: 'Mutfak yeni yemek/tatlı eklediğinde veya güncellediğinde SEO kuyruğunu tetiklemek için:',
-    komut: `Afyon Ev Lezzetleri Mutfak uygulamasında yeni ürün eklendiğinde veya güncellendiğinde SEO modülünü tetikle:
+    baslik: '2. Mutfak Uygulaması Ajanı (Ürün & Çoklu Menü Formları)',
+    aciklama: 'Tekli yemek ve çoklu menü giriş formlarına SEO için 5 kritik alanı ekleme ve otopilotu tetikleme talimatı:',
+    komut: `Afyon Ev Lezzetleri Mutfak uygulamasında Tekli Yemek ve Çoklu Menü (Kombo) ekleme/düzenleme formlarını Google & Yapay Zeka SEO standartlarına uygun olarak güncelle:
 
-1) Ürün kaydedildiğinde mevcut kayıt akışını bozmadan "urun_seo_kayitlari" kaydı varsa "kilitli_mi" alanını kontrol et.
-2) Eğer "kilitli_mi === true" ise mevcut SEO verisine dokunma.
-3) Ürün yeni ise veya fiyat/başlık/malzeme/stok değiştiyse arka planda (bekletmeden, hata durumunda ürün kaydını engellemeden) admin sunucusundaki SEO kuyruk veya yenileme akışına haber ver (urun_id, mutfak_id).
-4) Ayrı bir dosya/modül olarak (ör. src/MalzemeCekmeceleri/Seo/mutfakSeoTetikleyici.ts) yaz.`,
+1) FORM ALANLARI KONTROLÜ VE EKSİKSE EKLENMESİ:
+Hem "Tekli Yemek Ekle/Düzenle" hem de "Çoklu Menü Ekle/Düzenle" formlarında şu 5 bilginin eksiksiz girilebildiğini doğrula, eksik olanları forma ekle:
+   a) Net & Yöresel Başlık (baslik / ad): Placeholder: "Örn: Mercimekli Haşhaşlı Afyon Bükmesi" (Çoklu menü için: "Örn: 2 Kişilik Afyon Yöresel Gurme Menüsü").
+   b) Kullanılan Malzemeler (malzemeler): Virgülle ayrılmış malzeme girişi (Örn: "Köy unu, yerli haşhaş, yeşil mercimek, tereyağı").
+   c) Porsiyon / Gramaj / Kişi Sayısı (birim & porsiyon): Teklide: "4 Adet (~400 gr)" veya "1 Kişilik Doyurucu Porsiyon"; Çoklu menüde: "2-3 Kişilik Ziyafet Menüsü".
+   d) Hazırlanış & Tazelik Notu (aciklama): Mutfak pişirme standardı (Örn: "Sipariş üzerine sıcak fırınlanır, dondurulmuş ürün kullanılmaz").
+   e) Alerjenler & Diyet (alerjenler): Çoklu seçim veya etiket (Gluten, Süt Ürünü, Yumurta, Kuruyemiş/Ceviz, Susam/Haşhaş, Vejetaryen).
+
+2) VERİ KAYDI:
+Girilen bu 5 alanın yemekler/coklu_menuler veritabanı belgesine (baslik, aciklama, birim, malzemeler, alerjenler) eksiksiz yazıldığından emin ol.
+
+3) SEO OTOPİLOT TETİKLEMESİ:
+Ürün veya çoklu menü kaydedildiğinde/güncellendiğinde arka planda (hata durumunda ürün kaydını aksatmadan) Admin sunucusuna haber ver:
+   - Endpoint: POST https://ais-dev-ixp2vkhfb35yhfpjwym6ig-546261314622.europe-west2.run.app/api/seo/webhook-urun
+   - Header: x-seo-anahtar: <SEO_WEBHOOK_ANAHTARI> (veya Admin token)
+   - Body: { urun: { id, baslik, aciklama, fiyat, birim, malzemeler, alerjenler, kategori }, mutfak: { id, ilce, mahalle } }
+   - Not: "urun_seo_kayitlari" tablosunda ürün "kilitli_mi === true" ise SEO otopilotu mevcut metne dokunmaz.
+
+4) KOD DÜZENİ:
+Bu mantığı mevcut mutfak form akışını bozmadan modüler bir yardımcı dosya olarak kurgula (ör. src/MalzemeCekmeceleri/MutfakSeoEntegrasyonu.ts).`,
   },
   {
     id: 'musteri_vitrini',

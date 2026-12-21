@@ -43,7 +43,7 @@ export function urunBotHtmlUret(param: {
     `${urun.baslik} - ${ayarlar.sehir_etiketi} günlük taze ev lezzeti.`;
   const hikaye = kayit?.hikaye || urun.aciklama || aciklama;
   const gorselAlt = kayit?.gorsel_alt || `${urun.baslik} - ${ayarlar.sehir_etiketi}`;
-  const mutfakAdi = mutfak?.mutfak_adi || mutfak?.ad || ayarlar.marka_adi;
+  const markaAdi = ayarlar.marka_adi;
   const konum = [mutfak?.ilce, ayarlar.sehir_etiketi].filter(Boolean).join(', ');
   const stokta = urun.stokta_var_mi !== false && !urun.tukendi_mi;
   const malzemeler = malzemeleriDiziyeCevir(urun.malzemeler);
@@ -108,11 +108,13 @@ export function urunBotHtmlUret(param: {
           &nbsp;·&nbsp;
           <strong>Durum:</strong> ${stokta ? 'Siparişe açık' : 'Şu an tükendi'}
           &nbsp;·&nbsp;
-          <strong>Mutfak:</strong> ${htmlKacis(mutfakAdi)}
+          <strong>Marka:</strong> ${htmlKacis(markaAdi)}
+          &nbsp;·&nbsp;
+          <strong>Bölge:</strong> ${htmlKacis(konum)}
         </p>
       </section>
       <section style="margin-top:24px;">
-        <h2 style="font-size:20px;margin:0 0 10px;">Şefin Tanıtımı</h2>
+        <h2 style="font-size:20px;margin:0 0 10px;">Lezzet Tanıtımı</h2>
         <p style="margin:0;color:#E5E7EB;line-height:1.7;">${htmlKacis(hikaye)}</p>
       </section>
       ${malzemeHtml}
@@ -194,8 +196,9 @@ export function llmsTxtUret(param: {
     const mutfak = mutfakHaritasi.get(urun.mutfak_id);
     const slug = kayit?.slug || turkceSlugOlustur(`${urun.baslik}-${urun.id.slice(0, 6)}`);
     const ozet = kayit?.seo_aciklama || urun.aciklama || `${urun.kategori || 'Ev yemeği'}`;
+    const konumEtiketi = mutfak?.ilce || ayarlar.sehir_etiketi;
     satirlar.push(
-      `- [${urun.baslik}](${siteUrl}/urun-seo/${encodeURIComponent(slug)}): ${Number(urun.fiyat || 0).toFixed(2)} TL (${mutfak?.mutfak_adi || mutfak?.ad || ayarlar.marka_adi}) — ${ozet}`
+      `- [${urun.baslik}](${siteUrl}/urun-seo/${encodeURIComponent(slug)}): ${Number(urun.fiyat || 0).toFixed(2)} TL (${ayarlar.marka_adi} · ${konumEtiketi}) — ${ozet}`
     );
   }
 

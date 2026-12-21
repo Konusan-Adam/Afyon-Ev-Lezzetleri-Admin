@@ -1,5 +1,9 @@
 import type { MutfakTipi, YemekTipi } from '@/src/veritabani/VeriTipleri';
-import type { SeoAyarlari, UrunSeoKaydi } from '@/src/MalzemeCekmeceleri/Seo/seoTipleri';
+import type {
+  BotKarsilamaKaydi,
+  SeoAyarlari,
+  UrunSeoKaydi,
+} from '@/src/MalzemeCekmeceleri/Seo/seoTipleri';
 import {
   turkceSlugOlustur,
   varsayilanSeoAyarlari,
@@ -10,6 +14,7 @@ interface SeoSunucuBellek {
   urunler: YemekTipi[];
   mutfaklar: MutfakTipi[];
   kayitlar: UrunSeoKaydi[];
+  botKayitlari: BotKarsilamaKaydi[];
   sonEsitlemeZamani: string | null;
 }
 
@@ -18,8 +23,60 @@ const bellek: SeoSunucuBellek = {
   urunler: [],
   mutfaklar: [],
   kayitlar: [],
+  botKayitlari: [],
   sonEsitlemeZamani: null,
 };
+
+const BOT_IMZALARI: { desen: RegExp; ad: string }[] = [
+  { desen: /Google-InspectionTool/i, ad: 'Google Denetçi Bot' },
+  { desen: /Googlebot/i, ad: 'Googlebot' },
+  { desen: /Bingbot/i, ad: 'Bingbot' },
+  { desen: /GPTBot/i, ad: 'ChatGPT (GPTBot)' },
+  { desen: /OAI-SearchBot/i, ad: 'OpenAI SearchBot' },
+  { desen: /PerplexityBot/i, ad: 'PerplexityBot' },
+  { desen: /ClaudeBot|anthropic-ai/i, ad: 'ClaudeBot' },
+  { desen: /YandexBot/i, ad: 'YandexBot' },
+  { desen: /DuckDuckBot/i, ad: 'DuckDuckBot' },
+  { desen: /WhatsApp/i, ad: 'WhatsApp Önizleme' },
+  { desen: /facebookexternalhit|Facebot/i, ad: 'Facebook / Instagram' },
+  { desen: /Twitterbot/i, ad: 'X (Twitter) Bot' },
+  { desen: /Applebot/i, ad: 'Applebot' },
+];
+
+export function botAdiniCoz(userAgent: string | undefined): string {
+  const ua = String(userAgent || '').trim();
+  if (!ua) return 'Bilinmeyen Tarayıcı';
+  for (const kural of BOT_IMZALARI) {
+    if (kural.desen.test(ua)) return kural.ad;
+  }
+  if (/bot|crawl|spider|slurp|preview/i.test(ua)) {
+    return 'Arama / İndeks Botu';
+  }
+  return 'Ziyaretçi / Doğrudan Kontrol';
+}
+
+export function botKarsilamayiKaydet(param: {
+  userAgent?: string;
+  yol: string;
+  urunSlug?: string;
+}): void {
+  const botAdi = botAdiniCoz(param.userAgent);
+  const kayit: BotKarsilamaKaydi = {
+    id: `bk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    botAdi,
+    yol: param.yol,
+    urunSlug: param.urunSlug,
+    tarih: new Date().toISOString(),
+  };
+  bellek.botKayitlari.unshift(kayit);
+  if (bellek.botKayitlari.length > 100) {
+    bellek.botKayitlari.length = 100;
+  }
+}
+
+export function botKarsilamaKayitlariniAl(): BotKarsilamaKaydi[] {
+  return bellek.botKayitlari;
+}
 
 export function seoBelleginiGuncelle(veri: {
   ayarlar?: Partial<SeoAyarlari>;
@@ -56,6 +113,15 @@ export function seoBelleginiGuncelle(veri: {
     kayitSayisi: bellek.kayitlar.length,
     sonEsitlemeZamani: bellek.sonEsitlemeZamani,
   };
+}
+
+export function tekUrunBellegeEkle(kayit: UrunSeoKaydi): void {
+  const indeks = bellek.kayitlar.findIndex((k) => k.urun_id === kayit.urun_id);
+  if (indeks >= 0) {
+    bellek.kayitlar[indeks] = kayit;
+  } else {
+    bellek.kayitlar.unshift(kayit);
+  }
 }
 
 export function seoBelleginiAl(): SeoSunucuBellek {

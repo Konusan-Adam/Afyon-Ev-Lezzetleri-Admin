@@ -23,6 +23,7 @@ export interface UrunSeoKaydi {
   gorsel_alt: string;
   sss: SeoSssOgesi[];
   json_ld?: Record<string, unknown>;
+  kaynak_imza?: string;
   otomatik_durum: SeoOtomatikMod;
   kilitli_mi: boolean;
   puan?: number;
@@ -56,6 +57,8 @@ export interface SeoUrunBirlesimi {
   mutfak?: MutfakTipi;
   kayit: UrunSeoKaydi | null;
   puanSonucu: SeoPuanSonucu;
+  otomatikGuncellemeGerekliMi: boolean;
+  guncelImza: string;
 }
 
 export interface BotBildirimSonucu {
@@ -66,4 +69,21 @@ export interface BotBildirimSonucu {
   mesaj: string;
   tarih: string;
   hedef?: string;
+}
+
+export interface BotKarsilamaKaydi {
+  id: string;
+  botAdi: string;
+  yol: string;
+  urunSlug?: string;
+  tarih: string;
+}
+
+export interface OtopilotIslemKaydi {
+  id: string;
+  urunId: string;
+  urunBaslik: string;
+  adim: 'ai_uretim' | 'bot_davet' | 'hata';
+  mesaj: string;
+  tarih: string;
 }

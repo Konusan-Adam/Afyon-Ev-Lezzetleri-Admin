@@ -181,6 +181,27 @@ export function malzemeleriDiziyeCevir(deger: YemekTipi['malzemeler']): string[]
   return [];
 }
 
+export function seoImzaOlustur(
+  urun: YemekTipi,
+  mutfak?: MutfakTipi
+): string {
+  const malzemeler = malzemeleriDiziyeCevir(urun.malzemeler).join(',');
+  const stokta = urun.stokta_var_mi !== false && !urun.tukendi_mi ? '1' : '0';
+  const parcalar = [
+    String(urun.baslik || '').trim(),
+    String(urun.aciklama || '').trim(),
+    Number(urun.fiyat || 0).toFixed(2),
+    String(urun.birim || 'Porsiyon').trim(),
+    String(urun.kategori || '').trim(),
+    String(urun.alt_kategori || '').trim(),
+    malzemeler,
+    stokta,
+    String(mutfak?.ilce || '').trim(),
+    'marka_v2',
+  ];
+  return parcalar.join('|');
+}
+
 export function urunJsonLdOlustur(
   urun: YemekTipi,
   mutfak: MutfakTipi | undefined,
@@ -191,7 +212,7 @@ export function urunJsonLdOlustur(
   const slug = kayit?.slug || turkceSlugOlustur(`${urun.baslik}-${urun.id.slice(0, 6)}`);
   const kanonikUrl = `${siteUrl}/urun-seo/${slug}`;
   const gorselUrl = guvenliGorselUrlAl(urun.gorsel_url, siteUrl);
-  const mutfakAdi = mutfak?.mutfak_adi || mutfak?.ad || ayar.marka_adi;
+  const markaAdi = ayar.marka_adi;
   const stokta = urun.stokta_var_mi !== false && !urun.tukendi_mi;
   const malzemeler = malzemeleriDiziyeCevir(urun.malzemeler);
 
@@ -205,7 +226,7 @@ export function urunJsonLdOlustur(
       category: urun.kategori || 'Ev Yemekleri',
       brand: {
         '@type': 'Brand',
-        name: mutfakAdi,
+        name: markaAdi,
       },
       offers: {
         '@type': 'Offer',
@@ -244,7 +265,7 @@ export function urunJsonLdOlustur(
     },
     {
       '@type': 'LocalBusiness',
-      name: mutfakAdi,
+      name: markaAdi,
       address: {
         '@type': 'PostalAddress',
         addressLocality: mutfak?.ilce || ayar.sehir_etiketi,
