@@ -110,7 +110,7 @@ export const TepeSeritAyarKarti: React.FC<TepeSeritAyarKartiProps> = ({ liste, o
             onChange={(e) => ogeyiGuncelle({ butonHedefi: e.target.value as any })}
             className="w-full bg-[#130713] border border-purple-900/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
           >
-            <option value="mutfak_basvurusu">Ev Mutfağı & Aşçı Paneli / Başvuru</option>
+            <option value="mutfak_basvurusu">Yöresel Mutfak & Üretici Paneli / Başvuru</option>
             <option value="kampanyalar">Kampanyalar Sayfası</option>
             <option value="kayit">Giriş & Kayıt Ekranı</option>
           </select>

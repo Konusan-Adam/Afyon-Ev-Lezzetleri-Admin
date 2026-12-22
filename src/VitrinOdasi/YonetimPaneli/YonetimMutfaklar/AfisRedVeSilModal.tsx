@@ -47,7 +47,7 @@ export const AfisRedModali: React.FC<AfisRedModalProps> = ({ afis, onKapat, onOn
             <div>
               <h4 className="text-sm font-extrabold text-white">Afişi Reddet / Yayından Kaldır</h4>
               <p className="text-[11px] text-purple-300 truncate max-w-[260px]">
-                {afis.mutfak_adi || 'Ev Mutfağı'} — {afis.baslik}
+                {afis.mutfak_adi || 'Yöresel Mutfak'} — {afis.baslik}
               </p>
             </div>
           </div>
@@ -122,7 +122,7 @@ export const AfisSilModali: React.FC<AfisSilModalProps> = ({ afis, onKapat, onSi
           <h4 className="text-sm font-extrabold text-white">Afişi Kalıcı Olarak Sil</h4>
         </div>
         <p className="text-gray-300 leading-relaxed">
-          <strong className="text-white">{afis.baslik}</strong> ({afis.mutfak_adi || 'Ev Mutfağı'}) afiş kaydını veritabanından silmek istediğinize emin misiniz?
+          <strong className="text-white">{afis.baslik}</strong> ({afis.mutfak_adi || 'Yöresel Mutfak'}) afiş kaydını veritabanından silmek istediğinize emin misiniz?
         </p>
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-purple-950">
           <button

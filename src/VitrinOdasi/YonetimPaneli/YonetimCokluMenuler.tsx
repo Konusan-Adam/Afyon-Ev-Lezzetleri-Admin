@@ -180,7 +180,7 @@ export const YonetimCokluMenuler: React.FC = () => {
                           alt="Afyon Ev Lezzetleri"
                           className="w-4 h-4 rounded-full object-cover"
                         />
-                        <span>{menu.mutfak_adi || menu.mutfak_id || 'Ev Mutfağı'}</span>
+                        <span>{menu.mutfak_adi || menu.mutfak_id || 'Yöresel Mutfak'}</span>
                       </div>
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
@@ -321,7 +321,7 @@ export const YonetimCokluMenuler: React.FC = () => {
                 <div>
                   <h4 className="text-sm font-extrabold text-white">Çoklu Menüyü Reddet</h4>
                   <p className="text-[11px] text-purple-300 truncate max-w-[260px]">
-                    {redModalMenu.mutfak_adi || 'Ev Mutfağı'} —{' '}
+                    {redModalMenu.mutfak_adi || 'Yöresel Mutfak'} —{' '}
                     {redModalMenu.baslik || redModalMenu.ad || redModalMenu.menu_adi || 'Çoklu Menü'}
                   </p>
                 </div>

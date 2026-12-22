@@ -163,7 +163,7 @@ export const AnaAfisAyarKarti: React.FC<AnaAfisAyarKartiProps> = ({ liste, onDeg
             className="w-full bg-[#130713] border border-purple-900/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
           >
             <option value="kayit">Giriş & Üye Ol Penceresini Aç</option>
-            <option value="mutfaklar">Ev Mutfakları Listesine Kaydır</option>
+            <option value="mutfaklar">Yöresel Mutfaklar Listesine Kaydır</option>
             <option value="kampanyalar">Kampanyalara Yönlendir</option>
           </select>
         </div>

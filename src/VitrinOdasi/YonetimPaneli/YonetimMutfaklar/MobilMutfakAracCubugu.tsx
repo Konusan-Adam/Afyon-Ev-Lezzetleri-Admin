@@ -38,7 +38,7 @@ interface MobilMutfakAracCubuguProps {
 }
 
 const SEKME_ETIKETLERI: Record<MutfakAltSekme, string> = {
-  ev_mutfaklari: 'Ev Mutfakları',
+  ev_mutfaklari: 'Yöresel Mutfaklar',
   ticari_mutfaklar: 'Ticari Mutfaklar',
   mutfak_afisleri: 'Afişler & Vitrin',
   hakedisler_odemeler: 'Hakediş & Ödemeler',
@@ -141,7 +141,7 @@ export const MobilMutfakAracCubugu: React.FC<MobilMutfakAracCubuguProps> = ({
               }`}
             >
               <Store className="w-3.5 h-3.5 shrink-0" />
-              <span>Ev Mutfakları ({evMutfakSayisi})</span>
+              <span>Yöresel Mutfaklar ({evMutfakSayisi})</span>
             </button>
             <button
               type="button"

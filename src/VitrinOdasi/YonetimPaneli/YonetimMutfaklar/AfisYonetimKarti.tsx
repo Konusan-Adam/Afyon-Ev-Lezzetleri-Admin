@@ -76,7 +76,7 @@ export const AfisYonetimKarti: React.FC<AfisYonetimKartiProps> = ({
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 text-xs text-purple-200 min-w-0">
             <Store className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="font-bold truncate">{afis.mutfak_adi || 'Ev Mutfağı'}</span>
+            <span className="font-bold truncate">{afis.mutfak_adi || 'Yöresel Mutfak'}</span>
             <span aria-hidden="true" className="text-purple-500">·</span>
             <span className="font-mono tabular-nums text-[11px] text-amber-300 font-bold shrink-0">
               Sıra #{afis.sira ?? index + 1}

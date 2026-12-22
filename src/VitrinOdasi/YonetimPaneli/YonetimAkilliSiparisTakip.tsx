@@ -45,7 +45,7 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
         siparisKodu: s.siparis_kodu || s.siparisKodu || s.id || 'AFY-000',
         musteriAdi: s.musteri_adi || s.musteriAdi || 'Müşteri',
         telefon: s.musteri_telefon || s.telefon || '-',
-        mutfakAdi: s.mutfak_adi || s.mutfakAdi || 'Afyon Ev Mutfağı',
+        mutfakAdi: s.mutfak_adi || s.mutfakAdi || 'Afyon Ev Lezzetleri',
         tutar: Number(s.toplam_tutar || s.tutar || s.toplamTutar) || 0,
         urunTutari: siparisUrunTutariBul(s),
         durum: siparisDurumNormalize(s),

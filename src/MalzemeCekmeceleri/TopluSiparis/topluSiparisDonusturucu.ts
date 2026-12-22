@@ -250,7 +250,7 @@ export function atanabilirMutfaklariBirlestir(
         id: String(m.id || m.kimlik),
         ad,
         tip: ticariMi ? ('ticari_mutfak' as const) : ('ev_mutfagi' as const),
-        etiket: `${ticariMi ? 'Ticari Mutfak' : 'Ev Mutfağı'} · ${ad}${m.ilce ? ` (${m.ilce})` : ''}`,
+        etiket: `${ticariMi ? 'Ticari İşletme / Belgeli Mutfak' : 'Şube Altı Üretici / Şef'} · ${ad}${m.ilce ? ` (${m.ilce})` : ''}`,
       };
     })
     .sort((a, b) =>

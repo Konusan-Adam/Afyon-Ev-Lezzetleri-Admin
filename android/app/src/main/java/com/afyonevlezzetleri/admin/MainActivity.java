@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Message;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Base64;
@@ -84,8 +85,38 @@ public class MainActivity extends Activity {
         ayarlar.setAllowFileAccess(false);
         ayarlar.setAllowContentAccess(true);
         ayarlar.setMediaPlaybackRequiresUserGesture(false);
+        ayarlar.setSupportMultipleWindows(true);
 
         webGorunumu.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                try {
+                    WebView.HitTestResult sonuc = view.getHitTestResult();
+                    if (sonuc != null && sonuc.getExtra() != null) {
+                        if (hariciBaglantiSistemdeAc(sonuc.getExtra())) {
+                            return false;
+                        }
+                    }
+                    WebView gecici = new WebView(view.getContext());
+                    gecici.setWebViewClient(new WebViewClient() {
+                        @Override
+                        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                            if (req != null && req.getUrl() != null) {
+                                hariciBaglantiSistemdeAc(req.getUrl().toString());
+                            }
+                            gecici.destroy();
+                            return true;
+                        }
+                    });
+                    WebView.WebViewTransport tasiyici = (WebView.WebViewTransport) resultMsg.obj;
+                    tasiyici.setWebView(gecici);
+                    resultMsg.sendToTarget();
+                    return true;
+                } catch (Exception ignored) {
+                    return false;
+                }
+            }
+
             @Override
             public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
                 result.confirm();
@@ -125,6 +156,15 @@ public class MainActivity extends Activity {
 
         webGorunumu.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request != null ? request.getUrl() : null;
+                if (uri != null && !SANAL_ALAN_ADI.equalsIgnoreCase(uri.getHost())) {
+                    return hariciBaglantiSistemdeAc(uri.toString());
+                }
+                return false;
+            }
+
+            @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (uri != null && SANAL_ALAN_ADI.equals(uri.getHost())) {
@@ -158,6 +198,34 @@ public class MainActivity extends Activity {
                     || alan.toLowerCase().endsWith(".afyonevlezzetleri.com.tr");
         }
         return false;
+    }
+
+    private boolean hariciBaglantiSistemdeAc(String hamUrl) {
+        if (hamUrl == null || hamUrl.trim().isEmpty()) return false;
+        try {
+            Uri uri = Uri.parse(hamUrl.trim());
+            String sema = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+            if (!"https".equals(sema) && !"http".equals(sema) && !"geo".equals(sema) && !"tel".equals(sema) && !"mailto".equals(sema)) {
+                return false;
+            }
+            String kucuk = hamUrl.toLowerCase();
+            if (kucuk.contains("google.com/maps") || kucuk.contains("maps.google.") || "geo".equals(sema)) {
+                try {
+                    Intent haritaIntent = new Intent(Intent.ACTION_VIEW, uri);
+                    haritaIntent.setPackage("com.google.android.apps.maps");
+                    haritaIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(haritaIntent);
+                    return true;
+                } catch (Exception ignored) {
+                }
+            }
+            Intent genelIntent = new Intent(Intent.ACTION_VIEW, uri);
+            genelIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(genelIntent);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private void tumZorunluIzinleriKontrolEtVeIste() {
@@ -520,6 +588,11 @@ public class MainActivity extends Activity {
                 startActivity(izinIntent);
             } catch (Exception ignored) {
             }
+        }
+
+        @JavascriptInterface
+        public boolean hariciLinkAc(String url) {
+            return hariciBaglantiSistemdeAc(url);
         }
 
         private String kuruluApkSha256Hesapla() {

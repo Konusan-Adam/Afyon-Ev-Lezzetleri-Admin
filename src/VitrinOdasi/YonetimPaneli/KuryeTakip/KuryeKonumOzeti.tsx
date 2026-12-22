@@ -1,10 +1,13 @@
 import React from 'react';
 import { Battery, ExternalLink, Gauge, MapPin, Navigation, Radio } from 'lucide-react';
 import {
+  androidUygulamaIcindeMi,
   gercekKuryeDurumuHesapla,
   googleHaritalarLinki,
   goreliZamanFormatla,
+  hariciHaritaAc,
   type IslenmisKuryeKonumu,
+  koordinatPanoyaKopyala,
   type KuryeDurumTipi,
   kuryeGorunumEtiketi,
   saatFormatla,
@@ -125,6 +128,16 @@ export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
               href={googleHaritalarLinki(konum.enlem, konum.boylam)}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={async (e) => {
+                if (androidUygulamaIcindeMi()) {
+                  e.preventDefault();
+                  const sonuc = hariciHaritaAc(konum.enlem, konum.boylam);
+                  if (sonuc === 'uygulama_ici_yedek') {
+                    await koordinatPanoyaKopyala(konum.enlem, konum.boylam);
+                    onHaritadaAc();
+                  }
+                }
+              }}
               className="py-1.5 px-2.5 rounded-lg bg-purple-950/90 hover:bg-purple-900 border border-purple-700 text-amber-300 font-bold text-[11px] inline-flex items-center gap-1 shrink-0"
               title="Google Haritalar'da Aç"
             >

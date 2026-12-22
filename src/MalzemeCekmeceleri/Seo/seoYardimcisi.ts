@@ -81,7 +81,7 @@ export function varsayilanSeoAyarlari(siteUrl?: string): SeoAyarlari {
     otomatik_ai_aktif: true,
     otomatik_bot_davet_aktif: true,
     bot_karsilama_metni:
-      'Afyonkarahisar yerel ev mutfaklarında günlük taze hazırlanan geleneksel yemek, hamur işi ve tatlı sipariş platformu.',
+      'Afyonkarahisar yöresel mutfaklarında günlük taze hazırlanan geleneksel yemek, hamur işi ve tatlı sipariş platformu.',
   };
 }
 
@@ -197,7 +197,7 @@ export function seoImzaOlustur(
     malzemeler,
     stokta,
     String(mutfak?.ilce || '').trim(),
-    'marka_v2',
+    'marka_v3',
   ];
   return parcalar.join('|');
 }
@@ -265,7 +265,9 @@ export function urunJsonLdOlustur(
     },
     {
       '@type': 'LocalBusiness',
+      additionalType: 'https://schema.org/FoodEstablishment',
       name: markaAdi,
+      description: 'Yöresel Mutfak / Ev Lezzetleri',
       address: {
         '@type': 'PostalAddress',
         addressLocality: mutfak?.ilce || ayar.sehir_etiketi,

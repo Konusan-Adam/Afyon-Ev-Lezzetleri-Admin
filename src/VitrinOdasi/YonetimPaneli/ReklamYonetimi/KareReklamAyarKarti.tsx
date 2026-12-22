@@ -144,7 +144,7 @@ export const KareReklamAyarKarti: React.FC<KareReklamAyarKartiProps> = ({ liste,
             className="w-full bg-[#130713] border border-purple-900/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
           >
             <option value="kesfet">Sayfaya / Ürünlere Kaydır</option>
-            <option value="mutfak_basvurusu">Ev Mutfağı & Aşçı Başvurusu</option>
+            <option value="mutfak_basvurusu">Yöresel Mutfak & Üretici Başvurusu</option>
             <option value="kampanyalar">Kampanyalar Sayfası</option>
             <option value="kayit">Giriş / Kayıt Ekranı</option>
           </select>

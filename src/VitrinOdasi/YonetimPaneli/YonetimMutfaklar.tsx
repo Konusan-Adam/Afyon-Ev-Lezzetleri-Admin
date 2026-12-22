@@ -92,7 +92,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
 
         return {
           id: mutfakId,
-          ad: m.ad || m.mutfak_adi || (tip === 'ticari' ? 'Afyon Ticari Restoran' : 'Afyon Ev Mutfağı'),
+          ad: m.ad || m.mutfak_adi || (tip === 'ticari' ? 'Afyon Ticari İşletme' : 'Afyon Ev Lezzetleri'),
           aciklama: m.aciklama || '',
           adres: m.adres || 'Afyonkarahisar',
           min_siparis_tutari: m.min_siparis_tutari || 100,
@@ -142,7 +142,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
 
     const yeni: Mutfak & { tip?: string; askida_mi?: boolean } = {
       id: `m-${Date.now()}`,
-      ad: `${yeniAd} (${yeniTip === 'ticari' ? 'Ticari Lokanta' : 'Ev Mutfağı'})`,
+      ad: `${yeniAd} (${yeniTip === 'ticari' ? 'Ticari İşletme / Belgeli Mutfak' : 'Şube Altı Üretici / Şef'})`,
       aciklama: yeniAciklama || (yeniTip === 'ticari' ? 'Afyonkarahisar tescilli ticari mutfak lezzetleri' : 'Geleneksel Afyon ev lezzetleri'),
       adres: yeniAdres,
       min_siparis_tutari: parseFloat(yeniMinTutar) || 150,
@@ -625,7 +625,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
             }`}
           >
             <Store className="w-3.5 h-3.5 shrink-0" />
-            <span>Ev Mutfakları ({evMutfaklariListesi.length})</span>
+            <span>Yöresel Mutfaklar ({evMutfaklariListesi.length})</span>
           </button>
           <button
             type="button"
@@ -663,7 +663,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
         </div>
       </div>
 
-      {/* ================= 1. EV MUTFAKLARI & TİCARİ MUTFAKLAR SEKMESİ ================= */}
+      {/* ================= 1. YÖRESEL MUTFAKLAR & TİCARİ MUTFAKLAR SEKMESİ ================= */}
       {altSekme === 'mutfak_afisleri' && <YonetimMutfakAfisleri />}
 
       {altSekme !== 'hakedisler_odemeler' && altSekme !== 'mutfak_afisleri' && (
@@ -741,14 +741,14 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
                 {altSekme === 'ticari_mutfaklar' ? <Building className="w-6 h-6" /> : <Store className="w-6 h-6" />}
               </div>
               <h4 className="text-sm font-bold text-white">
-                {altSekme === 'ticari_mutfaklar' ? 'Kayıtlı Ticari Mutfak Bulunamadı' : 'Kayıtlı Ev Mutfağı Bulunamadı'}
+                {altSekme === 'ticari_mutfaklar' ? 'Kayıtlı Ticari Mutfak Bulunamadı' : 'Kayıtlı Yöresel Mutfak Bulunamadı'}
               </h4>
               <p className="text-xs text-purple-300/80 max-w-sm mx-auto">
                 {arama || filtre !== 'hepsi'
                   ? 'Uygulanan arama veya filtre kriterine uygun işletme bulunamadı.'
                   : altSekme === 'ticari_mutfaklar'
                   ? 'Henüz sisteme kayıtlı ticari restoran/lokanta yok. Yukarıdaki "Yeni Mutfak Ekle" butonundan ilk ticari işletmeyi ekleyebilirsiniz.'
-                  : 'Henüz sisteme kayıtlı ev mutfağı yok.'}
+                  : 'Henüz sisteme kayıtlı yöresel mutfak yok.'}
               </p>
             </div>
           ) : (
@@ -800,8 +800,8 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
                   onChange={(e) => setYeniTip(e.target.value as any)}
                   className="w-full bg-[#130713] border border-purple-800/60 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
                 >
-                  <option value="ev">Ev Mutfağı (GVK 9/10 Esnaf Muafiyetli)</option>
-                  <option value="ticari">Ticari Lokanta / Restoran</option>
+                  <option value="ev">Şube Altı Üretici / Şef (GVK Onaylı Esnaf Muafiyeti)</option>
+                  <option value="ticari">Ticari İşletme / Belgeli Mutfak (Vergi Levhalı)</option>
                 </select>
               </div>
               <div>

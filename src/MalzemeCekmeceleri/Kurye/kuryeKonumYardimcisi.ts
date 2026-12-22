@@ -234,7 +234,72 @@ export function kuryeIcinKonumBul(
 }
 
 export function googleHaritalarLinki(enlem: number, boylam: number): string {
-  return `https://www.google.com/maps?q=${enlem},${boylam}`;
+  return `https://www.google.com/maps/search/?api=1&query=${enlem},${boylam}`;
+}
+
+export function androidUygulamaIcindeMi(): boolean {
+  return typeof window !== 'undefined' && Boolean((window as any).AfyonAndroidKopru);
+}
+
+export async function koordinatPanoyaKopyala(enlem: number, boylam: number): Promise<boolean> {
+  const metin = `${enlem.toFixed(6)}, ${boylam.toFixed(6)}`;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(metin);
+      return true;
+    }
+  } catch {
+    // Yedek kopyalama denemesi
+  }
+  try {
+    if (typeof document !== 'undefined') {
+      const alan = document.createElement('textarea');
+      alan.value = metin;
+      alan.setAttribute('readonly', 'true');
+      alan.style.position = 'fixed';
+      alan.style.opacity = '0';
+      document.body.appendChild(alan);
+      alan.select();
+      const sonuc = document.execCommand('copy');
+      document.body.removeChild(alan);
+      return sonuc;
+    }
+  } catch {
+    // Sessiz geç
+  }
+  return false;
+}
+
+export function yerelHariciHaritaAcabilirMi(): boolean {
+  if (typeof window === 'undefined') return true;
+  const kopru = (window as any).AfyonAndroidKopru;
+  if (!kopru) return true;
+  return typeof kopru.hariciLinkAc === 'function';
+}
+
+export function hariciHaritaAc(enlem: number, boylam: number): 'acildi' | 'uygulama_ici_yedek' {
+  const url = googleHaritalarLinki(enlem, boylam);
+  if (typeof window === 'undefined') return 'uygulama_ici_yedek';
+  const kopru = (window as any).AfyonAndroidKopru;
+  if (kopru) {
+    if (typeof kopru.hariciLinkAc === 'function') {
+      try {
+        const basarili = kopru.hariciLinkAc(url);
+        if (basarili) return 'acildi';
+      } catch {
+        // Uygulama içi yedek haritaya düş
+      }
+    }
+    return 'uygulama_ici_yedek';
+  }
+  const geciciBaglanti = document.createElement('a');
+  geciciBaglanti.href = url;
+  geciciBaglanti.target = '_blank';
+  geciciBaglanti.rel = 'noopener noreferrer';
+  document.body.appendChild(geciciBaglanti);
+  geciciBaglanti.click();
+  document.body.removeChild(geciciBaglanti);
+  return 'acildi';
 }
 
 export function siparisYoldaMi(siparis: any): boolean {

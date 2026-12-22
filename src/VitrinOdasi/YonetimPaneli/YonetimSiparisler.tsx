@@ -103,7 +103,7 @@ export const YonetimSiparisler: React.FC = () => {
               : ['siparisler'],
           musteri: s.musteri_adi || s.musteri || 'Müşteri',
           telefon: s.musteri_telefon || s.telefon || '',
-          mutfak: s.mutfak_adi || s.mutfak || 'Ev Mutfağı',
+          mutfak: s.mutfak_adi || s.mutfak || 'Yöresel Mutfak',
           mutfakId: s.mutfak_id,
           kuryeId: s.kurye_id,
           kuryeTelefon: s.kurye_telefon || '',

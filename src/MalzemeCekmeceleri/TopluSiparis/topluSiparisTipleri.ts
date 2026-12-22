@@ -23,7 +23,7 @@ export function mutfakTipiEtiketiAl(tip?: string): string {
   const temiz = String(tip || '').toLowerCase().trim();
   if (temiz === 'sube' || temiz.includes('sube')) return 'Gel-Al Şubesi';
   if (temiz.includes('ticari') || temiz.includes('restoran')) return 'Ticari Mutfak';
-  return 'Ev Mutfağı';
+  return 'Şube Altı Üretici / Şef';
 }
 
 export interface TopluSiparisTalebi {

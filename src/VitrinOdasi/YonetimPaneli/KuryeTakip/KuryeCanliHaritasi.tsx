@@ -1,13 +1,28 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Battery, Crosshair, ExternalLink, Gauge, MapPin, Phone, Radio } from 'lucide-react';
+import {
+  Battery,
+  Copy,
+  Crosshair,
+  ExternalLink,
+  Gauge,
+  Layers,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  Phone,
+  Radio,
+} from 'lucide-react';
 import {
   AFYON_MERKEZ_KONUM,
+  androidUygulamaIcindeMi,
   gercekKuryeDurumuHesapla,
   googleHaritalarLinki,
   goreliZamanFormatla,
+  hariciHaritaAc,
   type IslenmisKuryeKonumu,
+  koordinatPanoyaKopyala,
   kuryeAktifSiparisiBul,
   type KuryeDurumTipi,
   kuryeGorunumEtiketi,
@@ -102,8 +117,39 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
 }) => {
   const haritaKapsayiciRef = useRef<HTMLDivElement | null>(null);
   const haritaRef = useRef<L.Map | null>(null);
+  const katmanRef = useRef<L.TileLayer | null>(null);
   const isaretcilerRef = useRef<Map<string, L.Marker>>(new Map());
   const ilkOdakYapildiRef = useRef(false);
+  const [haritaKatmani, setHaritaKatmani] = useState<'sokak' | 'uydu'>('sokak');
+  const [tamEkranMi, setTamEkranMi] = useState(false);
+  const [durumBilgisi, setDurumBilgisi] = useState<string | null>(null);
+
+  const mesajGoster = useCallback((metin: string) => {
+    setDurumBilgisi(metin);
+  }, []);
+
+  useEffect(() => {
+    if (!durumBilgisi) return;
+    const zamanlayici = setTimeout(() => setDurumBilgisi(null), 4000);
+    return () => clearTimeout(zamanlayici);
+  }, [durumBilgisi]);
+
+  const guvenliDisHaritaAc = useCallback(
+    async (enlem: number, boylam: number, kuryeId?: string) => {
+      if (kuryeId) onOdakSec(kuryeId);
+      const sonuc = hariciHaritaAc(enlem, boylam);
+      if (sonuc === 'uygulama_ici_yedek') {
+        const kopyalandi = await koordinatPanoyaKopyala(enlem, boylam);
+        setTamEkranMi(true);
+        mesajGoster(
+          kopyalandi
+            ? `Koordinat panoya kopyalandı (${enlem.toFixed(5)}, ${boylam.toFixed(5)}). Tam ekran harita açıldı.`
+            : `Uygulama içi tam ekran harita açıldı (${enlem.toFixed(5)}, ${boylam.toFixed(5)}).`
+        );
+      }
+    },
+    [mesajGoster, onOdakSec]
+  );
 
   const birlesikListe = useMemo(() => {
     return kuryeler.map((kurye) => ({
@@ -162,20 +208,47 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
       zoomControl: true,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const sokakKatmani = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap',
     }).addTo(harita);
 
+    katmanRef.current = sokakKatmani;
     haritaRef.current = harita;
     setTimeout(() => harita.invalidateSize(), 120);
 
     return () => {
       isaretcilerRef.current.clear();
+      katmanRef.current = null;
       harita.remove();
       haritaRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const harita = haritaRef.current;
+    if (!harita) return;
+    if (katmanRef.current) {
+      harita.removeLayer(katmanRef.current);
+      katmanRef.current = null;
+    }
+    const yeniUrl =
+      haritaKatmani === 'uydu'
+        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const yeniKatman = L.tileLayer(yeniUrl, {
+      maxZoom: 19,
+      attribution: haritaKatmani === 'uydu' ? '&copy; Esri Satellite' : '&copy; OpenStreetMap',
+    }).addTo(harita);
+    katmanRef.current = yeniKatman;
+  }, [haritaKatmani]);
+
+  useEffect(() => {
+    const harita = haritaRef.current;
+    if (!harita) return;
+    const t = setTimeout(() => harita.invalidateSize(), 150);
+    return () => clearTimeout(t);
+  }, [tamEkranMi]);
 
   useEffect(() => {
     const harita = haritaRef.current;
@@ -228,7 +301,10 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
           ${nokta.konum.bataryaYuzde !== undefined ? `<div>Pil: <strong>%${nokta.konum.bataryaYuzde}</strong></div>` : ''}
           ${aktifSiparisKod ? `<div>Aktif Sipariş: <strong>${guvenliMetin(aktifSiparisKod)}</strong></div>` : ''}
           <div style="color:#4b5563;margin-top:4px;">Son sinyal: ${guvenliMetin(goreliZamanFormatla(nokta.konum.zamanMs, simdiMs))} (${guvenliMetin(saatFormatla(nokta.konum.zamanMs))})</div>
-          <a href="${googleHaritalarLinki(nokta.konum.enlem, nokta.konum.boylam)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;color:#7e22ce;font-weight:700;text-decoration:underline;">Google Haritalar'da Aç</a>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:7px;flex-wrap:wrap;">
+            <a href="${googleHaritalarLinki(nokta.konum.enlem, nokta.konum.boylam)}" target="_blank" rel="noopener noreferrer" data-harita-enlem="${nokta.konum.enlem}" data-harita-boylam="${nokta.konum.boylam}" data-harita-kurye="${guvenliMetin(nokta.id)}" style="color:#7e22ce;font-weight:700;text-decoration:underline;cursor:pointer;">Google Haritalar'da Aç</a>
+            <button type="button" data-tam-ekran-kurye="${guvenliMetin(nokta.id)}" style="background:#f3e8ff;color:#581c87;border:1px solid #d8b4fe;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;">Tam Ekran</button>
+          </div>
         </div>
       `;
 
@@ -289,10 +365,39 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
     harita.fitBounds(sinirlar, { padding: [48, 48], maxZoom: 15 });
   };
 
+  const haritaTiklamaYonet = async (e: React.MouseEvent<HTMLDivElement>) => {
+    const hedef = e.target as HTMLElement | null;
+    if (!hedef) return;
+    const tamEkranButon = hedef.closest('[data-tam-ekran-kurye]') as HTMLElement | null;
+    if (tamEkranButon) {
+      e.preventDefault();
+      const kId = tamEkranButon.getAttribute('data-tam-ekran-kurye');
+      if (kId) onOdakSec(kId);
+      setTamEkranMi((onceki) => !onceki);
+      return;
+    }
+    const haritaBaglanti = hedef.closest('[data-harita-enlem]') as HTMLElement | null;
+    if (haritaBaglanti && androidUygulamaIcindeMi()) {
+      e.preventDefault();
+      const enlem = Number(haritaBaglanti.getAttribute('data-harita-enlem'));
+      const boylam = Number(haritaBaglanti.getAttribute('data-harita-boylam'));
+      const kuryeId = haritaBaglanti.getAttribute('data-harita-kurye') || undefined;
+      if (Number.isFinite(enlem) && Number.isFinite(boylam)) {
+        await guvenliDisHaritaAc(enlem, boylam, kuryeId);
+      }
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div className="lg:col-span-2 bg-[#1A0A1D] border border-[#3E1646] rounded-2xl overflow-hidden flex flex-col">
-        <div className="px-4 py-3 border-b border-[#3E1646] flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div
+        className={
+          tamEkranMi
+            ? 'fixed inset-0 z-50 bg-[#1A0A1D] flex flex-col'
+            : 'lg:col-span-2 bg-[#1A0A1D] border border-[#3E1646] rounded-2xl overflow-hidden flex flex-col'
+        }
+      >
+        <div className="px-4 py-3 border-b border-[#3E1646] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <div className="flex items-center gap-2 font-bold text-white">
             <Radio className="w-4 h-4 text-emerald-400 animate-pulse" />
             <span>Afyon Canlı Kurye Haritası</span>
@@ -300,18 +405,50 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
               {tumAktifNoktalar.length} Konumlu
             </span>
           </div>
-          <button
-            type="button"
-            onClick={tumunuSigdir}
-            className="px-3 py-1.5 rounded-lg bg-purple-950 hover:bg-purple-900 border border-purple-700 text-amber-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
-          >
-            <Crosshair className="w-3.5 h-3.5" />
-            <span>Tümünü Göster</span>
-          </button>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setHaritaKatmani((onceki) => (onceki === 'sokak' ? 'uydu' : 'sokak'))}
+              className={`px-3 py-1.5 rounded-lg border font-bold text-[11px] flex items-center gap-1 cursor-pointer ${
+                haritaKatmani === 'uydu'
+                  ? 'bg-amber-500 text-gray-950 border-amber-400'
+                  : 'bg-purple-950 hover:bg-purple-900 border-purple-700 text-purple-200'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>{haritaKatmani === 'uydu' ? 'Sokak Görünümü' : 'Uydu Görünümü'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={tumunuSigdir}
+              className="px-3 py-1.5 rounded-lg bg-purple-950 hover:bg-purple-900 border border-purple-700 text-amber-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+            >
+              <Crosshair className="w-3.5 h-3.5" />
+              <span>Tümünü Göster</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTamEkranMi((onceki) => !onceki)}
+              className="px-3 py-1.5 rounded-lg bg-purple-950 hover:bg-purple-900 border border-purple-700 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+            >
+              {tamEkranMi ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span>{tamEkranMi ? 'Küçült' : 'Tam Ekran'}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="relative w-full h-[460px] bg-[#120614]">
+        <div
+          onClick={haritaTiklamaYonet}
+          className={`relative w-full bg-[#120614] ${tamEkranMi ? 'flex-1 min-h-0' : 'h-[460px]'}`}
+        >
           <div ref={haritaKapsayiciRef} className="w-full h-full z-0" />
+          {durumBilgisi && (
+            <div className="pointer-events-none absolute inset-x-4 top-3 z-[450] flex justify-center">
+              <div className="px-3.5 py-2 rounded-xl bg-[#180A1F]/95 border border-emerald-500/60 text-xs font-semibold text-emerald-200 shadow-xl">
+                {durumBilgisi}
+              </div>
+            </div>
+          )}
           {tumAktifNoktalar.length === 0 && (
             <div className="pointer-events-none absolute inset-x-4 bottom-4 z-[400] p-3 rounded-xl bg-[#180A1F]/95 border border-amber-500/40 text-xs text-amber-200 text-center">
               Henüz aktif GPS konumu gönderen kurye yok. Kurye uygulaması konum gönderdiğinde haritada canlı görünür.
@@ -385,16 +522,40 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                       <MapPin className="w-3 h-3 text-amber-400" />
                       {konum.enlem.toFixed(5)}, {konum.boylam.toFixed(5)}
                     </span>
-                    <a
-                      href={googleHaritalarLinki(konum.enlem, konum.boylam)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-amber-300 hover:underline inline-flex items-center gap-0.5 shrink-0"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      <span>Aç</span>
-                    </a>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          const kopyalandi = await koordinatPanoyaKopyala(konum.enlem, konum.boylam);
+                          mesajGoster(
+                            kopyalandi
+                              ? `${kurye.ad_soyad} koordinatı kopyalandı.`
+                              : 'Koordinat kopyalanamadı.'
+                          );
+                        }}
+                        className="text-purple-300 hover:text-white inline-flex items-center gap-0.5 cursor-pointer"
+                        title="Koordinatı Kopyala"
+                      >
+                        <Copy className="w-3 h-3" />
+                      </button>
+                      <a
+                        href={googleHaritalarLinki(konum.enlem, konum.boylam)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (androidUygulamaIcindeMi()) {
+                            e.preventDefault();
+                            void guvenliDisHaritaAc(konum.enlem, konum.boylam, kurye.id);
+                          }
+                        }}
+                        className="text-amber-300 hover:underline inline-flex items-center gap-0.5 shrink-0"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>Aç</span>
+                      </a>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-[10px] text-gray-400">
                     <span>{goreliZamanFormatla(konum.zamanMs, simdiMs)} ({saatFormatla(konum.zamanMs)})</span>

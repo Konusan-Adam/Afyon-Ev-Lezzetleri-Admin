@@ -28,7 +28,7 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
   const [mutfakAdi, setMutfakAdi] = useState('');
   const [baslik, setBaslik] = useState('');
   const [aciklama, setAciklama] = useState('');
-  const [rozet, setRozet] = useState('ÖNE ÇIKAN EV MUTFAĞI');
+  const [rozet, setRozet] = useState('ÖNE ÇIKAN MUTFAK');
   const [gorselUrl, setGorselUrl] = useState(RESMI_MUTFAK_LOGOSU);
   const [sira, setSira] = useState<number>(1);
   const [butonMetni, setButonMetni] = useState('Mutfağı İncele');
@@ -60,9 +60,9 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
       setAciklama(
         (ilkMutfak as any)?.tanitim_yazisi ||
           ilkMutfak?.aciklama ||
-          'Afyonkarahisar ev mutfaklarımızdan taze, katkısız ve ev yapımı lezzetler.'
+          'Afyonkarahisar yöresel mutfaklarımızdan taze, katkısız ve ev yapımı lezzetler.'
       );
-      setRozet('ÖNE ÇIKAN EV MUTFAĞI');
+      setRozet('ÖNE ÇIKAN MUTFAK');
       setGorselUrl(RESMI_MUTFAK_LOGOSU);
       setSira(varsayilanSira);
       setButonMetni('Mutfağı İncele');
@@ -96,7 +96,7 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
       await onKaydet({
         id: duzenlenecekAfis?.id,
         mutfak_id: mutfakId,
-        mutfak_adi: mutfakAdi || 'Ev Mutfağı',
+        mutfak_adi: mutfakAdi || 'Yöresel Mutfak',
         baslik: baslik.trim(),
         aciklama: aciklama.trim(),
         rozet: rozet.trim() || 'ÖZEL LEZZET',
@@ -266,7 +266,7 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
               className="w-full bg-[#120614] border border-purple-800/80 rounded-xl px-3 py-2 text-white outline-none focus:border-amber-400"
             >
               <option value="mutfak_detay">Seçili Mutfağın Vitrinini Aç</option>
-              <option value="mutfaklar">Ev Mutfakları Listesine Kaydır</option>
+              <option value="mutfaklar">Yöresel Mutfaklar Listesine Kaydır</option>
               <option value="kampanyalar">Kampanyalara Kaydır</option>
               <option value="kayit">Giriş / Kayıt Penceresini Aç</option>
             </select>

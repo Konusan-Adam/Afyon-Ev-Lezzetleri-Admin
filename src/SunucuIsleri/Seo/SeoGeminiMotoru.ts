@@ -158,6 +158,7 @@ Görevin: Verilen yemek veya tatlı bilgisini hem Google Arama hem de yapay zeka
 
 Kurallar:
 - Ürün ve ana marka ("${markaAdi}") odaklı yaz. Bireysel mutfak, usta veya satıcı isimlerini ASLA başlıkta, açıklamada, hikayede, slug'da veya SSS'de geçirme.
+- İşletme veya üretim yeri türünü ASLA "Ev Mutfağı" olarak tanımlama; gerektiğinde "Yöresel Mutfak / Ev Lezzetleri" veya "${markaAdi}" ifadelerini kullan.
 - Yalnızca verilen ürün ve marka bilgilerine sadık kal; uydurma sertifika, ödül, indirim veya sahte yorum yazma.
 - Şehir ve yerel bağlam olarak "${sehir}" vurgusunu doğal biçimde kullan.
 - "seo_baslik" 35-58 karakter arasında, "seo_aciklama" 125-158 karakter arasında olsun.

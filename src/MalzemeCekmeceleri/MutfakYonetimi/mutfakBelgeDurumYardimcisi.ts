@@ -19,13 +19,43 @@ export function hijyenBeyaniOku(belgeler: any, mutfak?: any): BeyanDurumu {
   return 'belirsiz';
 }
 
+export type VergiBelgeTipi = 'vergi_levhasi' | 'gvk_muafiyet';
+
+export function vergiBelgeTipiCoz(belgeler: any, mutfak?: any): VergiBelgeTipi {
+  const hamTip = String(
+    belgeler?.vergiBelgeTipi ?? belgeler?.belgeTipi ?? mutfak?.vergi_belge_tipi ?? ''
+  ).toLowerCase();
+  if (hamTip.includes('vergi') && hamTip.includes('levha')) return 'vergi_levhasi';
+  if (metinDoluMu(belgeler?.vergiLevhasiNo) || metinDoluMu(belgeler?.vergiLevhasiUrl) || metinDoluMu(belgeler?.vergiLevhasiGorseliUrl)) {
+    return 'vergi_levhasi';
+  }
+  const mutfakTipi = String(mutfak?.tip ?? mutfak?.mutfak_tipi ?? '').toLowerCase();
+  if (mutfakTipi === 'ticari' || mutfakTipi === 'ticari_restoran' || mutfakTipi === 'ticari_mutfak') {
+    return 'vergi_levhasi';
+  }
+  return 'gvk_muafiyet';
+}
+
+export function vergiBelgeEtiketiAl(belgeler: any, mutfak?: any): string {
+  return vergiBelgeTipiCoz(belgeler, mutfak) === 'vergi_levhasi'
+    ? 'Vergi Levhalı'
+    : 'GVK Onaylı';
+}
+
 export function muafiyetBeyaniOku(belgeler: any, mutfak?: any): BeyanDurumu {
-  const hamBeyan = String(belgeler?.muafiyetBeyan ?? mutfak?.muafiyetBeyan ?? '').toLowerCase();
-  const varMiBayrak = belgeler?.esnafMuafiyetVarMi ?? mutfak?.esnafMuafiyetVarMi;
+  const hamBeyan = String(belgeler?.muafiyetBeyan ?? belgeler?.vergiBeyan ?? mutfak?.muafiyetBeyan ?? '').toLowerCase();
+  const varMiBayrak = belgeler?.esnafMuafiyetVarMi ?? belgeler?.vergiLevhasiVarMi ?? mutfak?.esnafMuafiyetVarMi;
   if (varMiBayrak === false || ALACAGIM_DEGERLER.has(hamBeyan)) {
     return 'alacagim';
   }
-  if (varMiBayrak === true || metinDoluMu(belgeler?.vergiMuafiyetNo) || metinDoluMu(belgeler?.muafiyetBelgeGorseliUrl)) {
+  if (
+    varMiBayrak === true ||
+    metinDoluMu(belgeler?.vergiMuafiyetNo) ||
+    metinDoluMu(belgeler?.muafiyetBelgeGorseliUrl) ||
+    metinDoluMu(belgeler?.vergiLevhasiNo) ||
+    metinDoluMu(belgeler?.vergiLevhasiUrl) ||
+    metinDoluMu(belgeler?.vergiLevhasiGorseliUrl)
+  ) {
     return 'var';
   }
   return 'belirsiz';
@@ -52,7 +82,13 @@ export function hijyenBelgesiMevcutMu(belgeler: any, mutfak?: any): boolean {
 export function muafiyetBelgesiMevcutMu(belgeler: any, mutfak?: any): boolean {
   const beyan = muafiyetBeyaniOku(belgeler, mutfak);
   if (beyan !== 'var') return false;
-  return metinDoluMu(belgeler?.vergiMuafiyetNo) || metinDoluMu(belgeler?.muafiyetBelgeGorseliUrl);
+  return (
+    metinDoluMu(belgeler?.vergiMuafiyetNo) ||
+    metinDoluMu(belgeler?.muafiyetBelgeGorseliUrl) ||
+    metinDoluMu(belgeler?.vergiLevhasiNo) ||
+    metinDoluMu(belgeler?.vergiLevhasiUrl) ||
+    metinDoluMu(belgeler?.vergiLevhasiGorseliUrl)
+  );
 }
 
 export function gidaKayitBelgesiMevcutMu(belgeler: any, mutfak?: any): boolean {

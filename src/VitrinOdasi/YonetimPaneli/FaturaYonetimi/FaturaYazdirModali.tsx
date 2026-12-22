@@ -46,7 +46,7 @@ export const FaturaYazdirModali: React.FC<YazdirProps> = ({ fatura, onKapat }) =
           </div>
           <div>
             <span className="text-[10px] text-gray-500 block font-bold uppercase">
-              {giderPusulasiMi ? 'Satıcı / Esnaf Muafiyetli:' : 'Alıcı / Muhatap:'}
+              {giderPusulasiMi ? 'Satıcı / Vergi / Muafiyetli:' : 'Alıcı / Muhatap:'}
             </span>
             <strong className="text-sm block">{fatura.alan_unvan}</strong>
             {fatura.alan_vergi_no && <span className="text-[10px] font-mono text-gray-600">TC/VKN: {fatura.alan_vergi_no}</span>}

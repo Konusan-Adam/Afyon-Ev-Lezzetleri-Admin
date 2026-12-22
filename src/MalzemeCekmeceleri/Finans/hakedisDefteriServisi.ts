@@ -72,7 +72,7 @@ export async function siparisTeslimHakedisKaydet(siparis: any): Promise<{ kuryeH
   const mutfakId = String(siparis?.mutfak_id || '');
   if (mutfakId && !mutfakId.startsWith('sube-')) {
     const mutfak = mutfaklar.find((m: any) => (m.id || m.kimlik) === mutfakId);
-    const aliciAdi = String(siparis?.mutfak_adi || mutfak?.ad || 'Ev Mutfağı');
+    const aliciAdi = String(siparis?.mutfak_adi || mutfak?.ad || 'Yöresel Mutfak');
     const pay = mutfakPayiHesapla(siparis, komisyonAyarlari || [], mutfak);
     if (pay.netTutar > 0) {
       const hareketId = `hak_mutfak_${temizId}`;

@@ -11,6 +11,8 @@ import {
   muafiyetBelgesiMevcutMu,
   muafiyetBeyaniOku,
   muafiyetGercektenOnayliMi,
+  vergiBelgeEtiketiAl,
+  vergiBelgeTipiCoz,
 } from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
 
 interface MutfakBelgeIncelemeModaliProps {
@@ -46,6 +48,10 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
   const hijyenHataliOnay = Boolean(mutfak.hijyen_onayli_mi) && !hijyenMevcut;
   const muafiyetHataliOnay = Boolean(mutfak.esnaf_muafiyet_onayli_mi) && !muafiyetMevcut;
   const gidaKayitHataliOnay = Boolean(mutfak.gida_kayit_onayli_mi) && !gidaKayitMevcut;
+  const vergiBelgeTipi = vergiBelgeTipiCoz(b, mutfak);
+  const vergiBelgeEtiketi = vergiBelgeEtiketiAl(b, mutfak);
+  const vergiBelgeNo = b.vergiLevhasiNo || b.vergiMuafiyetNo || 'Girilmedi';
+  const vergiBelgeGorsel = b.vergiLevhasiUrl || b.vergiLevhasiGorseliUrl || b.muafiyetBelgeGorseliUrl;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
@@ -123,12 +129,12 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
             </button>
           </div>
 
-          {/* GVK Muafiyet */}
+          {/* Vergi / Muafiyet (Vergi Levhalı / GVK Onaylı) */}
           <div className="bg-[#240C28] p-3.5 rounded-2xl border border-purple-900/50 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 font-bold text-white">
                 <ShieldCheck className="w-4 h-4 text-amber-400" />
-                <span>GVK 9/10 Esnaf Vergi Muafiyeti</span>
+                <span>Vergi / Muafiyet ({vergiBelgeTipi === 'vergi_levhasi' ? 'Vergi Levhalı' : 'GVK Onaylı'})</span>
               </div>
               <span
                 className={`text-[11px] font-bold ${
@@ -140,7 +146,7 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
                 }`}
               >
                 {muafiyetGercekOnay
-                  ? 'Onaylı'
+                  ? vergiBelgeEtiketi
                   : muafiyetBeyan === 'alacagim'
                   ? 'Belge Yok (Alacağım)'
                   : !muafiyetMevcut
@@ -149,15 +155,16 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
               </span>
             </div>
             <div className="text-[11px] text-gray-300 space-y-1 pt-1">
+              <div>Belge Türü: <strong className="text-white">{vergiBelgeTipi === 'vergi_levhasi' ? 'Ticari Vergi Levhası' : 'GVK 9/10 Esnaf Muafiyet Belgesi'}</strong></div>
               <div>Mutfak Beyanı: <strong className={muafiyetBeyan === 'alacagim' ? 'text-amber-300' : 'text-white'}>{muafiyetBeyan === 'alacagim' ? 'Hayır, yok (Alacağım)' : muafiyetBeyan === 'var' ? 'Evet, belgem var' : 'Belirtilmedi'}</strong></div>
               {muafiyetBeyan !== 'alacagim' && (
                 <>
-                  <div>Belge / Sicil No: <span className="font-mono text-amber-200">{b.vergiMuafiyetNo || 'Girilmedi'}</span></div>
+                  <div>Vergi / Belge No: <span className="font-mono text-amber-200">{vergiBelgeNo}</span></div>
                   <div>Vergi Dairesi / Tarih: {b.vergiDairesi || '-'} · {b.muafiyetVerilisTarihi || '-'}</div>
                 </>
               )}
-              {b.muafiyetBelgeGorseliUrl && (
-                <a href={b.muafiyetBelgeGorseliUrl} target="_blank" rel="noopener noreferrer" className="text-amber-300 underline inline-flex items-center gap-1">
+              {vergiBelgeGorsel && (
+                <a href={vergiBelgeGorsel} target="_blank" rel="noopener noreferrer" className="text-amber-300 underline inline-flex items-center gap-1">
                   <ExternalLink className="w-3 h-3" /> Belge Görselini Aç
                 </a>
               )}
@@ -169,14 +176,14 @@ export const MutfakBelgeIncelemeModali: React.FC<MutfakBelgeIncelemeModaliProps>
               className="w-full py-2 rounded-xl bg-purple-900/60 hover:bg-purple-800 disabled:opacity-45 disabled:cursor-not-allowed text-purple-100 text-xs font-bold cursor-pointer mt-2"
             >
               {muafiyetHataliOnay
-                ? 'Hatalı Muafiyet Onayını Kaldır'
+                ? 'Hatalı Vergi / Muafiyet Onayını Kaldır'
                 : muafiyetGercekOnay
-                ? 'Muafiyet Onayını Kaldır'
+                ? 'Vergi / Muafiyet Onayını Kaldır'
                 : muafiyetBeyan === 'alacagim'
                 ? 'Belge Olmadığı İçin Onaylanamaz'
                 : !muafiyetMevcut
                 ? 'Belge Girilmediği İçin Onaylanamaz'
-                : 'Muafiyeti Onayla'}
+                : `${vergiBelgeEtiketi} Olarak Onayla`}
             </button>
           </div>
 

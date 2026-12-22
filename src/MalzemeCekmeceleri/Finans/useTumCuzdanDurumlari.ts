@@ -70,7 +70,7 @@ export function useTumCuzdanDurumlari(
 
     for (const m of mutfaklar) {
       const mId = m.id || m.kimlik;
-      const mAd = m.ad || m.mutfak_adi || 'Ev Mutfağı';
+      const mAd = m.ad || m.mutfak_adi || 'Yöresel Mutfak';
       const defter = hareketlerdenBakiyeHesapla(normalizeHareketler, mId, 'mutfak');
       const kayitsizMutfakSip = siparisler.filter(
         (s) =>

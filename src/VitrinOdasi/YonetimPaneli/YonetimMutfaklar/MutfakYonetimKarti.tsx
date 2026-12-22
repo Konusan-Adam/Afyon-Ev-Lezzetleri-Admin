@@ -12,6 +12,7 @@ import {
   muafiyetBelgesiMevcutMu,
   muafiyetBeyaniOku,
   muafiyetGercektenOnayliMi,
+  vergiBelgeEtiketiAl,
 } from '@/src/MalzemeCekmeceleri/MutfakYonetimi/mutfakBelgeDurumYardimcisi';
 
 interface MutfakYonetimKartiProps {
@@ -48,6 +49,7 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
   const hijyenOnayli = hijyenGercektenOnayliMi(mutfak);
   const muafiyetOnayli = muafiyetGercektenOnayliMi(mutfak);
   const gidaKayitOnayli = gidaKayitGercektenOnayliMi(mutfak);
+  const vergiOnayEtiketi = vergiBelgeEtiketiAl(mutfak.belgeler, mutfak);
   const tamBelgeli = hijyenOnayli && muafiyetOnayli && gidaKayitOnayli;
   const askidaMi = Boolean(mutfak.askida_mi);
   const yasalOnayli = tamBelgeli && (mutfak.onayli_mi === true || mutfak.onay_durumu === 'onaylandi');
@@ -93,8 +95,8 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
                 }`}
               >
                 {mutfak.tip === 'ticari' || mutfak.tip === 'ticari_restoran'
-                  ? '🏢 Ticari Restoran'
-                  : '🏡 Ev Mutfağı'}
+                  ? 'Ticari İşletme / Belgeli Mutfak'
+                  : 'Şube Altı Üretici / Şef'}
               </span>
             </div>
             <p className="text-[11px] text-purple-300/80 flex items-center gap-1 mt-0.5 min-w-0">
@@ -205,7 +207,7 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
         </div>
 
         <div className="flex items-center justify-between gap-2 bg-[#120614]/60 px-2.5 py-1.5 rounded-xl border border-purple-950/50">
-          <span className="text-gray-400 text-[11px] whitespace-nowrap">Muafiyet:</span>
+          <span className="text-gray-400 text-[11px] whitespace-nowrap">Vergi / Muafiyet:</span>
           <button
             type="button"
             onClick={() => (!muafiyetMevcut && !mutfak.esnaf_muafiyet_onayli_mi ? onBelgeAc(mutfak) : onMuafiyetDegistir(mutfak.id))}
@@ -218,7 +220,7 @@ export const MutfakYonetimKarti: React.FC<MutfakYonetimKartiProps> = ({
             }`}
           >
             {muafiyetOnayli ? <Check className="w-3 h-3" /> : muafiyetMevcut ? <Clock className="w-3 h-3" /> : <X className="w-3 h-3" />}
-            <span>{muafiyetOnayli ? 'GVK Onaylı' : muafiyetMevcut ? 'Bekliyor' : 'Belge Yok'}</span>
+            <span>{muafiyetOnayli ? vergiOnayEtiketi : muafiyetMevcut ? 'Bekliyor' : 'Belge Yok'}</span>
           </button>
         </div>
 

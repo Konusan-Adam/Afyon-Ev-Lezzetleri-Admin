@@ -10,7 +10,7 @@ const SILINEN_SOZLESMELER_ANAHTARI = 'afyon_silinen_sozlesmeler_v1';
 export const VARSAYILAN_SOZLESMELER: Record<string, HukukiSozlesme> = {
   mutfak_kayit_sozlesmesi: {
     tur: 'mutfak_kayit_sozlesmesi',
-    baslik: 'Ev Mutfağı & Aşçı İş Ortaklığı ve Hijyen Taahhüt Sözleşmesi',
+    baslik: 'Yöresel Mutfak & Aşçı İş Ortaklığı ve Hijyen Taahhüt Sözleşmesi',
     kisaBaslik: 'Mutfak Kayıt Sözleşmesi',
     versiyon: '1.0.0',
     guncellenmeTarihi: '2026-10-19',
@@ -18,12 +18,12 @@ export const VARSAYILAN_SOZLESMELER: Record<string, HukukiSozlesme> = {
     konum: 'asci_basvuru',
     silinebilirMi: false,
     icerik: `MADDE 1 - TARAFLAR VE AMAÇ
-İşbu Sözleşme, Afyon Ev Lezzetleri Platformu ile platforma mutfak/aşçı olarak kayıt yaptıran ve ev yapımı yöresel lezzetlerini sunan "Ev Aşçısı / Butik Mutfak" arasında akdedilmiştir.
+İşbu Sözleşme, Afyon Ev Lezzetleri Platformu ile platforma mutfak/aşçı olarak kayıt yaptıran ve ev yapımı yöresel lezzetlerini sunan "Ticari İşletme / Belgeli Mutfak veya Şube Altı Üretici / Şef" arasında akdedilmiştir.
 
 MADDE 2 - HİJYEN VE GIDA GÜVENLİĞİ STANDARTLARI
 2.1. Aşçı, pişirdiği tüm yemeklerde hijyen kurallarına, taze ve kaliteli yerel malzemelerin kullanımına tam riayet edeceğini kabul ve taahhüt eder.
 2.2. Yemeklerin paketlenmesinde gıdaya uygun, sızdırmaz ve mühürlü ambalajlar kullanılacak; yemekler hijyen standartlarına uygun olarak kuryeye teslim edilecektir.
-2.3. Aşçı, ilgili yasal hijyen belgesi veya esnaf muafiyet belgesine sahip olduğunu, talep halinde platforma sunacağını beyan eder.
+2.3. Aşçı, ilgili yasal hijyen belgesi ile vergi levhası veya GVK esnaf muafiyet belgesine sahip olduğunu, talep halinde platforma sunacağını beyan eder.
 
 MADDE 3 - SİPARİŞ KABULÜ VE HAZIRLANMA SÜRELERİ
 3.1. Aşçı, panel üzerinden gelen siparişleri çalışma saatleri dahilinde belirtilen sürede taze olarak hazırlamakla yükümlüdür.

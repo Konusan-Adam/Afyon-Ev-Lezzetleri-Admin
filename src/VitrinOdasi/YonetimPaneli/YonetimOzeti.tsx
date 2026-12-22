@@ -125,7 +125,7 @@ export const YonetimOzeti: React.FC = () => {
 
         <div className="p-4 rounded-2xl bg-[#1C0922] border border-purple-800/40 shadow-md">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-purple-300 font-semibold">Aktif Ev Mutfakları</span>
+            <span className="text-xs text-purple-300 font-semibold">Aktif Yöresel Mutfaklar</span>
             <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-400">
               <Store className="w-4 h-4" />
             </div>
@@ -194,7 +194,7 @@ export const YonetimOzeti: React.FC = () => {
                         #{s.id} — {Array.isArray(s.elemanlar) ? s.elemanlar.map((e: any) => `${e.yemek_baslik || e.baslik || 'Ürün'} (${e.adet}x)`).join(', ') : (s.urunler || 'Ev Lezzetleri Menü')}
                       </div>
                       <div className="text-[11px] text-purple-300 truncate">
-                        {s.mutfak_adi || s.mutfak || 'Afyon Ev Mutfağı'} → {s.teslimat_adresi_metni || s.adres || 'Merkez'}
+                        {s.mutfak_adi || s.mutfak || 'Afyon Ev Lezzetleri'} → {s.teslimat_adresi_metni || s.adres || 'Merkez'}
                       </div>
                     </div>
                     <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${renkSinifi}`}>
@@ -212,7 +212,7 @@ export const YonetimOzeti: React.FC = () => {
           <div className="flex items-center justify-between pb-3 border-b border-purple-950">
             <h4 className="font-bold text-white text-sm flex items-center gap-2">
               <Users className="w-4 h-4 text-amber-400" />
-              Onay Bekleyen Ev Mutfağı Başvuruları
+              Onay Bekleyen Mutfak Başvuruları
             </h4>
             <span className="text-[11px] text-amber-400 font-semibold">
               {bekleyenMutfaklar.length} Bekleyen
@@ -235,7 +235,7 @@ export const YonetimOzeti: React.FC = () => {
                         {m.ad || m.mutfak_adi || 'İsimsiz Mutfak'}
                       </div>
                       <div className="text-[11px] text-gray-400 truncate">
-                        {m.mahalle || m.ilce || 'Afyon Merkez'} • {m.mutfak_tipi === 'ticari_restoran' ? 'Ticari Restoran' : 'Ev Mutfağı'}
+                        {m.mahalle || m.ilce || 'Afyon Merkez'} • {m.mutfak_tipi === 'ticari_restoran' ? 'Ticari İşletme / Belgeli Mutfak' : 'Şube Altı Üretici / Şef'}
                       </div>
                     </div>
                     <button

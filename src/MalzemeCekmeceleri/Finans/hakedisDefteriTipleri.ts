@@ -82,7 +82,7 @@ export const hakedisHareketiNormalizeEt = (ham: any): HakedisHareketi => {
     id: String(ham?.id || ''),
     alici_id: String(ham?.alici_id || (rol === 'kurye' ? ham?.kurye_id : ham?.mutfak_id) || ''),
     alici_adi: String(
-      ham?.alici_adi || ham?.mutfak_adi || ham?.kurye_adi || (rol === 'kurye' ? 'Kurye' : 'Ev Mutfağı')
+      ham?.alici_adi || ham?.mutfak_adi || ham?.kurye_adi || (rol === 'kurye' ? 'Kurye' : 'Yöresel Mutfak')
     ),
     rol,
     hareket_tipi: hareketTipi,
