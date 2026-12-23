@@ -60,6 +60,7 @@ import { uygulamaSurumuGetir } from '@/src/MalzemeCekmeceleri/Android/AndroidKop
 import { useYonetimTrafikIzleyici } from '@/src/MalzemeCekmeceleri/Trafik/useYonetimTrafikIzleyici';
 import { useSeoOtopilot } from '@/src/MalzemeCekmeceleri/Seo/useSeoOtopilot';
 import { useOtomatikYedekleme } from '@/src/MalzemeCekmeceleri/useOtomatikYedekleme';
+import { useOtomatikHakedisIsleyici } from '@/src/MalzemeCekmeceleri/Finans/useOtomatikHakedisIsleyici';
 import paketBilgisi from '@/package.json';
 
 type YonetimSekmesi = MobilAnaSekmeKimligi;
@@ -81,6 +82,7 @@ export const YonetimPaneli: React.FC = () => {
   const { sesAktifMi, sesiEtkinlestir } = usePatronCanliAlarmMerkezi();
   const { otopilotDurumu, sonOzet: otopilotSonOzet } = useSeoOtopilot(true);
   useOtomatikYedekleme(true);
+  useOtomatikHakedisIsleyici(true);
 
   const bekleyenHakedisSayisi = talepler.filter(t => t.durum === 'beklemede').length;
   const [bildirimKutusuAcik, setBildirimKutusuAcik] = useState(false);

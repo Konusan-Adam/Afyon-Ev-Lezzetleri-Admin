@@ -236,12 +236,26 @@ export const YonetimSiparisler: React.FC = () => {
             mutfak_adi: hedefSiparis.mutfak,
             kurye_id: hedefSiparis.kuryeId,
             kurye_adi: hedefSiparis.atananKurye,
+            kurye_telefon: hedefSiparis.kuryeTelefon,
             teslimat_ucreti: hedefSiparis.teslimatUcreti,
             toplam_tutar: hedefSiparis.tutar,
             durum: 'teslim_edildi'
           };
-          siparistenOtomatikBelgeKes(teslimVerisi).catch(() => {});
-          siparisTeslimHakedisKaydet(teslimVerisi).catch(() => {});
+          siparistenOtomatikBelgeKes(teslimVerisi).catch((err) => {
+            console.warn('Otomatik belge kesme hatası:', err);
+          });
+          siparisTeslimHakedisKaydet(teslimVerisi)
+            .then((sonuc) => {
+              if (sonuc.mutfakHakedis === 0 && sonuc.kuryeHakedis === 0) {
+                setIslemHatasi(
+                  `#${id} teslim edildi ancak mutfak/kurye hakedişi yazılamadı (mutfak_id/kurye_id kontrol edin).`
+                );
+              }
+            })
+            .catch((err) => {
+              console.warn('Hakediş yazım hatası:', err);
+              setIslemHatasi(`#${id} hakediş defterine yazılamadı.`);
+            });
         }
       } else if (yeniDurum === 'iptal') {
         const paytrIade = await iptalSonrasiPaytrIadesiUygula({

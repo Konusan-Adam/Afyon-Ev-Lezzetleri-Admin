@@ -25,7 +25,9 @@ export const belgeIdTemizle = (deger: string): string =>
 
 export const siparisKuryeUcretiBul = (siparis: any, tabanUcret = 70): number => {
   const kayitli = Number(
-    siparis?.kurye_hakedis ||
+    siparis?.kurye_payi ||
+      siparis?.kuryePayi ||
+      siparis?.kurye_hakedis ||
       siparis?.kurye_ucreti ||
       siparis?.teslimat_ucreti ||
       siparis?.teslimatUcreti ||
@@ -34,11 +36,49 @@ export const siparisKuryeUcretiBul = (siparis: any, tabanUcret = 70): number => 
   return kayitli > 0 ? Number(kayitli.toFixed(2)) : Number(tabanUcret || 70);
 };
 
+export function hakedisKaydiSiparisIcinVarMi(
+  mevcutIdler: Set<string>,
+  siparisSeti: Set<string | undefined>,
+  rol: HakedisRolTipi,
+  temizId: string,
+  siparisId?: string,
+  siparisKodu?: string
+): boolean {
+  if (rol === 'mutfak') {
+    if (mevcutIdler.has(`hak_mutfak_${temizId}`) || mevcutIdler.has(`hakedis_mutfak_${temizId}`)) {
+      return true;
+    }
+  } else {
+    if (mevcutIdler.has(`hak_kurye_${temizId}`) || mevcutIdler.has(`hakedis_kurye_${temizId}`)) {
+      return true;
+    }
+  }
+  if (siparisId && siparisSeti.has(siparisId)) return true;
+  if (siparisKodu && siparisSeti.has(siparisKodu)) return true;
+  return false;
+}
+
+function hareketIddenSiparisKoduCikar(id: string): string | undefined {
+  const onekler = ['hakedis_mutfak_', 'hakedis_kurye_', 'hak_mutfak_', 'hak_kurye_'];
+  for (const onek of onekler) {
+    if (id.startsWith(onek) && id.length > onek.length) {
+      return id.slice(onek.length);
+    }
+  }
+  return undefined;
+}
+
 export const hakedisHareketiNormalizeEt = (ham: any): HakedisHareketi => {
+  const hamId = String(ham?.id || '');
+  const hamRol = String(ham?.rol || '').toLowerCase();
   const rol: HakedisRolTipi =
-    ham?.rol === 'kurye' || ham?.rol === 'mutfak'
-      ? ham.rol
-      : ham?.kurye_id && !ham?.mutfak_id
+    hamRol === 'kurye' || hamRol === 'mutfak'
+      ? (hamRol as HakedisRolTipi)
+      : hamRol === 'sube'
+      ? 'mutfak'
+      : hamId.startsWith('hakedis_kurye_') || hamId.startsWith('hak_kurye_')
+      ? 'kurye'
+      : ham?.kurye_id && !ham?.mutfak_id && !ham?.sube_id
       ? 'kurye'
       : 'mutfak';
 
@@ -73,16 +113,36 @@ export const hakedisHareketiNormalizeEt = (ham: any): HakedisHareketi => {
   const hamKomisyon = Number(ham?.komisyon_tutari || 0);
   const platformBedeli = Number(ham?.platform_bedeli || 0);
   const toplamKomisyon = Number((hamKomisyon + platformBedeli).toFixed(2));
+  const acikNet = ham?.net_tutar ?? ham?.net_hakedis;
+  // Kurye uygulaması tutar alanında zaten net tutarı (kuryePayi veya netHakedis) gönderiyor; tekrar komisyon düşme!
   const netTutar = Math.max(
     0,
-    Number(ham?.net_tutar ?? ham?.net_hakedis ?? (yon === 'giris' && brutTutar > 0 ? Math.max(0, brutTutar - toplamKomisyon) : ham?.tutar ?? 0))
+    Number(
+      acikNet !== undefined && acikNet !== null
+        ? acikNet
+        : ham?.tutar !== undefined && ham?.tutar !== null
+        ? ham.tutar
+        : yon === 'giris' && brutTutar > 0
+        ? Math.max(0, brutTutar - toplamKomisyon)
+        : 0
+    )
   );
 
+  const cikarilanSiparisId = ham?.siparis_id || hareketIddenSiparisKoduCikar(hamId);
+
   return {
-    id: String(ham?.id || ''),
-    alici_id: String(ham?.alici_id || (rol === 'kurye' ? ham?.kurye_id : ham?.mutfak_id) || ''),
+    id: hamId,
+    alici_id: String(
+      ham?.alici_id ||
+        (rol === 'kurye' ? ham?.kurye_id : ham?.mutfak_id || ham?.sube_id) ||
+        ''
+    ),
     alici_adi: String(
-      ham?.alici_adi || ham?.mutfak_adi || ham?.kurye_adi || (rol === 'kurye' ? 'Kurye' : 'Yöresel Mutfak')
+      ham?.alici_adi ||
+        ham?.mutfak_adi ||
+        ham?.sube_adi ||
+        ham?.kurye_adi ||
+        (rol === 'kurye' ? 'Kurye' : 'Yöresel Mutfak')
     ),
     rol,
     hareket_tipi: hareketTipi,
@@ -91,8 +151,8 @@ export const hakedisHareketiNormalizeEt = (ham: any): HakedisHareketi => {
     komisyon_orani: Number(ham?.komisyon_orani ?? 0),
     komisyon_tutari: toplamKomisyon,
     net_tutar: Number(netTutar.toFixed(2)),
-    siparis_id: ham?.siparis_id,
-    siparis_kodu: ham?.siparis_kodu,
+    siparis_id: cikarilanSiparisId,
+    siparis_kodu: ham?.siparis_kodu || ham?.siparisKodu || cikarilanSiparisId,
     talep_id: ham?.talep_id,
     aciklama: String(
       ham?.aciklama || (ham?.siparis_kodu ? `#${ham.siparis_kodu} sipariş hakediş hareketi` : 'Hakediş defteri hareketi')
