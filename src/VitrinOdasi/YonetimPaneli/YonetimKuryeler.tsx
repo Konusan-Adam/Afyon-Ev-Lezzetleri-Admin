@@ -32,7 +32,7 @@ interface YonetimKuryelerProps {
 export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendirme }) => {
   const { talepler, talepDurumGuncelle } = useCanliHakedisTalepleri();
   const { tumHareketler } = useCanliHakedisHareketleri(undefined, 'kurye');
-  const { konumlar: canliKonumlar, canliSayisi, simdiMs } = useCanliKuryeKonumlari();
+  const { konumlar: canliKonumlar, canliSayisi, gpsKapaliSayisi, simdiMs } = useCanliKuryeKonumlari();
   const [altSekme, setAltSekme] = useState<'kuryeler' | 'canli_harita' | 'hakedisler'>('kuryeler');
   const [odakKuryeId, setOdakKuryeId] = useState<string | null>(null);
   const [kuryeler, setKuryeler] = useState<(TestKurye & { askida_mi?: boolean })[]>([]);
@@ -404,6 +404,11 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
           >
             <Radio className={`w-3.5 h-3.5 ${canliSayisi > 0 ? 'animate-pulse' : ''}`} />
             <span>Canlı Harita ({canliSayisi})</span>
+            {gpsKapaliSayisi > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black animate-pulse">
+                {gpsKapaliSayisi} GPS Kapalı
+              </span>
+            )}
           </button>
           <button
             type="button"

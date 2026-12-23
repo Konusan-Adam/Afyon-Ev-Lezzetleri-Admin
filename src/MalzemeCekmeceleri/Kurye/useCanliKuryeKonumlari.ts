@@ -3,6 +3,7 @@ import { canliVeritabaniAktifMi, koleksiyonuCanliDinle } from '@/src/veritabani/
 import {
   hamKonumuIsle,
   type IslenmisKuryeKonumu,
+  kuryeGpsKapaliMi,
   sinyalDurumuHesapla,
   telefonNormallestir,
 } from './kuryeKonumYardimcisi';
@@ -58,9 +59,17 @@ export function useCanliKuryeKonumlari() {
   );
 
   const canliSayisi = useMemo(
-    () => konumlar.filter((k) => sinyalDurumuHesapla(k.zamanMs, simdiMs) === 'canli').length,
+    () =>
+      konumlar.filter(
+        (k) => !kuryeGpsKapaliMi(k) && sinyalDurumuHesapla(k.zamanMs, simdiMs) === 'canli'
+      ).length,
     [konumlar, simdiMs]
   );
 
-  return { konumlar, canliSayisi, simdiMs };
+  const gpsKapaliSayisi = useMemo(
+    () => konumlar.filter((k) => kuryeGpsKapaliMi(k)).length,
+    [konumlar]
+  );
+
+  return { konumlar, canliSayisi, gpsKapaliSayisi, simdiMs };
 }

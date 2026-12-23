@@ -18,6 +18,9 @@ export interface IslenmisKuryeKonumu {
   tamamlandiMi: boolean;
   zamanMs: number;
   zamanMetni: string;
+  gpsAcikMi?: boolean;
+  konumIzni?: string;
+  gpsDurumMesaji?: string;
 }
 
 export const AFYON_MERKEZ_KONUM: [number, number] = [38.7569, 30.5387];
@@ -164,6 +167,28 @@ export function hamKonumuIsle(ham: any): IslenmisKuryeKonumu | null {
   const bataryaHam = gecerliSayiOku(ham.batarya_yuzde ?? ham.pil_yuzde ?? ham.batarya);
   const dogrulukHam = gecerliSayiOku(ham.dogruluk_m ?? ham.dogruluk);
 
+  const hamGpsAcik = ham.gps_acik_mi ?? ham.gpsAcikMi;
+  const konumIzniHam = ham.konum_izni ?? ham.konumIzni;
+  const konumIzni =
+    konumIzniHam !== undefined && konumIzniHam !== null && String(konumIzniHam).trim() !== ''
+      ? String(konumIzniHam).trim().toLowerCase()
+      : undefined;
+  let gpsAcikMi: boolean | undefined;
+  if (typeof hamGpsAcik === 'boolean') {
+    gpsAcikMi = hamGpsAcik;
+  } else if (hamGpsAcik === 0 || hamGpsAcik === '0' || hamGpsAcik === 'false') {
+    gpsAcikMi = false;
+  } else if (hamGpsAcik === 1 || hamGpsAcik === '1' || hamGpsAcik === 'true') {
+    gpsAcikMi = true;
+  } else if (konumIzni === 'reddedildi' || konumIzni === 'kapali') {
+    gpsAcikMi = false;
+  }
+  const gpsDurumMesajiHam = ham.gps_durum_mesaji ?? ham.gpsDurumMesaji;
+  const gpsDurumMesaji =
+    gpsDurumMesajiHam !== undefined && gpsDurumMesajiHam !== null && String(gpsDurumMesajiHam).trim() !== ''
+      ? String(gpsDurumMesajiHam).trim()
+      : undefined;
+
   return {
     kayitId: kayitId || kuryeId,
     kuryeId: kuryeId || kayitId,
@@ -184,7 +209,23 @@ export function hamKonumuIsle(ham: any): IslenmisKuryeKonumu | null {
     tamamlandiMi: Boolean(ham.tamamlandi_mi),
     zamanMs: ms,
     zamanMetni: metin,
+    gpsAcikMi,
+    konumIzni,
+    gpsDurumMesaji,
   };
+}
+
+export function kuryeGpsKapaliMi(konum?: IslenmisKuryeKonumu): boolean {
+  if (!konum) return false;
+  if (konum.gpsAcikMi === false) return true;
+  if (konum.konumIzni === 'reddedildi' || konum.konumIzni === 'kapali') return true;
+  return false;
+}
+
+export function kuryeGpsUyariMetni(konum?: IslenmisKuryeKonumu): string {
+  if (konum?.gpsDurumMesaji) return konum.gpsDurumMesaji;
+  if (konum?.konumIzni === 'reddedildi') return 'Konum izni reddedildi';
+  return 'Cihazda GPS / konum servisi kapalı';
 }
 
 export function sinyalDurumuHesapla(zamanMs: number, simdiMs: number): SinyalDurumu {

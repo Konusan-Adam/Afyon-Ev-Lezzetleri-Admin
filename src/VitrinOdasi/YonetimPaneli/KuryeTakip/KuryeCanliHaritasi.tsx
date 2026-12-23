@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
+  AlertTriangle,
   Battery,
   Copy,
   Crosshair,
@@ -26,6 +27,8 @@ import {
   kuryeAktifSiparisiBul,
   type KuryeDurumTipi,
   kuryeGorunumEtiketi,
+  kuryeGpsKapaliMi,
+  kuryeGpsUyariMetni,
   kuryeIcinKonumBul,
   saatFormatla,
   sinyalDurumuHesapla,
@@ -101,30 +104,42 @@ function markerIkonuOlustur(
   adSoyad: string,
   sinyal: 'canli' | 'eski' | 'yok',
   kuryeDurumu: KuryeDurumTipi,
-  secili: boolean
+  secili: boolean,
+  gpsKapali: boolean
 ): L.DivIcon {
-  const renk =
-    kuryeDurumu === 'cevrimdisi'
-      ? '#6b7280'
-      : kuryeDurumu === 'molada'
-      ? '#f59e0b'
-      : kuryeDurumu === 'yolda'
-      ? '#38bdf8'
-      : sinyal === 'canli'
-      ? '#10b981'
-      : '#f59e0b';
-  const halka = secili ? '0 0 0 4px rgba(245, 158, 11, 0.55)' : '0 4px 12px rgba(0, 0, 0, 0.45)';
+  const renk = gpsKapali
+    ? '#e11d48'
+    : kuryeDurumu === 'cevrimdisi'
+    ? '#6b7280'
+    : kuryeDurumu === 'molada'
+    ? '#f59e0b'
+    : kuryeDurumu === 'yolda'
+    ? '#38bdf8'
+    : sinyal === 'canli'
+    ? '#10b981'
+    : '#f59e0b';
+  const halka = secili
+    ? '0 0 0 4px rgba(245, 158, 11, 0.55)'
+    : gpsKapali
+    ? '0 0 0 4px rgba(225, 29, 72, 0.45)'
+    : '0 4px 12px rgba(0, 0, 0, 0.45)';
   const ilkAd = guvenliMetin(adSoyad.split(' ')[0] || 'Kurye');
-  const durumEk =
-    kuryeDurumu === 'cevrimdisi'
-      ? ' • Çevrimdışı'
-      : kuryeDurumu === 'molada'
-      ? ' • Molada'
-      : kuryeDurumu === 'yolda'
-      ? ' • Yolda'
-      : '';
-  const etiketBg =
-    kuryeDurumu === 'cevrimdisi' ? '#111827' : kuryeDurumu === 'molada' ? '#451a03' : '#180A1F';
+  const durumEk = gpsKapali
+    ? ' • GPS Kapalı'
+    : kuryeDurumu === 'cevrimdisi'
+    ? ' • Çevrimdışı'
+    : kuryeDurumu === 'molada'
+    ? ' • Molada'
+    : kuryeDurumu === 'yolda'
+    ? ' • Yolda'
+    : '';
+  const etiketBg = gpsKapali
+    ? '#4c0519'
+    : kuryeDurumu === 'cevrimdisi'
+    ? '#111827'
+    : kuryeDurumu === 'molada'
+    ? '#451a03'
+    : '#180A1F';
 
   return L.divIcon({
     className: 'afyon-kurye-marker',
@@ -233,6 +248,35 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
     return noktalar;
   }, [birlesikListe, ekstraKonumlar]);
 
+  const uyariKuryeleri = useMemo(() => {
+    const liste: Array<{ id: string; ad: string; mesaj: string; aktifPaketVarMi: boolean }> = [];
+    for (const nokta of tumAktifNoktalar) {
+      const gpsKapali = kuryeGpsKapaliMi(nokta.konum);
+      const sinyal = sinyalDurumuHesapla(nokta.konum.zamanMs, simdiMs);
+      const aktifSiparis = kuryeAktifSiparisiBul(
+        { id: nokta.id, telefon: nokta.telefon, ad_soyad: nokta.ad },
+        aktifSiparisler,
+        nokta.konum
+      );
+      if (gpsKapali) {
+        liste.push({
+          id: nokta.id,
+          ad: nokta.ad,
+          mesaj: kuryeGpsUyariMetni(nokta.konum),
+          aktifPaketVarMi: Boolean(aktifSiparis),
+        });
+      } else if (aktifSiparis && sinyal === 'yok') {
+        liste.push({
+          id: nokta.id,
+          ad: nokta.ad,
+          mesaj: 'Aktif paket var, sinyal kesildi',
+          aktifPaketVarMi: true,
+        });
+      }
+    }
+    return liste;
+  }, [tumAktifNoktalar, aktifSiparisler, simdiMs]);
+
   useEffect(() => {
     if (!haritaKapsayiciRef.current || haritaRef.current) return;
 
@@ -313,9 +357,16 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
           : etkinDurum === 'yolda'
           ? '#0284c7'
           : '#059669';
+      const gpsKapali = kuryeGpsKapaliMi(nokta.konum);
+      const paketSinyalAlarmi = Boolean(aktifSiparis) && !gpsKapali && sinyal !== 'canli';
       const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, nokta.konum.siparisId);
       const secili = odakKuryeId === nokta.id;
       const latLng: [number, number] = [nokta.konum.enlem, nokta.konum.boylam];
+      const uyariHtml = gpsKapali
+        ? `<div style="margin:5px 0;padding:5px 8px;border-radius:7px;background:#ffe4e6;border:1px solid #fb7185;color:#9f1239;font-size:11px;font-weight:800;">⚠️ ${guvenliMetin(kuryeGpsUyariMetni(nokta.konum))}${aktifSiparis ? ' (Aktif paket var!)' : ''}</div>`
+        : paketSinyalAlarmi
+        ? `<div style="margin:5px 0;padding:5px 8px;border-radius:7px;background:#ffe4e6;border:1px solid #fb7185;color:#9f1239;font-size:11px;font-weight:800;">⚠️ Aktif paket taşıyor, ${sinyal === 'yok' ? 'sinyal kesildi!' : 'sinyal gecikiyor.'}</div>`
+        : '';
       const siparisHtml = siparisOzeti
         ? `
           <div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#f0f9ff;border:1px solid #bae6fd;color:#0c4a6e;">
@@ -330,6 +381,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
       const popupIcerigi = `
         <div style="min-width:210px;max-width:260px;font-family:sans-serif;font-size:12px;color:#111827;line-height:1.45;">
           <div style="font-weight:800;font-size:13px;margin-bottom:3px;">${guvenliMetin(nokta.ad)}</div>
+          ${uyariHtml}
           <div>Durum: <strong style="color:${durumRenk};">${guvenliMetin(durumMetin)}</strong></div>
           ${nokta.plaka ? `<div>Plaka: <strong>${guvenliMetin(nokta.plaka)}</strong></div>` : ''}
           ${nokta.telefon ? `<div>Tel: ${guvenliMetin(nokta.telefon)}</div>` : ''}
@@ -345,7 +397,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
       `;
 
       const mevcutIsaretci = isaretcilerRef.current.get(nokta.id);
-      const ikon = markerIkonuOlustur(nokta.ad, sinyal, etkinDurum, secili);
+      const ikon = markerIkonuOlustur(nokta.ad, sinyal, etkinDurum, secili, gpsKapali);
 
       if (mevcutIsaretci) {
         mevcutIsaretci.setLatLng(latLng);
@@ -473,6 +525,26 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
           </div>
         </div>
 
+        {uyariKuryeleri.length > 0 && (
+          <div className="px-4 py-2 bg-rose-950/90 border-b border-rose-500/60 flex flex-wrap items-center gap-2 text-[11px] shrink-0">
+            <span className="inline-flex items-center gap-1.5 font-extrabold text-rose-200">
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
+              <span>Konum / Sinyal Uyarısı:</span>
+            </span>
+            {uyariKuryeleri.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => onOdakSec(u.id)}
+                className="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer transition-colors"
+                title={u.mesaj}
+              >
+                {u.ad} ({u.aktifPaketVarMi ? 'Paket var • ' : ''}{u.mesaj})
+              </button>
+            ))}
+          </div>
+        )}
+
         <div
           onClick={haritaTiklamaYonet}
           className={`relative w-full bg-[#120614] ${tamEkranMi ? 'flex-1 min-h-0' : 'h-[460px]'}`}
@@ -501,7 +573,9 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
 
         {birlesikListe.map(({ kurye, konum }) => {
           const sinyal = konum ? sinyalDurumuHesapla(konum.zamanMs, simdiMs) : 'yok';
+          const gpsKapali = kuryeGpsKapaliMi(konum);
           const aktifSiparis = kuryeAktifSiparisiBul(kurye, aktifSiparisler, konum);
+          const paketSinyalAlarmi = Boolean(aktifSiparis) && !gpsKapali && sinyal !== 'canli';
           const etkinDurum = gercekKuryeDurumuHesapla({
             kuryeDurum: kurye.durum,
             konum,
@@ -519,6 +593,8 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
               } ${
                 secili
                   ? 'bg-[#2A1030] border-amber-500'
+                  : gpsKapali || paketSinyalAlarmi
+                  ? 'bg-[#260910] border-rose-500/80 hover:border-rose-400'
                   : etkinDurum === 'molada'
                   ? 'bg-[#1D120A] border-amber-700/70 hover:border-amber-500'
                   : etkinDurum === 'cevrimdisi'
@@ -540,17 +616,32 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                      sinyal === 'canli'
+                      gpsKapali
+                        ? 'bg-rose-600 text-white border-rose-400 animate-pulse'
+                        : sinyal === 'canli'
                         ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800'
                         : sinyal === 'eski'
                         ? 'bg-amber-950/60 text-amber-300 border-amber-800'
                         : 'bg-rose-950/60 text-rose-300 border-rose-800'
                     }`}
                   >
-                    {sinyal === 'canli' ? 'Canlı' : sinyal === 'eski' ? 'Eski' : 'Sinyal Yok'}
+                    {gpsKapali ? 'GPS Kapalı' : sinyal === 'canli' ? 'Canlı' : sinyal === 'eski' ? 'Eski' : 'Sinyal Yok'}
                   </span>
                 </div>
               </div>
+
+              {(gpsKapali || paketSinyalAlarmi) && (
+                <div className="px-2 py-1 rounded-lg bg-rose-950/90 border border-rose-500/60 text-[10px] font-bold text-rose-200 flex items-center gap-1.5">
+                  <AlertTriangle className="w-3 h-3 text-rose-400 shrink-0" />
+                  <span>
+                    {gpsKapali
+                      ? kuryeGpsUyariMetni(konum)
+                      : sinyal === 'yok'
+                      ? 'Aktif paket var, sinyal kesildi!'
+                      : 'Aktif paket var, sinyal gecikiyor.'}
+                  </span>
+                </div>
+              )}
 
               {siparisOzeti && (
                 <div className="p-2 rounded-lg bg-sky-950/50 border border-sky-500/40 text-[11px] space-y-0.5 text-sky-100">
@@ -644,11 +735,13 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
 
         {ekstraKonumlar.map((konum) => {
           const sinyal = sinyalDurumuHesapla(konum.zamanMs, simdiMs);
+          const gpsKapali = kuryeGpsKapaliMi(konum);
           const aktifSiparis = kuryeAktifSiparisiBul(
             { id: konum.kuryeId, telefon: konum.kuryeTelefon, ad_soyad: konum.kuryeAdi },
             aktifSiparisler,
             konum
           );
+          const paketSinyalAlarmi = Boolean(aktifSiparis) && !gpsKapali && sinyal !== 'canli';
           const etkinDurum = gercekKuryeDurumuHesapla({
             kuryeDurum: konum.durum,
             konum,
@@ -661,7 +754,9 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
               key={konum.kayitId}
               onClick={() => onOdakSec(konum.kuryeId)}
               className={`p-3 rounded-xl border cursor-pointer space-y-1.5 text-xs ${
-                etkinDurum === 'molada'
+                gpsKapali || paketSinyalAlarmi
+                  ? 'bg-[#260910] border-rose-500/80 hover:border-rose-400'
+                  : etkinDurum === 'molada'
                   ? 'bg-[#1D120A] border-amber-700/70 hover:border-amber-500'
                   : etkinDurum === 'cevrimdisi'
                   ? 'bg-[#110C13] border-gray-800 hover:border-gray-700'
@@ -676,17 +771,31 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                      sinyal === 'canli'
+                      gpsKapali
+                        ? 'bg-rose-600 text-white border-rose-400 animate-pulse'
+                        : sinyal === 'canli'
                         ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800'
                         : sinyal === 'eski'
                         ? 'bg-amber-950/60 text-amber-300 border-amber-800'
                         : 'bg-rose-950/60 text-rose-300 border-rose-800'
                     }`}
                   >
-                    {sinyal === 'canli' ? 'Canlı' : sinyal === 'eski' ? 'Eski' : 'Sinyal Yok'}
+                    {gpsKapali ? 'GPS Kapalı' : sinyal === 'canli' ? 'Canlı' : sinyal === 'eski' ? 'Eski' : 'Sinyal Yok'}
                   </span>
                 </div>
               </div>
+              {(gpsKapali || paketSinyalAlarmi) && (
+                <div className="px-2 py-1 rounded-lg bg-rose-950/90 border border-rose-500/60 text-[10px] font-bold text-rose-200 flex items-center gap-1.5">
+                  <AlertTriangle className="w-3 h-3 text-rose-400 shrink-0" />
+                  <span>
+                    {gpsKapali
+                      ? kuryeGpsUyariMetni(konum)
+                      : sinyal === 'yok'
+                      ? 'Aktif paket var, sinyal kesildi!'
+                      : 'Aktif paket var, sinyal gecikiyor.'}
+                  </span>
+                </div>
+              )}
               {siparisOzeti && (
                 <div className="p-2 rounded-lg bg-sky-950/50 border border-sky-500/40 text-[11px] space-y-0.5 text-sky-100">
                   <div className="flex items-center justify-between gap-2 font-bold text-sky-300">

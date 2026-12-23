@@ -1,5 +1,5 @@
 import React from 'react';
-import { Battery, ExternalLink, Gauge, MapPin, Navigation, Radio } from 'lucide-react';
+import { AlertTriangle, Battery, ExternalLink, Gauge, MapPin, Navigation, Radio } from 'lucide-react';
 import {
   androidUygulamaIcindeMi,
   gercekKuryeDurumuHesapla,
@@ -10,6 +10,8 @@ import {
   koordinatPanoyaKopyala,
   type KuryeDurumTipi,
   kuryeGorunumEtiketi,
+  kuryeGpsKapaliMi,
+  kuryeGpsUyariMetni,
   saatFormatla,
   sinyalDurumuHesapla,
 } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
@@ -39,6 +41,8 @@ export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
   onHaritadaAc,
 }) => {
   const sinyal = konum ? sinyalDurumuHesapla(konum.zamanMs, simdiMs) : 'yok';
+  const gpsKapali = kuryeGpsKapaliMi(konum);
+  const paketSinyalAlarmi = aktifSiparisVarMi && !gpsKapali && sinyal !== 'canli';
   const etkinDurum = gercekKuryeDurumuHesapla({
     kuryeDurum: kuryeDurumu,
     konum,
@@ -47,22 +51,32 @@ export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
   });
 
   return (
-    <div className="bg-[#130713] border border-purple-900/70 rounded-xl p-3 space-y-2 text-[11px]">
+    <div
+      className={`border rounded-xl p-3 space-y-2 text-[11px] ${
+        gpsKapali || paketSinyalAlarmi
+          ? 'bg-[#260910] border-rose-500/70'
+          : 'bg-[#130713] border-purple-900/70'
+      }`}
+    >
       <div className="flex items-center justify-between gap-2">
         <span className="text-purple-200 font-bold flex items-center gap-1.5">
-          <Radio
-            className={`w-3.5 h-3.5 ${
-              etkinDurum === 'cevrimdisi'
-                ? 'text-gray-500'
-                : etkinDurum === 'molada'
-                ? 'text-amber-400'
-                : etkinDurum === 'yolda'
-                ? 'text-sky-400 animate-pulse'
-                : sinyal === 'canli'
-                ? 'text-emerald-400 animate-pulse'
-                : 'text-amber-400'
-            }`}
-          />
+          {gpsKapali || paketSinyalAlarmi ? (
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
+          ) : (
+            <Radio
+              className={`w-3.5 h-3.5 ${
+                etkinDurum === 'cevrimdisi'
+                  ? 'text-gray-500'
+                  : etkinDurum === 'molada'
+                  ? 'text-amber-400'
+                  : etkinDurum === 'yolda'
+                  ? 'text-sky-400 animate-pulse'
+                  : sinyal === 'canli'
+                  ? 'text-emerald-400 animate-pulse'
+                  : 'text-amber-400'
+              }`}
+            />
+          )}
           <span>Anlık GPS Durumu</span>
         </span>
         <div className="flex items-center gap-1">
@@ -71,17 +85,40 @@ export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
           </span>
           <span
             className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-              sinyal === 'canli'
+              gpsKapali
+                ? 'bg-rose-600 text-white border-rose-400 animate-pulse'
+                : sinyal === 'canli'
                 ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
                 : sinyal === 'eski'
                 ? 'bg-amber-950 text-amber-300 border-amber-700'
                 : 'bg-rose-950/70 text-rose-300 border-rose-800/80'
             }`}
           >
-            {sinyal === 'canli' ? 'Canlı Sinyal' : sinyal === 'eski' ? 'Sinyal Eskidi' : 'Sinyal Yok'}
+            {gpsKapali
+              ? 'GPS Kapalı'
+              : sinyal === 'canli'
+              ? 'Canlı Sinyal'
+              : sinyal === 'eski'
+              ? 'Sinyal Eskidi'
+              : 'Sinyal Yok'}
           </span>
         </div>
       </div>
+
+      {gpsKapali && (
+        <div className="px-2.5 py-1.5 rounded-lg bg-rose-950/90 border border-rose-500/60 text-rose-200 font-bold text-[10px] leading-snug">
+          {kuryeGpsUyariMetni(konum)}
+          {aktifSiparisVarMi ? ' — Elinde aktif paket var!' : ''}
+        </div>
+      )}
+
+      {!gpsKapali && paketSinyalAlarmi && (
+        <div className="px-2.5 py-1.5 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-200 font-bold text-[10px] leading-snug">
+          {sinyal === 'yok'
+            ? 'Aktif paket taşıyan kuryenin sinyali kesildi!'
+            : 'Aktif paket taşıyan kuryenin sinyali gecikiyor.'}
+        </div>
+      )}
 
       {konum ? (
         <>
