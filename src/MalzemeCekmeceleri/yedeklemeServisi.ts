@@ -124,12 +124,14 @@ export const bulutYedeklemeAyarlariniGetir = async (): Promise<YedeklemeAyarlari
   return yerel;
 };
 
+export const YEDEK_AYARLARI_OLAYI = 'afyon_yedekleme_ayarlari_guncellendi';
+
 export const yedeklemeAyarlariniKaydet = async (ayarlar: YedeklemeAyarlari): Promise<boolean> => {
   try {
     localStorage.setItem(YEREL_YEDEK_AYARLARI_KEY, JSON.stringify(ayarlar));
   } catch {}
 
-  return belgeKaydet('genel_ayarlar', 'yedekleme_ayarlari', {
+  const sonuc = await belgeKaydet('genel_ayarlar', 'yedekleme_ayarlari', {
     hedefUrl: ayarlar.hedefUrl,
     otomatikYedekleme: Boolean(ayarlar.otomatikYedekleme),
     otomatikPeriyot: ayarlar.otomatikPeriyot || 'gunluk',
@@ -138,6 +140,12 @@ export const yedeklemeAyarlariniKaydet = async (ayarlar: YedeklemeAyarlari): Pro
     sonYedekToplamKayit: Number(ayarlar.sonYedekToplamKayit || 0),
     sonYedekBoyutKb: Number(ayarlar.sonYedekBoyutKb || 0),
   });
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(YEDEK_AYARLARI_OLAYI));
+  }
+
+  return sonuc;
 };
 
 export interface KoleksiyonTaramaSonucu {
@@ -293,6 +301,8 @@ export const bulutaYedekGonder = async (
     await yedeklemeAyarlariniKaydet({
       ...mevcut,
       hedefUrl: temizUrl,
+      otomatikYedekleme: mevcut.otomatikYedekleme,
+      otomatikPeriyot: mevcut.otomatikPeriyot || 'gunluk',
       apiKey: apiKey?.trim() || mevcut.apiKey || '',
       sonYedeklemeZamani: new Date().toLocaleString('tr-TR'),
       sonYedeklemeZamaniDamgasi: Date.now(),

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { ClipboardList, TrendingUp, DollarSign, XCircle, Search, Filter } from 'lucide-react';
+import { ClipboardList, TrendingUp, DollarSign, XCircle, Search, Filter, Bike, Phone, MapPin } from 'lucide-react';
 import {
   tumSiparisleriCanliDinle,
   siparisUrunTutariBul,
 } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { kuryeyiHaritadaOdakla } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
 
 interface SiparisRaporKaydi {
   id: string;
@@ -18,6 +19,10 @@ interface SiparisRaporKaydi {
   tarih: string;
   iptalGerekcesi?: string;
   iptalKaynagi?: string;
+  kuryeId?: string;
+  kuryeAdi?: string;
+  kuryeTelefon?: string;
+  adres?: string;
 }
 
 function siparisDurumNormalize(s: any): string {
@@ -52,7 +57,11 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
         odemeYontemi: s.odeme_yontemi || s.odemeYontemi || 'kapida_nakit',
         tarih: s.olusturma_tarihi || s.teslim_tarihi || new Date().toLocaleDateString('tr-TR'),
         iptalGerekcesi: s.iptal_gerekcesi || s.iptalGerekcesi,
-        iptalKaynagi: s.iptal_kaynagi
+        iptalKaynagi: s.iptal_kaynagi,
+        kuryeId: s.kurye_id || s.atanan_kurye_id || '',
+        kuryeAdi: s.kurye_adi || s.atananKurye || '',
+        kuryeTelefon: s.kurye_telefon || s.kuryeTelefon || '',
+        adres: s.teslimat_adresi_metni || s.adres || ''
       }));
       setSiparisler(formatli);
     });
@@ -72,11 +81,14 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
   const iptalIadeAdeti = siparisler.filter(s => s.durum === 'iptal' || s.durum === 'iade').length;
 
   const filtrelenmisListe = siparisler.filter((s) => {
+    const arama = aramaMetni.toLowerCase();
     const aramaUygun =
-      s.siparisKodu.toLowerCase().includes(aramaMetni.toLowerCase()) ||
-      s.musteriAdi.toLowerCase().includes(aramaMetni.toLowerCase()) ||
+      s.siparisKodu.toLowerCase().includes(arama) ||
+      s.musteriAdi.toLowerCase().includes(arama) ||
       s.telefon.includes(aramaMetni) ||
-      s.mutfakAdi.toLowerCase().includes(aramaMetni.toLowerCase());
+      s.mutfakAdi.toLowerCase().includes(arama) ||
+      (s.kuryeAdi || '').toLowerCase().includes(arama) ||
+      (s.kuryeTelefon || '').includes(aramaMetni);
 
     const durumUygun =
       durumFiltresi === 'tumu'
@@ -137,7 +149,7 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
             type="text"
             value={aramaMetni}
             onChange={(e) => setAramaMetni(e.target.value)}
-            placeholder="Sipariş kodu, müşteri adı veya telefon..."
+            placeholder="Sipariş kodu, müşteri, kurye veya telefon..."
             className="w-full bg-[#120415] border border-purple-900/80 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:border-amber-400"
           />
         </div>
@@ -183,6 +195,7 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
                 <th className="p-3.5">Sipariş Kodu</th>
                 <th className="p-3.5">Müşteri & Telefon</th>
                 <th className="p-3.5">İlgili Mutfak</th>
+                <th className="p-3.5">Taşıyan Kurye & Konum</th>
                 <th className="p-3.5">Ödeme Tipi</th>
                 <th className="p-3.5">Tutar</th>
                 <th className="p-3.5">Durum</th>
@@ -192,7 +205,7 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
             <tbody className="divide-y divide-purple-900/30">
               {filtrelenmisListe.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-12 text-gray-500">
+                  <td colSpan={8} className="text-center py-12 text-gray-500">
                     Kriterlere uygun sipariş kaydı bulunamadı.
                   </td>
                 </tr>
@@ -205,6 +218,45 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
                       <p className="text-[11px] text-gray-400">{sip.telefon}</p>
                     </td>
                     <td className="p-3.5 text-purple-200 font-semibold">{sip.mutfakAdi}</td>
+                    <td className="p-3.5">
+                      {sip.kuryeAdi || sip.kuryeId ? (
+                        <div className="space-y-1 min-w-[140px]">
+                          <div className="flex items-center gap-1.5 font-bold text-sky-300">
+                            <Bike className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{sip.kuryeAdi || 'Kurye Atandı'}</span>
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {sip.kuryeTelefon && (
+                              <a
+                                href={`tel:${sip.kuryeTelefon.replace(/\s+/g, '')}`}
+                                className="inline-flex items-center gap-1 text-[10px] text-amber-300 hover:underline font-mono"
+                              >
+                                <Phone className="w-3 h-3" />
+                                <span>{sip.kuryeTelefon}</span>
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                kuryeyiHaritadaOdakla({
+                                  kuryeId: sip.kuryeId,
+                                  kuryeAdi: sip.kuryeAdi,
+                                  kuryeTelefon: sip.kuryeTelefon,
+                                  siparisId: sip.siparisKodu || sip.id,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-900 text-[10px] font-bold cursor-pointer transition-colors"
+                              title="Kuryeyi canlı haritada göster"
+                            >
+                              <MapPin className="w-3 h-3" />
+                              <span>Harita</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-gray-500 italic">Atanmadı</span>
+                      )}
+                    </td>
                     <td className="p-3.5">
                       <span className="bg-purple-950 px-2 py-1 rounded-lg border border-purple-800 text-[11px] text-gray-300 font-medium">
                         {sip.odemeYontemi === 'kapida_nakit' ? 'Kapıda Nakit' : sip.odemeYontemi === 'kapida_kart' ? 'Kapıda Kart' : 'Online Cüzdan'}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ShoppingBag, Clock, CheckCircle2, Bike, XCircle, X, Trash2 } from 'lucide-react';
+import { ShoppingBag, Clock, CheckCircle2, Bike, XCircle, X, Trash2, MapPin, Phone } from 'lucide-react';
 import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import { koleksiyonuCanliDinle, belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 import { tumSiparisleriCanliDinle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
@@ -8,6 +8,7 @@ import { patronBildirimiEkle } from '@/src/MalzemeCekmeceleri/PatronBildirimServ
 import { siparistenOtomatikBelgeKes, siparistenIadeBelgesiKes } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
 import { siparisTeslimHakedisKaydet, siparisIptalHakedisGeriAl } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriServisi';
 import { iptalSonrasiPaytrIadesiUygula } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/siparisPaytrIadeYardimcisi';
+import { kuryeyiHaritadaOdakla } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
 
 interface YonetimSiparis {
   id: string;
@@ -482,6 +483,43 @@ export const YonetimSiparisler: React.FC = () => {
               </div>
             </div>
 
+            {sip.durum === 'kuryede' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-950/50 border border-sky-500/40 text-xs">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 font-extrabold text-sky-300">
+                    <Bike className="w-4 h-4 text-sky-400" />
+                    <span>{sip.atananKurye ? `Paket Yolda: ${sip.atananKurye}` : 'Paket Kuryede (Kurye Atanmadı)'}</span>
+                  </span>
+                  {sip.kuryeTelefon && (
+                    <a
+                      href={`tel:${sip.kuryeTelefon.replace(/\s+/g, '')}`}
+                      className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-300 hover:underline"
+                    >
+                      <Phone className="w-3 h-3" />
+                      <span>{sip.kuryeTelefon}</span>
+                    </a>
+                  )}
+                </div>
+                {(sip.atananKurye || sip.kuryeId) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      kuryeyiHaritadaOdakla({
+                        kuryeId: sip.kuryeId,
+                        kuryeAdi: sip.atananKurye,
+                        kuryeTelefon: sip.kuryeTelefon,
+                        siparisId: sip.id,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] cursor-pointer transition-colors"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>Canlı Konum</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Bilgi Gövdesi */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
               <div className="space-y-1">
@@ -542,9 +580,30 @@ export const YonetimSiparisler: React.FC = () => {
                   </select>
                 )}
                 {sip.kuryeTelefon && (
-                  <span className="text-[11px] text-gray-400 font-mono">
-                    {sip.kuryeTelefon}
-                  </span>
+                  <a
+                    href={`tel:${sip.kuryeTelefon.replace(/\s+/g, '')}`}
+                    className="text-[11px] text-amber-300 hover:underline font-mono inline-flex items-center gap-1"
+                  >
+                    <Phone className="w-3 h-3" />
+                    <span>{sip.kuryeTelefon}</span>
+                  </a>
+                )}
+                {(sip.atananKurye || sip.kuryeId) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      kuryeyiHaritadaOdakla({
+                        kuryeId: sip.kuryeId,
+                        kuryeAdi: sip.atananKurye,
+                        kuryeTelefon: sip.kuryeTelefon,
+                        siparisId: sip.id,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-900 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>Haritada Gör</span>
+                  </button>
                 )}
               </div>
 

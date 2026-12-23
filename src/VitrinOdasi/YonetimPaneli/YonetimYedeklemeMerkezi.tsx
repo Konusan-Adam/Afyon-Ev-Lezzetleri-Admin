@@ -25,6 +25,7 @@ import {
   yedekDosyasindanGeriYukle,
   TABLO_OKUMA_LIMITI,
   YEDEKLENECEK_KOLEKSIYONLAR,
+  YEDEK_AYARLARI_OLAYI,
   YedeklemeAyarlari,
 } from '@/src/MalzemeCekmeceleri/yedeklemeServisi';
 import { kritikIslemOtpGerekliMi } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
@@ -36,6 +37,10 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
   const [ayarlar, setAyarlar] = useState<YedeklemeAyarlari>(yedeklemeAyarlariniGetir());
   const [urlInput, setUrlInput] = useState(ayarlar.hedefUrl);
   const [apiKeyInput, setApiKeyInput] = useState(ayarlar.apiKey || '');
+  const [otomatikAktif, setOtomatikAktif] = useState(Boolean(ayarlar.otomatikYedekleme));
+  const [otomatikPeriyot, setOtomatikPeriyot] = useState<NonNullable<YedeklemeAyarlari['otomatikPeriyot']>>(
+    ayarlar.otomatikPeriyot || 'gunluk'
+  );
   const [yukleniyor, setYukleniyor] = useState(false);
   const [bulutYukleniyor, setBulutYukleniyor] = useState(false);
   const [taraniyor, setTaraniyor] = useState(false);
@@ -72,18 +77,58 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
         setAyarlar(guncel);
         setUrlInput(guncel.hedefUrl);
         setApiKeyInput(guncel.apiKey || '');
+        setOtomatikAktif(Boolean(guncel.otomatikYedekleme));
+        setOtomatikPeriyot(guncel.otomatikPeriyot || 'gunluk');
       })
       .catch(() => {});
+
+    const guncelleDinleyici = () => {
+      const guncelYerel = yedeklemeAyarlariniGetir();
+      setAyarlar(guncelYerel);
+      setOtomatikAktif(Boolean(guncelYerel.otomatikYedekleme));
+      setOtomatikPeriyot(guncelYerel.otomatikPeriyot || 'gunluk');
+    };
+    window.addEventListener(YEDEK_AYARLARI_OLAYI, guncelleDinleyici);
 
     void tablolariTara(() => aktif);
     return () => {
       aktif = false;
+      window.removeEventListener(YEDEK_AYARLARI_OLAYI, guncelleDinleyici);
     };
   }, []);
 
   const mesajGoster = (tip: 'basarili' | 'hata', metin: string) => {
     setMesaj({ tip, metin });
     setTimeout(() => setMesaj(null), 5000);
+  };
+
+  const otomatikDurumDegistir = async (
+    yeniAktif: boolean,
+    yeniPeriyot: NonNullable<YedeklemeAyarlari['otomatikPeriyot']> = otomatikPeriyot
+  ) => {
+    const temizUrl = urlInput.trim();
+    if (!temizUrl.startsWith('https://')) {
+      mesajGoster('hata', 'Güvenlik gereği yalnızca HTTPS ile başlayan hedef URL adresi giriniz.');
+      return;
+    }
+    setOtomatikAktif(yeniAktif);
+    setOtomatikPeriyot(yeniPeriyot);
+    const yeniAyarlar: YedeklemeAyarlari = {
+      ...ayarlar,
+      hedefUrl: temizUrl,
+      apiKey: apiKeyInput.trim(),
+      otomatikYedekleme: yeniAktif,
+      otomatikPeriyot: yeniPeriyot,
+    };
+    await yedeklemeAyarlariniKaydet(yeniAyarlar);
+    setAyarlar(yeniAyarlar);
+    const periyotAdi = yeniPeriyot === 'saatlik' ? 'Saatlik' : yeniPeriyot === 'haftalik' ? 'Haftalık' : 'Günlük';
+    mesajGoster(
+      'basarili',
+      yeniAktif
+        ? `Otomatik yedekleme açıldı (${periyotAdi}). Mevcut sunucu şifrenizle arka planda çalışacaktır.`
+        : 'Panel içi otomatik yedekleme kapatıldı.'
+    );
   };
 
   const ayarlariKaydet = async (e: React.FormEvent) => {
@@ -98,12 +143,13 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
       ...ayarlar,
       hedefUrl: temizUrl,
       apiKey: apiKeyInput.trim(),
-      otomatikYedekleme: false,
+      otomatikYedekleme: otomatikAktif,
+      otomatikPeriyot,
     };
     const basarili = await yedeklemeAyarlariniKaydet(yeniAyarlar);
     setAyarlar(yeniAyarlar);
     if (basarili) {
-      mesajGoster('basarili', 'DirectAdmin arşiv hedefi kaydedildi (API anahtarı güvenlik gereği yalnızca bu cihazda tutulur).');
+      mesajGoster('basarili', 'DirectAdmin arşiv hedefi kaydedildi (API anahtarı yalnızca bu cihazda tutulur, sunucudaki dosyanız değişmez).');
     } else {
       mesajGoster('hata', 'Hedef ayarları bulut veritabanına kaydedilemedi, lütfen tekrar deneyin.');
     }
@@ -180,11 +226,22 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="px-3 py-1.5 rounded-xl bg-amber-950/60 border border-amber-500/40 text-[11px] text-amber-200 whitespace-nowrap">
-            Otomatik Yedek: <strong className="text-amber-300">DirectAdmin Cron</strong>
+          <div
+            className={`px-3 py-1.5 rounded-xl border text-[11px] whitespace-nowrap ${
+              otomatikAktif
+                ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200'
+                : 'bg-amber-950/60 border-amber-500/40 text-amber-200'
+            }`}
+          >
+            Otomatik Yedek:{' '}
+            <strong className={otomatikAktif ? 'text-emerald-300' : 'text-amber-300'}>
+              {otomatikAktif
+                ? `Aktif (${otomatikPeriyot === 'saatlik' ? 'Saatlik' : otomatikPeriyot === 'haftalik' ? 'Haftalık' : 'Günlük'})`
+                : 'Kapalı (Cron)'}
+            </strong>
           </div>
           <div className="px-3 py-1.5 rounded-xl bg-purple-950/60 border border-purple-800/60 text-[11px] text-purple-200 whitespace-nowrap">
-            <span>Son Manuel Arşiv: </span>
+            <span>Son Arşiv: </span>
             <span className="font-bold text-amber-400">
               {ayarlar.sonYedeklemeZamani || 'Henüz yok'}
             </span>
@@ -255,8 +312,42 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
                   className="w-full bg-[#120415] border border-purple-900/80 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
                 />
                 <p className="text-[11px] text-purple-400/90">
-                  Güvenlik gereği anahtar veritabanına yazılmaz; yalnızca bu cihazda saklanır.
+                  Sunucunuzdaki mevcut eski şifrenizi girin; sunucu dosyanız değiştirilmez ve anahtar yalnızca bu cihazda tutulur.
                 </p>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#120415] border border-purple-900/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-bold text-white">Panel İçi Otomatik Zamanlı Yedekleme</div>
+                  <p className="text-[11px] text-purple-300/90">
+                    Yönetim paneli açıkken belirlediğiniz aralıkta mevcut şifrenizle otomatik yedek gönderir.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <select
+                    value={otomatikPeriyot}
+                    onChange={(e) => {
+                      const yeniP = e.target.value as NonNullable<YedeklemeAyarlari['otomatikPeriyot']>;
+                      void otomatikDurumDegistir(otomatikAktif, yeniP);
+                    }}
+                    className="bg-[#1C0722] border border-purple-800/70 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400"
+                  >
+                    <option value="saatlik">Saatlik</option>
+                    <option value="gunluk">Günlük</option>
+                    <option value="haftalik">Haftalık</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => void otomatikDurumDegistir(!otomatikAktif, otomatikPeriyot)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold border cursor-pointer transition-colors ${
+                      otomatikAktif
+                        ? 'bg-emerald-600 border-emerald-400 text-white'
+                        : 'bg-purple-950 border-purple-700 text-gray-300 hover:text-white'
+                    }`}
+                  >
+                    {otomatikAktif ? 'AÇIK' : 'KAPALI'}
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">

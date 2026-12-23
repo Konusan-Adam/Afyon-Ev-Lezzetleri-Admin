@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Bike, Phone, Award, Wallet, Plus, Trash2, Edit3, CheckCircle2, Clock, Building, CreditCard, Search, MapPin, Radio } from 'lucide-react';
 import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHakedisTalepleri';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
@@ -11,8 +11,10 @@ import {
   type KuryeDurumTipi,
   kuryeGorunumEtiketi,
   kuryeIcinKonumBul,
+  type KuryeOdakDetayi,
   sinyalDurumuHesapla,
   siparisYoldaMi,
+  telefonNormallestir,
 } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
 import { KuryeCanliHaritasi } from './KuryeTakip/KuryeCanliHaritasi';
 import { KuryeKonumOzeti } from './KuryeTakip/KuryeKonumOzeti';
@@ -23,7 +25,11 @@ import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozl
 import { kritikIslemOtpGerekliMi } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import { OtpDogrulamaModali } from '../Bilesenler/GuvenlikZirhi/OtpDogrulamaModali';
 
-export const YonetimKuryeler: React.FC = () => {
+interface YonetimKuryelerProps {
+  kuryeYonlendirme?: (KuryeOdakDetayi & { anahtar: number }) | null;
+}
+
+export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendirme }) => {
   const { talepler, talepDurumGuncelle } = useCanliHakedisTalepleri();
   const { tumHareketler } = useCanliHakedisHareketleri(undefined, 'kurye');
   const { konumlar: canliKonumlar, canliSayisi, simdiMs } = useCanliKuryeKonumlari();
@@ -89,6 +95,72 @@ export const YonetimKuryeler: React.FC = () => {
     () => [...normalSiparisler, ...subeSiparisleri, ...topluSiparisler],
     [normalSiparisler, subeSiparisleri, topluSiparisler]
   );
+
+  const islenenOdakAnahtariRef = useRef<number | null>(null);
+  const kuryeOdakUygula = useCallback(
+    (detay?: KuryeOdakDetayi | null): boolean => {
+      setAltSekme('canli_harita');
+      if (!detay) return true;
+
+      const temizId = String(detay.kuryeId || '').trim();
+      if (temizId) {
+        setOdakKuryeId(temizId);
+        return true;
+      }
+
+      const hedefTel = telefonNormallestir(detay.kuryeTelefon);
+      const hedefAd = String(detay.kuryeAdi || '').trim().toLowerCase();
+
+      const kuryeAdayi = kuryeler.find((k) => {
+        if (hedefTel && telefonNormallestir(k.telefon) === hedefTel) return true;
+        if (hedefAd && k.ad_soyad?.trim().toLowerCase() === hedefAd) return true;
+        return false;
+      });
+
+      if (kuryeAdayi) {
+        setOdakKuryeId(kuryeAdayi.id);
+        return true;
+      }
+
+      const konumAdayi = canliKonumlar.find((konum) => {
+        if (hedefTel && telefonNormallestir(konum.kuryeTelefon) === hedefTel) return true;
+        if (hedefAd && konum.kuryeAdi?.trim().toLowerCase() === hedefAd) return true;
+        if (
+          detay.siparisId &&
+          (konum.siparisId === detay.siparisId || String(konum.kayitId) === detay.siparisId)
+        ) {
+          return true;
+        }
+        return false;
+      });
+
+      if (konumAdayi) {
+        setOdakKuryeId(konumAdayi.kuryeId);
+        return true;
+      }
+      return false;
+    },
+    [kuryeler, canliKonumlar]
+  );
+
+  useEffect(() => {
+    if (!kuryeYonlendirme?.anahtar) return;
+    if (islenenOdakAnahtariRef.current === kuryeYonlendirme.anahtar) return;
+    const bulundu = kuryeOdakUygula(kuryeYonlendirme);
+    if (bulundu) {
+      islenenOdakAnahtariRef.current = kuryeYonlendirme.anahtar;
+    }
+  }, [kuryeYonlendirme, kuryeOdakUygula]);
+
+  useEffect(() => {
+    const kuryeOdakDinleyici = (e: Event) => {
+      const detay = (e as CustomEvent<KuryeOdakDetayi>).detail;
+      kuryeOdakUygula(detay);
+    };
+
+    window.addEventListener('afyon_patron_kurye_odakla', kuryeOdakDinleyici);
+    return () => window.removeEventListener('afyon_patron_kurye_odakla', kuryeOdakDinleyici);
+  }, [kuryeOdakUygula]);
 
   // Yeni kurye formu state
   const [adSoyad, setAdSoyad] = useState('');

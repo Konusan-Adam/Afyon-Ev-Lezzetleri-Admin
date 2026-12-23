@@ -41,7 +41,7 @@ import {
   type TopluSiparisYonlendirmeBilgisi,
 } from './TopluSiparis/TopluSiparisYonetimi';
 import { YonetimKacirilanSiparisler } from './YonetimKacirilanSiparisler';
-import { YonetimKuryeBirlesik } from './YonetimKuryeBirlesik';
+import { YonetimKuryeBirlesik, type KuryeYonlendirmeBilgisi } from './YonetimKuryeBirlesik';
 import { YonetimMenuBirlesik, type MenuYonlendirmeBilgisi } from './YonetimMenuBirlesik';
 import { FaturaMerkezi } from './FaturaYonetimi/FaturaMerkezi';
 import { YonetimKomisyonlar } from './YonetimKomisyonlar';
@@ -59,6 +59,7 @@ import { ApkGuncellemeUyarisi } from '../Bilesenler/Android/ApkGuncellemeUyarisi
 import { uygulamaSurumuGetir } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
 import { useYonetimTrafikIzleyici } from '@/src/MalzemeCekmeceleri/Trafik/useYonetimTrafikIzleyici';
 import { useSeoOtopilot } from '@/src/MalzemeCekmeceleri/Seo/useSeoOtopilot';
+import { useOtomatikYedekleme } from '@/src/MalzemeCekmeceleri/useOtomatikYedekleme';
 import paketBilgisi from '@/package.json';
 
 type YonetimSekmesi = MobilAnaSekmeKimligi;
@@ -79,6 +80,7 @@ export const YonetimPaneli: React.FC = () => {
   const { yeniSayisi: yeniKacirilanSayisi } = useCanliKacirilanSiparisler();
   const { sesAktifMi, sesiEtkinlestir } = usePatronCanliAlarmMerkezi();
   const { otopilotDurumu, sonOzet: otopilotSonOzet } = useSeoOtopilot(true);
+  useOtomatikYedekleme(true);
 
   const bekleyenHakedisSayisi = talepler.filter(t => t.durum === 'beklemede').length;
   const [bildirimKutusuAcik, setBildirimKutusuAcik] = useState(false);
@@ -87,6 +89,8 @@ export const YonetimPaneli: React.FC = () => {
   const [menuYonlendirme, setMenuYonlendirme] = useState<MenuYonlendirmeBilgisi | null>(null);
   const [topluSiparisYonlendirme, setTopluSiparisYonlendirme] =
     useState<TopluSiparisYonlendirmeBilgisi | null>(null);
+  const [kuryeYonlendirme, setKuryeYonlendirme] =
+    useState<KuryeYonlendirmeBilgisi | null>(null);
   const { okunmamisSayisi: okunmamisBildirimSayisi } = usePatronBildirimleri();
   const [altMenuGorunur, setAltMenuGorunur] = useState(true);
   const [sayfaAsagidaMi, setSayfaAsagidaMi] = useState(false);
@@ -139,6 +143,17 @@ export const YonetimPaneli: React.FC = () => {
       setAltMenuGorunur(true);
     }
   }, [mobilMenuAcik]);
+
+  useEffect(() => {
+    const kuryeOdakDinleyici = (e: Event) => {
+      const detay = (e as CustomEvent<Omit<KuryeYonlendirmeBilgisi, 'anahtar'>>).detail || {};
+      setKuryeYonlendirme({ ...detay, anahtar: Date.now() });
+      setAktifSekme('kuryeler');
+      setMobilMenuAcik(false);
+    };
+    window.addEventListener('afyon_patron_kurye_odakla', kuryeOdakDinleyici);
+    return () => window.removeEventListener('afyon_patron_kurye_odakla', kuryeOdakDinleyici);
+  }, []);
 
   const bildirimSekmesineGit = (sekme: string, hedef?: BildirimYonlendirmeHedefi) => {
     setAktifSekme(sekme as YonetimSekmesi);
@@ -459,7 +474,9 @@ export const YonetimPaneli: React.FC = () => {
           {aktifSekme === 'siparisler' && <YonetimSiparisBirlesik />}
           {aktifSekme === 'toplu_siparisler' && <TopluSiparisYonetimi yonlendirme={topluSiparisYonlendirme} />}
           {aktifSekme === 'kacirilan_siparisler' && <YonetimKacirilanSiparisler />}
-          {aktifSekme === 'kuryeler' && <YonetimKuryeBirlesik />}
+          {aktifSekme === 'kuryeler' && (
+            <YonetimKuryeBirlesik kuryeYonlendirme={kuryeYonlendirme} />
+          )}
           {aktifSekme === 'yemekler' && <YonetimMenuBirlesik menuYonlendirme={menuYonlendirme} />}
           {aktifSekme === 'fatura' && <FaturaMerkezi />}
           {aktifSekme === 'komisyonlar' && <YonetimKomisyonlar />}

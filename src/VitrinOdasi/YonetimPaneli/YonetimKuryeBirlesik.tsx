@@ -1,10 +1,35 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Bike, Navigation } from 'lucide-react';
+import { type KuryeOdakDetayi } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
 import { YonetimKuryeler } from './YonetimKuryeler';
 import { YonetimAkilliKurye } from './YonetimAkilliKurye';
 
-export const YonetimKuryeBirlesik: React.FC = () => {
+export interface KuryeYonlendirmeBilgisi extends KuryeOdakDetayi {
+  anahtar: number;
+}
+
+interface YonetimKuryeBirlesikProps {
+  kuryeYonlendirme?: KuryeYonlendirmeBilgisi | null;
+}
+
+export const YonetimKuryeBirlesik: React.FC<YonetimKuryeBirlesikProps> = ({
+  kuryeYonlendirme,
+}) => {
   const [sekme, setSekme] = useState<'ekip' | 'rota'>('ekip');
+
+  useEffect(() => {
+    if (kuryeYonlendirme?.anahtar) {
+      setSekme('ekip');
+    }
+  }, [kuryeYonlendirme?.anahtar]);
+
+  useEffect(() => {
+    const kuryeOdakDinleyici = () => {
+      setSekme('ekip');
+    };
+    window.addEventListener('afyon_patron_kurye_odakla', kuryeOdakDinleyici);
+    return () => window.removeEventListener('afyon_patron_kurye_odakla', kuryeOdakDinleyici);
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -18,7 +43,11 @@ export const YonetimKuryeBirlesik: React.FC = () => {
           <Navigation className="w-3.5 h-3.5" /><span>Akıllı Rota & KM Fiyatlandırma</span>
         </button>
       </div>
-      {sekme === 'ekip' ? <YonetimKuryeler /> : <YonetimAkilliKurye />}
+      {sekme === 'ekip' ? (
+        <YonetimKuryeler kuryeYonlendirme={kuryeYonlendirme} />
+      ) : (
+        <YonetimAkilliKurye />
+      )}
     </div>
   );
 };

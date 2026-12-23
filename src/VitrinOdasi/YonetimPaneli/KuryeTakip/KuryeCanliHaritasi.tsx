@@ -56,6 +56,40 @@ function guvenliMetin(deger: string): string {
     .replace(/"/g, '&quot;');
 }
 
+interface AktifSiparisOzeti {
+  kod: string;
+  musteriAdi: string;
+  musteriTelefon: string;
+  adres: string;
+  mutfakAdi: string;
+  tutar: number;
+}
+
+function aktifSiparisOzetiCikar(siparis: any, yedekKod?: string): AktifSiparisOzeti | null {
+  if (!siparis && !yedekKod) return null;
+  if (!siparis) {
+    return {
+      kod: String(yedekKod),
+      musteriAdi: '',
+      musteriTelefon: '',
+      adres: '',
+      mutfakAdi: '',
+      tutar: 0,
+    };
+  }
+  const kod = String(
+    siparis.siparis_kodu || siparis.siparisKodu || siparis.talep_kodu || siparis.id || yedekKod || ''
+  ).trim();
+  const musteriAdi = String(siparis.musteri_adi || siparis.musteriAdi || siparis.musteri || '').trim();
+  const musteriTelefon = String(siparis.musteri_telefon || siparis.telefon || '').trim();
+  const adres = String(
+    siparis.teslimat_adresi_metni || siparis.adres || siparis.mahalle || ''
+  ).trim();
+  const mutfakAdi = String(siparis.mutfak_adi || siparis.mutfakAdi || siparis.mutfak || '').trim();
+  const tutar = Number(siparis.toplam_tutar ?? siparis.tutar ?? siparis.toplamTutar ?? 0) || 0;
+  return { kod, musteriAdi, musteriTelefon, adres, mutfakAdi, tutar };
+}
+
 function durumRozetSinifi(durum: KuryeDurumTipi): string {
   if (durum === 'molada') return 'bg-amber-950 text-amber-300 border-amber-600';
   if (durum === 'yolda') return 'bg-sky-950 text-sky-300 border-sky-700';
@@ -279,27 +313,29 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
           : etkinDurum === 'yolda'
           ? '#0284c7'
           : '#059669';
-      const aktifSiparisKod = aktifSiparis
-        ? String(
-            aktifSiparis.siparis_kodu ||
-              aktifSiparis.siparisKodu ||
-              aktifSiparis.talep_kodu ||
-              aktifSiparis.id ||
-              nokta.konum.siparisId ||
-              ''
-          )
-        : '';
+      const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, nokta.konum.siparisId);
       const secili = odakKuryeId === nokta.id;
       const latLng: [number, number] = [nokta.konum.enlem, nokta.konum.boylam];
+      const siparisHtml = siparisOzeti
+        ? `
+          <div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#f0f9ff;border:1px solid #bae6fd;color:#0c4a6e;">
+            <div style="font-weight:800;font-size:11px;margin-bottom:2px;">📦 Paket: #${guvenliMetin(siparisOzeti.kod)}${siparisOzeti.tutar > 0 ? ` (${siparisOzeti.tutar} ₺)` : ''}</div>
+            ${siparisOzeti.mutfakAdi ? `<div style="font-size:11px;">Mutfak: <strong>${guvenliMetin(siparisOzeti.mutfakAdi)}</strong></div>` : ''}
+            ${siparisOzeti.musteriAdi ? `<div style="font-size:11px;">Müşteri: <strong>${guvenliMetin(siparisOzeti.musteriAdi)}</strong></div>` : ''}
+            ${siparisOzeti.musteriTelefon ? `<div style="font-size:11px;">Müşteri Tel: ${guvenliMetin(siparisOzeti.musteriTelefon)}</div>` : ''}
+            ${siparisOzeti.adres ? `<div style="font-size:11px;color:#0369a1;">Adres: ${guvenliMetin(siparisOzeti.adres)}</div>` : ''}
+          </div>
+        `
+        : '';
       const popupIcerigi = `
-        <div style="min-width:190px;font-family:sans-serif;font-size:12px;color:#111827;line-height:1.45;">
+        <div style="min-width:210px;max-width:260px;font-family:sans-serif;font-size:12px;color:#111827;line-height:1.45;">
           <div style="font-weight:800;font-size:13px;margin-bottom:3px;">${guvenliMetin(nokta.ad)}</div>
           <div>Durum: <strong style="color:${durumRenk};">${guvenliMetin(durumMetin)}</strong></div>
           ${nokta.plaka ? `<div>Plaka: <strong>${guvenliMetin(nokta.plaka)}</strong></div>` : ''}
           ${nokta.telefon ? `<div>Tel: ${guvenliMetin(nokta.telefon)}</div>` : ''}
           ${nokta.konum.hizKmh !== undefined ? `<div>Hız: <strong>${nokta.konum.hizKmh} km/s</strong></div>` : ''}
           ${nokta.konum.bataryaYuzde !== undefined ? `<div>Pil: <strong>%${nokta.konum.bataryaYuzde}</strong></div>` : ''}
-          ${aktifSiparisKod ? `<div>Aktif Sipariş: <strong>${guvenliMetin(aktifSiparisKod)}</strong></div>` : ''}
+          ${siparisHtml}
           <div style="color:#4b5563;margin-top:4px;">Son sinyal: ${guvenliMetin(goreliZamanFormatla(nokta.konum.zamanMs, simdiMs))} (${guvenliMetin(saatFormatla(nokta.konum.zamanMs))})</div>
           <div style="display:flex;align-items:center;gap:10px;margin-top:7px;flex-wrap:wrap;">
             <a href="${googleHaritalarLinki(nokta.konum.enlem, nokta.konum.boylam)}" target="_blank" rel="noopener noreferrer" data-harita-enlem="${nokta.konum.enlem}" data-harita-boylam="${nokta.konum.boylam}" data-harita-kurye="${guvenliMetin(nokta.id)}" style="color:#7e22ce;font-weight:700;text-decoration:underline;cursor:pointer;">Google Haritalar'da Aç</a>
@@ -472,6 +508,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
             sinyal,
             aktifSiparisVarMi: Boolean(aktifSiparis),
           });
+          const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, konum?.siparisId);
           const secili = odakKuryeId === kurye.id;
           return (
             <div
@@ -514,6 +551,33 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                   </span>
                 </div>
               </div>
+
+              {siparisOzeti && (
+                <div className="p-2 rounded-lg bg-sky-950/50 border border-sky-500/40 text-[11px] space-y-0.5 text-sky-100">
+                  <div className="flex items-center justify-between gap-2 font-bold text-sky-300">
+                    <span className="font-mono truncate">Paket #{siparisOzeti.kod}</span>
+                    {siparisOzeti.tutar > 0 && (
+                      <span className="text-amber-300 shrink-0">{siparisOzeti.tutar} ₺</span>
+                    )}
+                  </div>
+                  {siparisOzeti.mutfakAdi && (
+                    <div className="text-[10px] text-purple-200 truncate">
+                      Mutfak: {siparisOzeti.mutfakAdi}
+                    </div>
+                  )}
+                  {siparisOzeti.musteriAdi && (
+                    <div className="text-[10px] text-white truncate">
+                      Müşteri: {siparisOzeti.musteriAdi}
+                      {siparisOzeti.musteriTelefon ? ` (${siparisOzeti.musteriTelefon})` : ''}
+                    </div>
+                  )}
+                  {siparisOzeti.adres && (
+                    <div className="text-[10px] text-sky-200/90 line-clamp-2">
+                      {siparisOzeti.adres}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {konum ? (
                 <div className="space-y-1.5 text-[11px] text-gray-300 tabular-nums">
@@ -591,11 +655,12 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
             sinyal,
             aktifSiparisVarMi: Boolean(aktifSiparis),
           });
+          const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, konum.siparisId);
           return (
             <div
               key={konum.kayitId}
               onClick={() => onOdakSec(konum.kuryeId)}
-              className={`p-3 rounded-xl border cursor-pointer space-y-1 text-xs ${
+              className={`p-3 rounded-xl border cursor-pointer space-y-1.5 text-xs ${
                 etkinDurum === 'molada'
                   ? 'bg-[#1D120A] border-amber-700/70 hover:border-amber-500'
                   : etkinDurum === 'cevrimdisi'
@@ -622,6 +687,31 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                   </span>
                 </div>
               </div>
+              {siparisOzeti && (
+                <div className="p-2 rounded-lg bg-sky-950/50 border border-sky-500/40 text-[11px] space-y-0.5 text-sky-100">
+                  <div className="flex items-center justify-between gap-2 font-bold text-sky-300">
+                    <span className="font-mono truncate">Paket #{siparisOzeti.kod}</span>
+                    {siparisOzeti.tutar > 0 && (
+                      <span className="text-amber-300 shrink-0">{siparisOzeti.tutar} ₺</span>
+                    )}
+                  </div>
+                  {siparisOzeti.mutfakAdi && (
+                    <div className="text-[10px] text-purple-200 truncate">
+                      Mutfak: {siparisOzeti.mutfakAdi}
+                    </div>
+                  )}
+                  {siparisOzeti.musteriAdi && (
+                    <div className="text-[10px] text-white truncate">
+                      Müşteri: {siparisOzeti.musteriAdi}
+                    </div>
+                  )}
+                  {siparisOzeti.adres && (
+                    <div className="text-[10px] text-sky-200/90 line-clamp-2">
+                      {siparisOzeti.adres}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="text-[11px] text-amber-200 font-mono">
                 {konum.enlem.toFixed(5)}, {konum.boylam.toFixed(5)}
               </div>

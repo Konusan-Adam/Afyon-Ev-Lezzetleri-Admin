@@ -389,3 +389,20 @@ export function kuryeGorunumEtiketi(durum: KuryeDurumTipi): string {
   return 'Müsait';
 }
 
+export interface KuryeOdakDetayi {
+  kuryeId?: string;
+  kuryeAdi?: string;
+  kuryeTelefon?: string;
+  siparisId?: string;
+}
+
+export function kuryeyiHaritadaOdakla(detay: KuryeOdakDetayi): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent('afyon_patron_kurye_odakla', {
+      detail: detay,
+    })
+  );
+}
+
+
