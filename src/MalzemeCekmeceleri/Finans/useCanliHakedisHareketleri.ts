@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
-import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
+import { canliFirebaseAktifMi, koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 import {
   DefterBakiyeOzeti,
   HakedisHareketi,
   HakedisRolTipi,
   hakedisHareketiNormalizeEt,
-  hareketlerdenBakiyeHesapla
+  hakedisHareketleriniTekillestir,
+  hareketlerdenBakiyeHesapla,
+  kayitKimligiEslesirMi,
 } from './hakedisDefteriTipleri';
 
-export function useCanliHakedisHareketleri(aliciId?: string, rol?: HakedisRolTipi) {
+export function useCanliHakedisHareketleri(aliciKimlikleri?: string | string[], rol?: HakedisRolTipi) {
   const [tumHareketler, setTumHareketler] = useState<HakedisHareketi[]>([]);
   const [tabanKuryeUcreti, setTabanKuryeUcreti] = useState<number>(70);
   const [yukleniyor, setYukleniyor] = useState(true);
@@ -22,11 +23,9 @@ export function useCanliHakedisHareketleri(aliciId?: string, rol?: HakedisRolTip
 
     let aktif = true;
     const sirala = (liste: HakedisHareketi[]) =>
-      [...(liste || [])]
-        .map(hakedisHareketiNormalizeEt)
-        .sort((a, b) =>
-          String(b.olusturma_tarihi || '').localeCompare(String(a.olusturma_tarihi || ''))
-        );
+      hakedisHareketleriniTekillestir([...(liste || [])].map(hakedisHareketiNormalizeEt)).sort((a, b) =>
+        String(b.olusturma_tarihi || '').localeCompare(String(a.olusturma_tarihi || ''))
+      );
 
     const durdur = koleksiyonuCanliDinle<HakedisHareketi>(
       'hakedis_hareketleri',
@@ -55,19 +54,23 @@ export function useCanliHakedisHareketleri(aliciId?: string, rol?: HakedisRolTip
     };
   }, []);
 
-  const hareketler = useMemo(
-    () =>
-      tumHareketler.filter((h) => {
-        const idEslesir = !aliciId || h.alici_id === aliciId;
-        const rolEslesir = !rol || h.rol === rol;
-        return idEslesir && rolEslesir;
-      }),
-    [tumHareketler, aliciId, rol]
-  );
+  const kimlikAnahtari = Array.isArray(aliciKimlikleri)
+    ? aliciKimlikleri.filter(Boolean).join('|')
+    : String(aliciKimlikleri || '');
+
+  const hareketler = useMemo(() => {
+    const adaylar = kimlikAnahtari ? kimlikAnahtari.split('|') : [];
+    return tumHareketler.filter((h) => {
+      const rolEslesir = !rol || h.rol === rol;
+      if (!rolEslesir) return false;
+      if (adaylar.length === 0) return true;
+      return kayitKimligiEslesirMi(adaylar, [h.alici_id, (h as any).kurye_id, (h as any).mutfak_id]);
+    });
+  }, [tumHareketler, kimlikAnahtari, rol]);
 
   const bakiyeOzeti: DefterBakiyeOzeti = useMemo(
-    () => hareketlerdenBakiyeHesapla(tumHareketler, aliciId, rol),
-    [tumHareketler, aliciId, rol]
+    () => hareketlerdenBakiyeHesapla(tumHareketler, aliciKimlikleri, rol),
+    [tumHareketler, kimlikAnahtari, rol]
   );
 
   return { hareketler, tumHareketler, bakiyeOzeti, tabanKuryeUcreti, yukleniyor };

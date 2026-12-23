@@ -11,7 +11,10 @@ import {
   alarmKimlikleriniTopluKaydet,
 } from './Bildirim/kaliciBildirimHafizasi';
 import { hakedistenFaturaKes } from './Finans/otomatikFaturaUretici';
-import { talepOdemeHareketiKaydet } from './Finans/hakedisDefteriServisi';
+import {
+  kuryeBakiyesiniOdemeSonrasiDus,
+  talepOdemeHareketiKaydet,
+} from './Finans/hakedisDefteriServisi';
 import { hukukiDelilDamgalaVeKaydet } from './HukukVeSozlesmeler/hukukiDelilServisi';
 
 let ornekTaleplerTemizlendi = false;
@@ -96,6 +99,7 @@ export function useCanliHakedisTalepleri() {
 
       if (yeniDurum === 'odendi') {
         talepOdemeHareketiKaydet(paket).catch(() => {});
+        await kuryeBakiyesiniOdemeSonrasiDus(paket).catch(() => false);
       }
       if (yeniDurum === 'odendi' || yeniDurum === 'reddedildi') {
         void hukukiDelilDamgalaVeKaydet({
@@ -149,6 +153,7 @@ export function useCanliHakedisTalepleri() {
 
       await belgeKaydet('hakedis_talepleri', id, paket);
       talepOdemeHareketiKaydet(paket).catch(() => {});
+      await kuryeBakiyesiniOdemeSonrasiDus(paket).catch(() => false);
       void hukukiDelilDamgalaVeKaydet({
         islemTuru: 'hakedis',
         sozlesmeTuru: 'tedarikci_hakedis_mutabakati',

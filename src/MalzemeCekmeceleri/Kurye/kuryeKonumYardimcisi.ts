@@ -415,6 +415,7 @@ export function gercekKuryeDurumuHesapla(param: {
   if (
     kuryeDurum === 'cevrimdisi' ||
     (konum?.durum === 'cevrimdisi' && sinyal !== 'canli') ||
+    kuryeGpsKapaliMi(konum) ||
     sinyal === 'yok'
   ) {
     return 'cevrimdisi';

@@ -110,6 +110,50 @@ function agHatasiSessizMi(): boolean {
   return typeof window === 'undefined';
 }
 
+const MAKS_ESZAMANLI_OKUMA = 3;
+let aktifOkumaSayisi = 0;
+interface OkumaGorevi {
+  yuksekOncelik: boolean;
+  baslat: () => void;
+}
+const okumaKuyrugu: OkumaGorevi[] = [];
+
+function kuyrukIlerlet(): void {
+  while (aktifOkumaSayisi < MAKS_ESZAMANLI_OKUMA && okumaKuyrugu.length > 0) {
+    const siradaki = okumaKuyrugu.shift();
+    if (!siradaki) break;
+    aktifOkumaSayisi += 1;
+    siradaki.baslat();
+  }
+}
+
+function siraliFetchCalistir<T>(is: () => Promise<T>, yuksekOncelik = false): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const gorev: OkumaGorevi = {
+      yuksekOncelik,
+      baslat: () => {
+        is()
+          .then(resolve, reject)
+          .finally(() => {
+            aktifOkumaSayisi = Math.max(0, aktifOkumaSayisi - 1);
+            kuyrukIlerlet();
+          });
+      },
+    };
+    if (yuksekOncelik) {
+      const ilkDusukIdx = okumaKuyrugu.findIndex((g) => !g.yuksekOncelik);
+      if (ilkDusukIdx === -1) {
+        okumaKuyrugu.push(gorev);
+      } else {
+        okumaKuyrugu.splice(ilkDusukIdx, 0, gorev);
+      }
+    } else {
+      okumaKuyrugu.push(gorev);
+    }
+    kuyrukIlerlet();
+  });
+}
+
 const PHP_API_GIZLI_ANAHTARI =
   (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_PHP_API_GIZLI_ANAHTARI) ||
   '5v2rJMA9-afyonevlezzetleri-5v2rJMA9';
@@ -190,25 +234,28 @@ export async function mariaDbKoleksiyonGetirDetayli<T>(
   koleksiyon: string,
   maks = 1000
 ): Promise<MariaDbKoleksiyonSonucu<T>> {
-  try {
-    const url = `${MYSQL_API_URL}?islem=koleksiyon_getir&koleksiyon=${encodeURIComponent(koleksiyon)}&maks=${encodeURIComponent(String(maks))}`;
-    const yanit = await fetch(url, {
-      method: 'GET',
-      headers: phpApiBasliklariniOlustur({ yetkiliPanel: true }),
-      cache: 'no-store',
-      signal: sunucuZamanAsimiSinyali(5000),
-    });
-    const json = await guvenliJsonOku(yanit);
-    if (yanit.ok && json?.durum === 'basarili' && Array.isArray(json.veriler)) {
-      return { veriler: json.veriler as T[], hataOlustu: false };
+  const yuksekOncelik = koleksiyon === 'kurye_konumlari' || aktifSiparisKoleksiyonuMu(koleksiyon);
+  return siraliFetchCalistir(async () => {
+    try {
+      const url = `${MYSQL_API_URL}?islem=koleksiyon_getir&koleksiyon=${encodeURIComponent(koleksiyon)}&maks=${encodeURIComponent(String(maks))}`;
+      const yanit = await fetch(url, {
+        method: 'GET',
+        headers: phpApiBasliklariniOlustur({ yetkiliPanel: true }),
+        cache: 'no-store',
+        signal: sunucuZamanAsimiSinyali(8000),
+      });
+      const json = await guvenliJsonOku(yanit);
+      if (yanit.ok && json?.durum === 'basarili' && Array.isArray(json.veriler)) {
+        return { veriler: json.veriler as T[], hataOlustu: false };
+      }
+      return { veriler: [], hataOlustu: true };
+    } catch (hata: any) {
+      if (!agHatasiSessizMi()) {
+        console.warn(`MySQL API ${koleksiyon} okuma hatası:`, hata?.message || 'Bağlantı hatası');
+      }
+      return { veriler: [], hataOlustu: true };
     }
-    return { veriler: [], hataOlustu: true };
-  } catch (hata: any) {
-    if (!agHatasiSessizMi()) {
-      console.warn(`MySQL API ${koleksiyon} okuma hatası:`, hata?.message || 'Bağlantı hatası');
-    }
-    return { veriler: [], hataOlustu: true };
-  }
+  }, yuksekOncelik);
 }
 
 export async function mariaDbKoleksiyonGetir<T>(koleksiyon: string, maks = 1000): Promise<T[]> {
@@ -219,27 +266,28 @@ export async function mariaDbKoleksiyonGetir<T>(koleksiyon: string, maks = 1000)
 export async function mariaDbAktifSiparisleriGetir<T = Record<string, any>>(
   istek: AktifSiparisIstegi = {}
 ): Promise<AktifSiparisSonucu<T>> {
-  try {
-    const params = new URLSearchParams();
-    params.set('islem', 'aktif_siparisler_getir');
-    if (istek.koleksiyon) params.set('koleksiyon', istek.koleksiyon);
-    if (istek.son_zaman) params.set('son_zaman', istek.son_zaman);
-    if (istek.mutfak_id) params.set('mutfak_id', istek.mutfak_id);
-    if (istek.sube_id) params.set('sube_id', istek.sube_id);
-    if (istek.kurye_id) params.set('kurye_id', istek.kurye_id);
-    if (istek.maks) params.set('maks', String(istek.maks));
+  return siraliFetchCalistir(async () => {
+    try {
+      const params = new URLSearchParams();
+      params.set('islem', 'aktif_siparisler_getir');
+      if (istek.koleksiyon) params.set('koleksiyon', istek.koleksiyon);
+      if (istek.son_zaman) params.set('son_zaman', istek.son_zaman);
+      if (istek.mutfak_id) params.set('mutfak_id', istek.mutfak_id);
+      if (istek.sube_id) params.set('sube_id', istek.sube_id);
+      if (istek.kurye_id) params.set('kurye_id', istek.kurye_id);
+      if (istek.maks) params.set('maks', String(istek.maks));
 
-    const url = `${MYSQL_API_URL}?${params.toString()}`;
-    const yanit = await fetch(url, {
-      method: 'GET',
-      headers: phpApiBasliklariniOlustur({ yetkiliPanel: istek.yetkiliPanel ?? true }),
-      cache: 'no-store',
-      signal:
-        typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
-          ? AbortSignal.timeout(8000)
-          : undefined,
-    });
-    const json = await guvenliJsonOku(yanit);
+      const url = `${MYSQL_API_URL}?${params.toString()}`;
+      const yanit = await fetch(url, {
+        method: 'GET',
+        headers: phpApiBasliklariniOlustur({ yetkiliPanel: istek.yetkiliPanel ?? true }),
+        cache: 'no-store',
+        signal:
+          typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+            ? AbortSignal.timeout(8000)
+            : undefined,
+      });
+      const json = await guvenliJsonOku(yanit);
     if (yanit.ok && json?.durum === 'basarili') {
       const hamVeriler = Array.isArray(json.veriler)
         ? json.veriler
@@ -289,6 +337,7 @@ export async function mariaDbAktifSiparisleriGetir<T = Record<string, any>>(
       hataOlustu: true,
     };
   }
+  }, true);
 }
 
 export async function mariaDbSiparisOlusturAtomik(param: {
@@ -547,14 +596,23 @@ interface MariaDinleyiciHavuzuKaydi {
   yukleniyor: boolean;
 }
 
-const CANLI_POLLING_ARALIGI_MS = 3_000;
-const ARKA_PLAN_AKTIF_ARALIK_MS = 10_000;
-const SABIT_POLLING_ARALIGI_MS = 15_000;
+const CANLI_POLLING_ARALIGI_MS = 3_500;
+const KURYE_KONUM_POLLING_ARALIGI_MS = 5_000;
+const ORTA_POLLING_ARALIGI_MS = 12_000;
+const ARKA_PLAN_AKTIF_ARALIK_MS = 12_000;
+const SABIT_POLLING_ARALIGI_MS = 60_000;
 const CANLI_OKUMA_LIMITI = 500;
 const SABIT_OKUMA_LIMITI = 2000;
 const HAVUZ_BEKLEME_MS = 10_000;
 const MAKS_HATA_BEKLEME_MS = 30_000;
 const mariaDinleyiciHavuzu = new Map<string, MariaDinleyiciHavuzuKaydi>();
+
+function yoklamaAraligiGetir(koleksiyonAdi: string): number {
+  if (aktifSiparisKoleksiyonuMu(koleksiyonAdi)) return CANLI_POLLING_ARALIGI_MS;
+  if (koleksiyonAdi === 'kurye_konumlari') return KURYE_KONUM_POLLING_ARALIGI_MS;
+  if (canliYoklamaKoleksiyonuMu(koleksiyonAdi)) return ORTA_POLLING_ARALIGI_MS;
+  return SABIT_POLLING_ARALIGI_MS;
+}
 
 function sekmeGizliMi(): boolean {
   return typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden');
@@ -745,9 +803,7 @@ export function mariaDbKoleksiyonuCanliDinle<T>(
       yukleniyor: false,
     };
     const aktifSiparisMi = aktifSiparisKoleksiyonuMu(koleksiyonAdi);
-    const aralikMs = canliYoklamaKoleksiyonuMu(koleksiyonAdi)
-      ? CANLI_POLLING_ARALIGI_MS
-      : SABIT_POLLING_ARALIGI_MS;
+    const aralikMs = yoklamaAraligiGetir(koleksiyonAdi);
     yeniKayit.zamanlayici = setInterval(() => {
       if (aktifSiparisMi || !sekmeGizliMi()) {
         void kaydiGuncelle(koleksiyonAdi, yeniKayit);

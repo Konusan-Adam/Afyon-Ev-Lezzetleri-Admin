@@ -2,13 +2,22 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { TrendingUp } from 'lucide-react';
 import { useMusteriSiparisleri } from '@/src/MalzemeCekmeceleri/useMusteriSiparisleri';
 import { useKomisyonYonetimi } from '@/src/MalzemeCekmeceleri/useKomisyonYonetimi';
-import { siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { subeSiparisiMi } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
+import {
+  hareketSiparisAnahtarlari,
+  kimlikAdaylariUret,
+} from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriTipleri';
+import {
+  siparisAnahtarKumesiUret,
+  siparisMutfakFinansiniCoz,
+  siparisTeslimEdildiMi,
+} from '@/src/MalzemeCekmeceleri/Finans/hakedisBakiyeYardimcisi';
 import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 
 export const YonetimRaporlar: React.FC = () => {
   const { siparisler } = useMusteriSiparisleri();
-  const { komisyonHesapla } = useKomisyonYonetimi();
+  const { ayarlar } = useKomisyonYonetimi();
   const { hareketler: mutfakHareketleri } = useCanliHakedisHareketleri(undefined, 'mutfak');
   const [mutfakHaritasi, setMutfakHaritasi] = useState<Record<string, any>>({});
 
@@ -16,8 +25,9 @@ export const YonetimRaporlar: React.FC = () => {
     const durdur = koleksiyonuCanliDinle<any>('mutfaklar', (liste) => {
       const harita: Record<string, any> = {};
       for (const m of liste || []) {
-        const id = String(m.id || m.kimlik || '');
-        if (id) harita[id] = m;
+        for (const anahtar of kimlikAdaylariUret(m)) {
+          harita[anahtar] = m;
+        }
       }
       setMutfakHaritasi(harita);
     });
@@ -34,20 +44,20 @@ export const YonetimRaporlar: React.FC = () => {
 
     for (const h of mutfakHareketleri) {
       if (h.hareket_tipi === 'iptal_kesintisi') {
-        if (h.siparis_id) iptalEdilenSiparisler.add(String(h.siparis_id));
-        if (h.siparis_kodu) iptalEdilenSiparisler.add(String(h.siparis_kodu));
+        for (const anahtar of hareketSiparisAnahtarlari(h)) {
+          iptalEdilenSiparisler.add(anahtar);
+        }
       }
     }
 
     for (const h of mutfakHareketleri) {
       if (h.hareket_tipi !== 'siparis_hakedis') continue;
-      if (h.siparis_id) defterSiparisAnahtarlari.add(String(h.siparis_id));
-      if (h.siparis_kodu) defterSiparisAnahtarlari.add(String(h.siparis_kodu));
+      const sipAnahtarlar = hareketSiparisAnahtarlari(h);
+      for (const anahtar of sipAnahtarlar) {
+        defterSiparisAnahtarlari.add(anahtar);
+      }
 
-      const iptalMi =
-        (h.siparis_id && iptalEdilenSiparisler.has(String(h.siparis_id))) ||
-        (h.siparis_kodu && iptalEdilenSiparisler.has(String(h.siparis_kodu)));
-      if (iptalMi) continue;
+      if (sipAnahtarlar.some((a) => iptalEdilenSiparisler.has(a))) continue;
 
       toplamCiro += Number(h.brut_tutar || 0);
       toplamKomisyon += Number(h.komisyon_tutari || 0);
@@ -55,28 +65,19 @@ export const YonetimRaporlar: React.FC = () => {
     }
 
     siparisler.forEach((siparis) => {
-      // Sadece teslim edilmiş siparişleri baz al (komisyon ürün tutarından hesaplanır, teslimat ücreti hariç)
-      if (siparis.durum === 'teslim_edildi' || siparis.asama === 'teslim_edildi') {
-        const sid = String(siparis.id || '');
-        const skod = String(siparis.siparis_kodu || siparis.siparisKodu || '');
-        if ((sid && defterSiparisAnahtarlari.has(sid)) || (skod && defterSiparisAnahtarlari.has(skod))) {
-          return;
-        }
-        const urunTutari = siparisUrunTutariBul(siparis);
-        const mutfakBilgisi = mutfakHaritasi[String(siparis.mutfak_id || '')];
-        const { komisyonTutari, platformBedeli, netHakedis } = komisyonHesapla(
-          siparis.mutfak_id || '',
-          urunTutari,
-          mutfakBilgisi
-        );
-        toplamCiro += urunTutari;
-        toplamKomisyon += komisyonTutari + platformBedeli;
-        toplamHakedis += netHakedis;
+      if (!siparisTeslimEdildiMi(siparis) || subeSiparisiMi(siparis)) return;
+      if (siparisAnahtarKumesiUret(siparis).some((a) => defterSiparisAnahtarlari.has(a))) {
+        return;
       }
+      const mutfakBilgisi = mutfakHaritasi[String(siparis.mutfak_id || siparis.mutfakId || '').trim()];
+      const finans = siparisMutfakFinansiniCoz(siparis, ayarlar, mutfakBilgisi);
+      toplamCiro += finans.brutTutar;
+      toplamKomisyon += finans.komisyonTutari + finans.platformBedeli;
+      toplamHakedis += finans.netTutar;
     });
 
     return { toplamCiro, toplamKomisyon, toplamHakedis };
-  }, [siparisler, mutfakHareketleri, komisyonHesapla, mutfakHaritasi]);
+  }, [siparisler, mutfakHareketleri, ayarlar, mutfakHaritasi]);
 
   return (
     <div className="space-y-6">

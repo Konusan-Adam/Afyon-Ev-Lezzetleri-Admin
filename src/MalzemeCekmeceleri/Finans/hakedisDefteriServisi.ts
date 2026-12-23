@@ -1,59 +1,29 @@
-import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
-import { belgeGetir, belgeKaydet, koleksiyonGetir } from '@/src/veritabani/VeritabaniServisi';
+import { canliFirebaseAktifMi, belgeGetir, belgeKaydet, koleksiyonGetir } from '@/src/veritabani/VeritabaniServisi';
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
-import { komisyonHesapla } from '@/src/MalzemeCekmeceleri/komisyonServisi';
-import { tumSiparisleriGetir, siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { tumSiparisleriGetir, subeSiparisiMi } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import {
   HakedisHareketi,
   belgeIdTemizle,
   hakedisHareketiNormalizeEt,
+  hakedisHareketleriniTekillestir,
   hakedisKaydiSiparisIcinVarMi,
-  hareketlerdenBakiyeHesapla,
-  siparisKuryeUcretiBul
+  hareketSiparisAnahtarlari,
+  kayitKimligiEslesirMi,
+  kimlikAdaylariUret,
+  siparisKuryeUcretiBul,
+  telefonNormallestir,
 } from './hakedisDefteriTipleri';
+import { siparisMutfakFinansiniCoz, siparisTeslimEdildiMi } from './hakedisBakiyeYardimcisi';
 
 export type { HakedisHareketi, HakedisHareketTipi, HakedisHareketYon, HakedisRolTipi } from './hakedisDefteriTipleri';
 export { hareketlerdenBakiyeHesapla, siparisKuryeUcretiBul } from './hakedisDefteriTipleri';
-
-const VARSAYILAN_KOMISYON_ORANI = 10;
+export { siparisTeslimEdildiMi } from './hakedisBakiyeYardimcisi';
 
 async function tabanKuryeUcretiGetir(): Promise<number> {
   if (!canliFirebaseAktifMi()) return 70;
   const genel = await belgeGetir<any>('genel_ayarlar', 'genel_ayarlar').catch(() => null);
   return Number(genel?.taban_ucret || 70);
-}
-
-function mutfakPayiHesapla(
-  siparis: any,
-  komisyonAyarlari: KomisyonAyarTipi[],
-  mutfak?: any
-): { brutTutar: number; komisyonOrani: number; komisyonTutari: number; netTutar: number } {
-  const brutTutar = siparisUrunTutariBul(siparis);
-
-  const mutfakId = String(siparis?.mutfak_id || '');
-  const aktifAyar =
-    komisyonAyarlari.find((a) => a.tip === 'mutfak' && a.hedefId === mutfakId && a.aktif_mi) ||
-    komisyonAyarlari.find((a) => a.tip === 'genel' && a.aktif_mi);
-
-  if (aktifAyar || (mutfak?.komisyon_orani !== undefined && mutfak?.komisyon_orani !== null)) {
-    const k = komisyonHesapla(brutTutar, komisyonAyarlari, mutfakId, mutfak);
-    const toplamKomisyon = Number((k.komisyonTutari + k.platformBedeli).toFixed(2));
-    return {
-      brutTutar,
-      komisyonOrani: k.komisyonOrani,
-      komisyonTutari: toplamKomisyon,
-      netTutar: Math.max(0, Number(k.netHakedis.toFixed(2)))
-    };
-  }
-
-  const komisyonTutari = Number(((brutTutar * VARSAYILAN_KOMISYON_ORANI) / 100).toFixed(2));
-  return {
-    brutTutar,
-    komisyonOrani: VARSAYILAN_KOMISYON_ORANI,
-    komisyonTutari,
-    netTutar: Math.max(0, Number((brutTutar - komisyonTutari).toFixed(2)))
-  };
 }
 
 export interface HakedisIslemeBaglami {
@@ -63,45 +33,16 @@ export interface HakedisIslemeBaglami {
   kullanicilar?: any[];
 }
 
-export function siparisTeslimEdildiMi(siparis: any): boolean {
-  if (!siparis || typeof siparis !== 'object') return false;
-  if (siparis.iptal_mi === true || siparis.iade_mi === true) return false;
-  const durum = String(siparis.durum || '').trim().toLowerCase();
-  const asama = String(siparis.asama || '').trim().toLowerCase();
-  if (
-    durum.includes('iptal') ||
-    asama.includes('iptal') ||
-    durum.includes('iade') ||
-    asama.includes('iade') ||
-    durum.includes('reddedildi') ||
-    asama.includes('reddedildi')
-  ) {
-    return false;
-  }
-  if (siparis.teslim_edildi_mi === true) return true;
-  return (
-    durum === 'teslim_edildi' ||
-    durum === 'teslim' ||
-    durum === 'tamamlandi' ||
-    asama === 'teslim_edildi' ||
-    asama === 'teslim' ||
-    asama === 'tamamlandi'
-  );
-}
-
-function telefonNormallestir(telefon: unknown): string {
-  const rakam = String(telefon ?? '').replace(/\D/g, '');
-  if (!rakam) return '';
-  return rakam.length >= 10 ? rakam.slice(-10) : rakam;
-}
-
 function mutfakCoz(siparis: any, mutfaklar: any[]): { mutfakId: string; mutfak?: any; mutfakAdi: string } {
+  if (subeSiparisiMi(siparis)) {
+    return { mutfakId: '', mutfakAdi: String(siparis?.sube_adi || 'Şube') };
+  }
   const dogrudanId = String(siparis?.mutfak_id || siparis?.mutfakId || '').trim();
   const siparisMutfakAdi = String(siparis?.mutfak_adi || siparis?.mutfakAdi || siparis?.mutfak || '').trim();
   if (dogrudanId) {
-    const mutfak = mutfaklar.find((m: any) => String(m.id || m.kimlik || '').trim() === dogrudanId);
+    const mutfak = mutfaklar.find((m: any) => kayitKimligiEslesirMi(kimlikAdaylariUret(m), [dogrudanId]));
     return {
-      mutfakId: dogrudanId,
+      mutfakId: mutfak ? String(mutfak.id || mutfak.kimlik || dogrudanId).trim() : dogrudanId,
       mutfak,
       mutfakAdi: siparisMutfakAdi || String(mutfak?.ad || mutfak?.isim || 'Yöresel Mutfak'),
     };
@@ -131,9 +72,11 @@ function kuryeCoz(siparis: any, kullanicilar: any[]): { kuryeId: string; kuryeAd
   const kuryeler = (kullanicilar || []).filter((k: any) => k?.rol === 'kurye');
 
   if (dogrudanId) {
-    const eslesen = kuryeler.find((k: any) => String(k.id || k.kimlik || '').trim() === dogrudanId);
+    const eslesen = kuryeler.find((k: any) =>
+      kayitKimligiEslesirMi(kimlikAdaylariUret(k), [dogrudanId], siparisKuryeTel)
+    );
     return {
-      kuryeId: dogrudanId,
+      kuryeId: eslesen ? String(eslesen.id || eslesen.kimlik || dogrudanId).trim() : dogrudanId,
       kuryeAdi: siparisKuryeAdi || String(eslesen?.ad_soyad || 'Kurye'),
     };
   }
@@ -184,8 +127,9 @@ export async function siparisTeslimHakedisKaydet(
   let kuryeHakedis = 0;
 
   const { mutfakId, mutfak, mutfakAdi } = mutfakCoz(siparis, mutfaklar || []);
-  if (mutfakId && !mutfakId.startsWith('sube-')) {
-    const pay = mutfakPayiHesapla({ ...siparis, mutfak_id: mutfakId }, komisyonAyarlari || [], mutfak);
+  if (!subeSiparisiMi(siparis) && mutfakId && !mutfakId.startsWith('sube-')) {
+    const pay = siparisMutfakFinansiniCoz({ ...siparis, mutfak_id: mutfakId }, komisyonAyarlari || [], mutfak);
+    const toplamKomisyon = Number((pay.komisyonTutari + pay.platformBedeli).toFixed(2));
     if (pay.netTutar > 0) {
       const hareketId = `hak_mutfak_${temizId}`;
       const kayit: HakedisHareketi = {
@@ -197,12 +141,12 @@ export async function siparisTeslimHakedisKaydet(
         yon: 'giris',
         brut_tutar: pay.brutTutar,
         komisyon_orani: pay.komisyonOrani,
-        komisyon_tutari: pay.komisyonTutari,
+        komisyon_tutari: toplamKomisyon,
         net_tutar: pay.netTutar,
         siparis_id: hamId,
         siparis_kodu: siparisKodu,
         aciklama: `#${siparisKodu} sipariş teslimat mutfak net hakedişi`,
-        olusturma_tarihi: simdi
+        olusturma_tarihi: simdi,
       };
       const basarili = await belgeKaydet('hakedis_hareketleri', hareketId, kayit);
       if (basarili) mutfakHakedis = pay.netTutar;
@@ -228,7 +172,7 @@ export async function siparisTeslimHakedisKaydet(
         siparis_id: hamId,
         siparis_kodu: siparisKodu,
         aciklama: `#${siparisKodu} sipariş kurye teslimat hakedişi`,
-        olusturma_tarihi: simdi
+        olusturma_tarihi: simdi,
       };
       const basarili = await belgeKaydet('hakedis_hareketleri', hareketId, kayit);
       if (basarili) kuryeHakedis = ucret;
@@ -243,11 +187,9 @@ export async function siparisIptalHakedisGeriAl(siparisId: string, gerekce: stri
   if (!temizId || !canliFirebaseAktifMi()) return 0;
 
   const hamHareketler = await koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').catch(() => []);
-  const hedefler = hamHareketler
-    .map(hakedisHareketiNormalizeEt)
-    .filter(
-      (h) => h.hareket_tipi === 'siparis_hakedis' && (h.siparis_id === siparisId || h.siparis_kodu === siparisId)
-    );
+  const hedefler = hakedisHareketleriniTekillestir(hamHareketler.map(hakedisHareketiNormalizeEt)).filter(
+    (h) => h.hareket_tipi === 'siparis_hakedis' && (h.siparis_id === siparisId || h.siparis_kodu === siparisId)
+  );
   if (hedefler.length === 0) return 0;
 
   let yazilan = 0;
@@ -268,7 +210,7 @@ export async function siparisIptalHakedisGeriAl(siparisId: string, gerekce: stri
       siparis_id: h.siparis_id || siparisId,
       siparis_kodu: h.siparis_kodu || siparisId,
       aciklama: `#${h.siparis_kodu || siparisId} iptal kesintisi (${gerekce})`,
-      olusturma_tarihi: simdi
+      olusturma_tarihi: simdi,
     };
     const ok = await belgeKaydet('hakedis_hareketleri', iptalId, kesinti);
     if (ok) yazilan++;
@@ -279,7 +221,7 @@ export async function siparisIptalHakedisGeriAl(siparisId: string, gerekce: stri
 export async function talepOdemeHareketiKaydet(talep: HakedisCekimTalebi): Promise<boolean> {
   if (!talep?.id || talep.durum !== 'odendi' || !canliFirebaseAktifMi()) return false;
   const temizId = belgeIdTemizle(talep.id);
-  const kuryeMi = talep.rol_tipi === 'kurye' || Boolean(talep.kurye_id);
+  const kuryeMi = talep.rol_tipi === 'kurye' || (!talep.mutfak_id && Boolean(talep.kurye_id || (talep as any).rol === 'kurye'));
   const aliciId = String(kuryeMi ? talep.kurye_id : talep.mutfak_id) || temizId;
   const aliciAdi = String(kuryeMi ? talep.kurye_adi || talep.hesap_sahibi : talep.mutfak_adi || talep.hesap_sahibi) || 'Alıcı';
   const tutar = Math.max(0, Number(talep.tutar || 0));
@@ -301,16 +243,48 @@ export async function talepOdemeHareketiKaydet(talep: HakedisCekimTalebi): Promi
     aciklama: talep.toplu_parti_no
       ? `Banka EFT/FAST ödemesi (${talep.toplu_parti_no})`
       : `Banka EFT/FAST ödemesi (${talep.iban})`,
-    olusturma_tarihi: new Date().toISOString()
+    olusturma_tarihi: new Date().toISOString(),
   };
   return belgeKaydet('hakedis_hareketleri', hareketId, kayit);
+}
+
+export async function kuryeBakiyesiniOdemeSonrasiDus(talep: HakedisCekimTalebi): Promise<boolean> {
+  if (!talep || talep.durum !== 'odendi' || !canliFirebaseAktifMi()) return false;
+  const kuryeMi =
+    talep.rol_tipi === 'kurye' || (!talep.mutfak_id && Boolean(talep.kurye_id || (talep as any).rol === 'kurye'));
+  if (!kuryeMi) return false;
+  const tutar = Math.max(0, Number(talep.tutar || 0));
+  if (tutar <= 0) return false;
+
+  const kullanicilar = await koleksiyonGetir<any>('kullanicilar').catch(() => []);
+  const kuryeler = (kullanicilar || []).filter((u: any) => u?.rol === 'kurye');
+  const eslesen = kuryeler.find((u: any) =>
+    kayitKimligiEslesirMi(
+      kimlikAdaylariUret(u),
+      [talep.kurye_id],
+      (talep as any).telefon,
+      u.ad_soyad || u.ad,
+      talep.kurye_adi || talep.hesap_sahibi,
+      true
+    )
+  );
+  if (!eslesen) return false;
+
+  const hedefId = String(eslesen.id || eslesen.kimlik || talep.kurye_id || '').trim();
+  if (!hedefId) return false;
+  const mevcutBakiye = Math.max(0, Number(eslesen.bakiye || 0));
+  const yeniBakiye = Math.max(0, Number((mevcutBakiye - tutar).toFixed(2)));
+  return belgeKaydet('kullanicilar', hedefId, {
+    bakiye: yeniBakiye,
+    guncellenme_tarihi: new Date().toISOString(),
+  });
 }
 
 export async function gecmisKayitlariDeftereSenkronizeEt(): Promise<number> {
   if (!canliFirebaseAktifMi()) return 0;
   const [siparisler, talepler, mevcutHareketler, komisyonAyarlari, tabanUcret, mutfaklar, kullanicilar] =
     await Promise.all([
-      tumSiparisleriGetir().catch(() => []),
+      tumSiparisleriGetir({ subelerDahilMi: true }).catch(() => []),
       koleksiyonGetir<HakedisCekimTalebi>('hakedis_talepleri').catch(() => []),
       koleksiyonGetir<HakedisHareketi>('hakedis_hareketleri').catch(() => []),
       koleksiyonGetir<KomisyonAyarTipi>('komisyon_ayarlari').catch(() => []),
@@ -320,17 +294,20 @@ export async function gecmisKayitlariDeftereSenkronizeEt(): Promise<number> {
     ]);
 
   const baglam: HakedisIslemeBaglami = { komisyonAyarlari, tabanUcret, mutfaklar, kullanicilar };
-  const normalizeHareketler = (mevcutHareketler || []).map(hakedisHareketiNormalizeEt);
+  const normalizeHareketler = hakedisHareketleriniTekillestir((mevcutHareketler || []).map(hakedisHareketiNormalizeEt));
   const mevcutIdler = new Set(normalizeHareketler.map((h) => h.id));
+  const mevcutOdemeTalepIdler = new Set(
+    normalizeHareketler.filter((h) => h.hareket_tipi === 'odeme_cikisi' && h.talep_id).map((h) => h.talep_id)
+  );
   const mevcutMutfakSipIdler = new Set(
     normalizeHareketler
       .filter((h) => h.rol === 'mutfak' && h.hareket_tipi === 'siparis_hakedis')
-      .flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
+      .flatMap(hareketSiparisAnahtarlari)
   );
   const mevcutKuryeSipIdler = new Set(
     normalizeHareketler
       .filter((h) => h.rol === 'kurye' && h.hareket_tipi === 'siparis_hakedis')
-      .flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
+      .flatMap(hareketSiparisAnahtarlari)
   );
   let eklenen = 0;
 
@@ -358,7 +335,7 @@ export async function gecmisKayitlariDeftereSenkronizeEt(): Promise<number> {
 
     const { mutfakId } = mutfakCoz(s, mutfaklar || []);
     const { kuryeId } = kuryeCoz(s, kullanicilar || []);
-    const eksikMutfak = Boolean(mutfakId && !mutfakId.startsWith('sube-') && !mutfakKayitliMi);
+    const eksikMutfak = Boolean(!subeSiparisiMi(s) && mutfakId && !mutfakId.startsWith('sube-') && !mutfakKayitliMi);
     const eksikKurye = Boolean(kuryeId && !kuryeKayitliMi);
     if (eksikMutfak || eksikKurye) {
       const sonuc = await siparisTeslimHakedisKaydet(s, baglam);
@@ -369,7 +346,7 @@ export async function gecmisKayitlariDeftereSenkronizeEt(): Promise<number> {
 
   for (const t of talepler) {
     const temiz = belgeIdTemizle(t.id);
-    if (t.durum === 'odendi' && temiz && !mevcutIdler.has(`hak_odeme_${temiz}`)) {
+    if (t.durum === 'odendi' && temiz && !mevcutIdler.has(`hak_odeme_${temiz}`) && !mevcutOdemeTalepIdler.has(t.id)) {
       if (await talepOdemeHareketiKaydet(t)) eklenen++;
     }
   }

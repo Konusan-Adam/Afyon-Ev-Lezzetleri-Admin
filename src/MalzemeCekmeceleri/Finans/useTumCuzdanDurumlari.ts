@@ -2,15 +2,15 @@ import { useState, useEffect, useMemo } from 'react';
 import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
 import { HakedisCekimTalebi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
-import { komisyonHesapla, mutfakGirisUcretiBilgisiAl } from '@/src/MalzemeCekmeceleri/komisyonServisi';
-import { tumSiparisleriCanliDinle, siparisUrunTutariBul } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { tumSiparisleriCanliDinle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { HakedisLimitAyarlari } from './hakedisLimitServisi';
 import {
   HakedisHareketi,
   hakedisHareketiNormalizeEt,
-  hareketlerdenBakiyeHesapla,
-  siparisKuryeUcretiBul
+  hakedisHareketleriniTekillestir,
+  hareketSiparisAnahtarlari,
 } from './hakedisDefteriTipleri';
+import { kuryeCuzdanOzetiHesapla, mutfakCuzdanOzetiHesapla } from './hakedisBakiyeYardimcisi';
 
 export interface CuzdanLimitSatiri {
   id: string;
@@ -44,107 +44,95 @@ export function useTumCuzdanDurumlari(
   useEffect(() => {
     const d1 = koleksiyonuCanliDinle<any>('mutfaklar', setMutfaklar);
     const d2 = koleksiyonuCanliDinle<any>('kullanicilar', setKullanicilar);
-    const d3 = tumSiparisleriCanliDinle(setSiparisler);
+    const d3 = tumSiparisleriCanliDinle(setSiparisler, { subelerDahilMi: true });
     const d4 = koleksiyonuCanliDinle<HakedisHareketi>('hakedis_hareketleri', setHareketler);
     const d5 = koleksiyonuCanliDinle<KomisyonAyarTipi>('komisyon_ayarlari', setKomisyonAyarlari);
     const d6 = koleksiyonuCanliDinle<any>('genel_ayarlar', (liste) => {
       const ayar = liste?.find((a) => a.id === 'genel_ayarlar');
       if (Number(ayar?.taban_ucret) > 0) setTabanKuryeUcreti(Number(ayar.taban_ucret));
     });
-    return () => { d1(); d2(); d3(); d4(); d5(); d6(); };
+    return () => {
+      d1();
+      d2();
+      d3();
+      d4();
+      d5();
+      d6();
+    };
   }, []);
 
   return useMemo(() => {
     const satirlar: CuzdanLimitSatiri[] = [];
-    const normalizeHareketler = hareketler.map(hakedisHareketiNormalizeEt);
-    const mutfakDefterSiparisIdler = new Set(
-      normalizeHareketler
+    const tekilHareketler = hakedisHareketleriniTekillestir(hareketler.map(hakedisHareketiNormalizeEt));
+    const mutfakDefterSiparisSeti = new Set(
+      tekilHareketler
         .filter((h) => h.rol === 'mutfak' && h.hareket_tipi === 'siparis_hakedis')
-        .flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
+        .flatMap(hareketSiparisAnahtarlari)
     );
-    const kuryeDefterSiparisIdler = new Set(
-      normalizeHareketler
+    const kuryeDefterSiparisSeti = new Set(
+      tekilHareketler
         .filter((h) => h.rol === 'kurye' && h.hareket_tipi === 'siparis_hakedis')
-        .flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
+        .flatMap(hareketSiparisAnahtarlari)
     );
 
     for (const m of mutfaklar) {
-      const mId = m.id || m.kimlik;
-      const mAd = m.ad || m.mutfak_adi || 'Yöresel Mutfak';
-      const defter = hareketlerdenBakiyeHesapla(normalizeHareketler, mId, 'mutfak');
-      const kayitsizMutfakSip = siparisler.filter(
-        (s) =>
-          (s.mutfak_id === mId || s.mutfak_adi === mAd) &&
-          s.durum !== 'iptal' &&
-          !mutfakDefterSiparisIdler.has(s.id) &&
-          !mutfakDefterSiparisIdler.has(s.siparis_kodu)
-      );
-      const aktifAyarVarMi = Boolean(
-        komisyonAyarlari.find((a) => a.tip === 'mutfak' && a.hedefId === mId && a.aktif_mi) ||
-        komisyonAyarlari.find((a) => a.tip === 'genel' && a.aktif_mi) ||
-        (m.komisyon_orani !== undefined && m.komisyon_orani !== null)
-      );
-      const kayitsizHakEdilen = kayitsizMutfakSip.reduce((acc, s) => {
-        const urunTutari = siparisUrunTutariBul(s);
-        const k = komisyonHesapla(urunTutari, komisyonAyarlari, mId, m);
-        return acc + (aktifAyarVarMi ? k.netHakedis : Math.round(urunTutari * 0.9 * 100) / 100);
-      }, 0);
-
-      const girisBilgisi = mutfakGirisUcretiBilgisiAl(komisyonAyarlari, mId, m);
-      const ornekOran = komisyonHesapla(100, komisyonAyarlari, mId, m).komisyonOrani;
-      const toplamHakEdilen = Math.round(defter.netHakEdilen + kayitsizHakEdilen);
-      const ilgiliTalepler = talepler.filter((t) => t.mutfak_id === mId || (t.rol_tipi === 'mutfak' && t.mutfak_adi === mAd));
-      const talepOdenenToplam = ilgiliTalepler.filter((t) => t.durum === 'odendi').reduce((a, t) => a + t.tutar, 0);
-      const odenenToplam = Math.max(defter.odenenCikis, talepOdenenToplam);
-      const bekleyenToplam = ilgiliTalepler.filter((t) => t.durum === 'beklemede').reduce((a, t) => a + t.tutar, 0);
-      const cekilebilirBakiye = Math.max(0, Math.round(toplamHakEdilen - girisBilgisi.kesilecekTutar - odenenToplam - bekleyenToplam));
+      const ozet = mutfakCuzdanOzetiHesapla({
+        mutfak: m,
+        siparisler,
+        tekilHareketler,
+        mutfakDefterSiparisSeti,
+        talepler,
+        komisyonAyarlari,
+      });
       const altLimit = limitler.mutfakAltLimit;
       satirlar.push({
-        id: mId, ad: mAd, rol: 'mutfak', toplamHakEdilen, odenenToplam, bekleyenToplam,
-        cekilebilirBakiye, altLimit, siniraUlastiMi: cekilebilirBakiye >= altLimit,
-        kalanTutar: Math.max(0, altLimit - cekilebilirBakiye),
-        dolulukYuzdesi: altLimit > 0 ? Math.min(100, Math.round((cekilebilirBakiye / altLimit) * 100)) : 100,
-        iban: m.iban || ilgiliTalepler[0]?.iban || '', tcknVkn: m.tckn_vkn || ilgiliTalepler[0]?.tckn_vkn || '',
-        komisyonOrani: ornekOran || 10,
-        girisUcretiKesintisi: girisBilgisi.kesilecekTutar,
+        id: ozet.id,
+        ad: ozet.ad,
+        rol: 'mutfak',
+        toplamHakEdilen: ozet.toplamHakEdilen,
+        odenenToplam: ozet.odenenToplam,
+        bekleyenToplam: ozet.bekleyenToplam,
+        cekilebilirBakiye: ozet.cekilebilirBakiye,
+        altLimit,
+        siniraUlastiMi: ozet.cekilebilirBakiye >= altLimit,
+        kalanTutar: Math.max(0, altLimit - ozet.cekilebilirBakiye),
+        dolulukYuzdesi: altLimit > 0 ? Math.min(100, Math.round((ozet.cekilebilirBakiye / altLimit) * 100)) : 100,
+        iban: m.iban || ozet.ilgiliTalepler[0]?.iban || '',
+        tcknVkn: m.tckn_vkn || ozet.ilgiliTalepler[0]?.tckn_vkn || '',
+        komisyonOrani: ozet.komisyonOrani,
+        girisUcretiKesintisi: ozet.girisUcretiKesintisi,
       });
     }
 
     for (const k of kullanicilar.filter((u) => u.rol === 'kurye')) {
-      const kId = k.id || k.kimlik;
-      const kAd = k.ad_soyad || k.ad || 'Kurye';
-      const defter = hareketlerdenBakiyeHesapla(normalizeHareketler, kId, 'kurye');
-      const kayitsizKuryeSip = siparisler.filter(
-        (s) =>
-          (s.kurye_id === kId || s.atananKurye === kAd) &&
-          (s.durum === 'teslim_edildi' || s.asama === 'teslim_edildi') &&
-          !kuryeDefterSiparisIdler.has(s.id) &&
-          !kuryeDefterSiparisIdler.has(s.siparis_kodu)
-      );
-      const kayitsizHakEdilen = kayitsizKuryeSip.reduce(
-        (acc, s) => acc + siparisKuryeUcretiBul(s, tabanKuryeUcreti),
-        0
-      );
-      const toplamHakEdilen =
-        defter.netHakEdilen > 0 || kayitsizHakEdilen > 0
-          ? Math.round(defter.netHakEdilen + kayitsizHakEdilen)
-          : Math.round(Number(k.bakiye || 0));
-
-      const ilgiliTalepler = talepler.filter((t) => t.kurye_id === kId || (t.rol_tipi === 'kurye' && t.kurye_adi === kAd));
-      const talepOdenenToplam = ilgiliTalepler.filter((t) => t.durum === 'odendi').reduce((a, t) => a + t.tutar, 0);
-      const odenenToplam = Math.max(defter.odenenCikis, talepOdenenToplam);
-      const bekleyenToplam = ilgiliTalepler.filter((t) => t.durum === 'beklemede').reduce((a, t) => a + t.tutar, 0);
-      const cekilebilirBakiye = Math.max(0, Math.round(toplamHakEdilen - odenenToplam - bekleyenToplam));
+      const ozet = kuryeCuzdanOzetiHesapla({
+        kurye: k,
+        siparisler,
+        tekilHareketler,
+        kuryeDefterSiparisSeti,
+        talepler,
+        tabanKuryeUcreti,
+      });
       const altLimit = limitler.kuryeAltLimit;
       satirlar.push({
-        id: kId, ad: kAd, rol: 'kurye', toplamHakEdilen, odenenToplam, bekleyenToplam,
-        cekilebilirBakiye, altLimit, siniraUlastiMi: cekilebilirBakiye >= altLimit,
-        kalanTutar: Math.max(0, altLimit - cekilebilirBakiye),
-        dolulukYuzdesi: altLimit > 0 ? Math.min(100, Math.round((cekilebilirBakiye / altLimit) * 100)) : 100,
-        iban: k.iban || ilgiliTalepler[0]?.iban || '', tcknVkn: k.tckn_vkn || ilgiliTalepler[0]?.tckn_vkn || ''
+        id: ozet.id,
+        ad: ozet.ad,
+        rol: 'kurye',
+        toplamHakEdilen: ozet.toplamHakEdilen,
+        odenenToplam: ozet.odenenToplam,
+        bekleyenToplam: ozet.bekleyenToplam,
+        cekilebilirBakiye: ozet.cekilebilirBakiye,
+        altLimit,
+        siniraUlastiMi: ozet.cekilebilirBakiye >= altLimit,
+        kalanTutar: Math.max(0, altLimit - ozet.cekilebilirBakiye),
+        dolulukYuzdesi: altLimit > 0 ? Math.min(100, Math.round((ozet.cekilebilirBakiye / altLimit) * 100)) : 100,
+        iban: k.iban || ozet.ilgiliTalepler[0]?.iban || '',
+        tcknVkn: k.tckn_vkn || ozet.ilgiliTalepler[0]?.tckn_vkn || '',
       });
     }
 
-    return satirlar.sort((a, b) => Number(b.siniraUlastiMi) - Number(a.siniraUlastiMi) || b.cekilebilirBakiye - a.cekilebilirBakiye);
+    return satirlar.sort(
+      (a, b) => Number(b.siniraUlastiMi) - Number(a.siniraUlastiMi) || b.cekilebilirBakiye - a.cekilebilirBakiye
+    );
   }, [mutfaklar, kullanicilar, siparisler, komisyonAyarlari, hareketler, tabanKuryeUcreti, talepler, limitler]);
 }

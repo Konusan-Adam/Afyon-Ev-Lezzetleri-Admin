@@ -6,17 +6,16 @@ import {
   koleksiyonuCanliDinle,
 } from '@/src/veritabani/VeritabaniServisi';
 import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
-import { tumSiparisleriCanliDinle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
+import { subeSiparisiMi, tumSiparisleriCanliDinle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import {
   HakedisHareketi,
   belgeIdTemizle,
   hakedisHareketiNormalizeEt,
+  hakedisHareketleriniTekillestir,
   hakedisKaydiSiparisIcinVarMi,
+  hareketSiparisAnahtarlari,
 } from './hakedisDefteriTipleri';
-import {
-  siparisTeslimEdildiMi,
-  siparisTeslimHakedisKaydet,
-} from './hakedisDefteriServisi';
+import { siparisTeslimEdildiMi, siparisTeslimHakedisKaydet } from './hakedisDefteriServisi';
 
 export function useOtomatikHakedisIsleyici(aktif = true): void {
   const siparislerRef = useRef<any[]>([]);
@@ -38,17 +37,17 @@ export function useOtomatikHakedisIsleyici(aktif = true): void {
       const teslimEdilenler = siparislerRef.current.filter(siparisTeslimEdildiMi);
       if (teslimEdilenler.length === 0) return;
 
-      const normHareketler = hareketlerRef.current.map(hakedisHareketiNormalizeEt);
+      const normHareketler = hakedisHareketleriniTekillestir(hareketlerRef.current.map(hakedisHareketiNormalizeEt));
       const mevcutIdler = new Set(normHareketler.map((h) => h.id));
       const mutfakKayitSeti = new Set(
         normHareketler
           .filter((h) => h.rol === 'mutfak' && h.hareket_tipi === 'siparis_hakedis')
-          .flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
+          .flatMap(hareketSiparisAnahtarlari)
       );
       const kuryeKayitSeti = new Set(
         normHareketler
           .filter((h) => h.rol === 'kurye' && h.hareket_tipi === 'siparis_hakedis')
-          .flatMap((h) => [h.siparis_id, h.siparis_kodu].filter(Boolean))
+          .flatMap(hareketSiparisAnahtarlari)
       );
 
       const adaylar = teslimEdilenler.filter((s) => {
@@ -74,7 +73,8 @@ export function useOtomatikHakedisIsleyici(aktif = true): void {
         );
 
         const mutfakBekleniyor = Boolean(
-          (s.mutfak_id || s.mutfakId || s.mutfak_adi || s.mutfakAdi || s.mutfak) &&
+          !subeSiparisiMi(s) &&
+            (s.mutfak_id || s.mutfakId || s.mutfak_adi || s.mutfakAdi || s.mutfak) &&
             !String(s.mutfak_id || '').startsWith('sube-') &&
             !mutfakVar
         );
@@ -129,7 +129,8 @@ export function useOtomatikHakedisIsleyici(aktif = true): void {
             kod
           );
           const mutfakBekleniyor = Boolean(
-            (s.mutfak_id || s.mutfakId || s.mutfak_adi || s.mutfakAdi || s.mutfak) &&
+            !subeSiparisiMi(s) &&
+              (s.mutfak_id || s.mutfakId || s.mutfak_adi || s.mutfakAdi || s.mutfak) &&
               !String(s.mutfak_id || '').startsWith('sube-') &&
               !mutfakVar
           );
@@ -149,17 +150,16 @@ export function useOtomatikHakedisIsleyici(aktif = true): void {
           const sonuc = await siparisTeslimHakedisKaydet(s, baglam);
           if (sonuc.mutfakHakedis > 0) {
             mevcutIdler.add(`hak_mutfak_${temiz}`);
-            mutfakKayitSeti.add(hamId);
+            mutfakKayitSeti.add(hamId.toLowerCase());
           }
           if (sonuc.kuryeHakedis > 0) {
             mevcutIdler.add(`hak_kurye_${temiz}`);
-            kuryeKayitSeti.add(hamId);
+            kuryeKayitSeti.add(hamId.toLowerCase());
           }
           if (
             (mutfakBekleniyor && sonuc.mutfakHakedis === 0) ||
             (kuryeBekleniyor && sonuc.kuryeHakedis === 0)
           ) {
-            // Yazım başarısız olduysa veya ID eşleşmediyse bir sonraki yeni güncellemede yeniden denenebilsin
             denenenAnahtarlarRef.current.delete(denemeAnahtari);
           }
         }
@@ -186,17 +186,19 @@ export function useOtomatikHakedisIsleyici(aktif = true): void {
         planla();
       },
       () => {
-        // Ağ hatasında defteri boş sanıp çift yazmamak için yükleme tamamlandı sayma
         hareketlerYuklendiRef.current = false;
       }
     );
 
-    const durdurSiparis = tumSiparisleriCanliDinle((liste) => {
-      if (!yasiyor) return;
-      siparislerRef.current = Array.isArray(liste) ? liste : [];
-      siparislerYuklendiRef.current = true;
-      planla();
-    });
+    const durdurSiparis = tumSiparisleriCanliDinle(
+      (liste) => {
+        if (!yasiyor) return;
+        siparislerRef.current = Array.isArray(liste) ? liste : [];
+        siparislerYuklendiRef.current = true;
+        planla();
+      },
+      { subelerDahilMi: true }
+    );
 
     return () => {
       yasiyor = false;

@@ -80,9 +80,11 @@ export const KuryeKonumOzeti: React.FC<KuryeKonumOzetiProps> = ({
           <span>Anlık GPS Durumu</span>
         </span>
         <div className="flex items-center gap-1">
-          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${durumRozetSinifi(etkinDurum)}`}>
-            {kuryeGorunumEtiketi(etkinDurum)}
-          </span>
+          {(!gpsKapali || aktifSiparisVarMi) && (
+            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${durumRozetSinifi(etkinDurum)}`}>
+              {kuryeGorunumEtiketi(etkinDurum)}
+            </span>
+          )}
           <span
             className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
               gpsKapali

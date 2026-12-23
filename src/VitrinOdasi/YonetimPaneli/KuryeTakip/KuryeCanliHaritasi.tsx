@@ -382,7 +382,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
         <div style="min-width:210px;max-width:260px;font-family:sans-serif;font-size:12px;color:#111827;line-height:1.45;">
           <div style="font-weight:800;font-size:13px;margin-bottom:3px;">${guvenliMetin(nokta.ad)}</div>
           ${uyariHtml}
-          <div>Durum: <strong style="color:${durumRenk};">${guvenliMetin(durumMetin)}</strong></div>
+          <div>Durum: <strong style="color:${gpsKapali && !aktifSiparis ? '#e11d48' : durumRenk};">${guvenliMetin(gpsKapali && !aktifSiparis ? 'GPS Kapalı (Bekleniyor)' : durumMetin)}</strong></div>
           ${nokta.plaka ? `<div>Plaka: <strong>${guvenliMetin(nokta.plaka)}</strong></div>` : ''}
           ${nokta.telefon ? `<div>Tel: ${guvenliMetin(nokta.telefon)}</div>` : ''}
           ${nokta.konum.hizKmh !== undefined ? `<div>Hız: <strong>${nokta.konum.hizKmh} km/s</strong></div>` : ''}
@@ -611,9 +611,11 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${durumRozetSinifi(etkinDurum)}`}>
-                    {kuryeGorunumEtiketi(etkinDurum)}
-                  </span>
+                  {(!gpsKapali || aktifSiparis) && (
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${durumRozetSinifi(etkinDurum)}`}>
+                      {kuryeGorunumEtiketi(etkinDurum)}
+                    </span>
+                  )}
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                       gpsKapali
@@ -766,9 +768,11 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <strong className="text-white truncate">{konum.kuryeAdi}</strong>
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${durumRozetSinifi(etkinDurum)}`}>
-                    {kuryeGorunumEtiketi(etkinDurum)}
-                  </span>
+                  {(!gpsKapali || aktifSiparis) && (
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${durumRozetSinifi(etkinDurum)}`}>
+                      {kuryeGorunumEtiketi(etkinDurum)}
+                    </span>
+                  )}
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                       gpsKapali

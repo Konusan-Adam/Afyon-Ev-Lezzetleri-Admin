@@ -2,7 +2,9 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { Bike, Phone, Award, Wallet, Plus, Trash2, Edit3, CheckCircle2, Clock, Building, CreditCard, Search, MapPin, Radio } from 'lucide-react';
 import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHakedisTalepleri';
 import { useCanliHakedisHareketleri } from '@/src/MalzemeCekmeceleri/Finans/useCanliHakedisHareketleri';
-import { hareketlerdenBakiyeHesapla } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriTipleri';
+import { hareketSiparisAnahtarlari } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriTipleri';
+import { kuryeCuzdanOzetiHesapla } from '@/src/MalzemeCekmeceleri/Finans/hakedisBakiyeYardimcisi';
+import { tumSiparisleriCanliDinle } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { useCanliKuryeKonumlari } from '@/src/MalzemeCekmeceleri/Kurye/useCanliKuryeKonumlari';
 import {
   gercekKuryeDurumuHesapla,
@@ -31,11 +33,13 @@ interface YonetimKuryelerProps {
 
 export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendirme }) => {
   const { talepler, talepDurumGuncelle } = useCanliHakedisTalepleri();
-  const { tumHareketler } = useCanliHakedisHareketleri(undefined, 'kurye');
+  const { tumHareketler, tabanKuryeUcreti } = useCanliHakedisHareketleri(undefined, 'kurye');
   const { konumlar: canliKonumlar, canliSayisi, gpsKapaliSayisi, simdiMs } = useCanliKuryeKonumlari();
   const [altSekme, setAltSekme] = useState<'kuryeler' | 'canli_harita' | 'hakedisler'>('kuryeler');
   const [odakKuryeId, setOdakKuryeId] = useState<string | null>(null);
   const [kuryeler, setKuryeler] = useState<(TestKurye & { askida_mi?: boolean })[]>([]);
+  const [hamKuryeler, setHamKuryeler] = useState<any[]>([]);
+  const [tumSiparisler, setTumSiparisler] = useState<any[]>([]);
   const [normalSiparisler, setNormalSiparisler] = useState<any[]>([]);
   const [subeSiparisleri, setSubeSiparisleri] = useState<any[]>([]);
   const [topluSiparisler, setTopluSiparisler] = useState<any[]>([]);
@@ -55,8 +59,9 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
       return;
     }
     const durdurKurye = koleksiyonuCanliDinle<any>('kullanicilar', (tumKullanicilar) => {
-      const fbKuryeler: (TestKurye & { askida_mi?: boolean })[] = tumKullanicilar
-        .filter((k) => k.rol === 'kurye')
+      const hamListe = tumKullanicilar.filter((k) => k.rol === 'kurye');
+      setHamKuryeler(hamListe);
+      const fbKuryeler: (TestKurye & { askida_mi?: boolean })[] = hamListe
         .map((k) => ({
           id: k.id || k.kimlik,
           ad_soyad: k.ad_soyad || 'Kurye',
@@ -74,6 +79,7 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
         }));
       setKuryeler(fbKuryeler);
     });
+    const durdurTumSiparis = tumSiparisleriCanliDinle(setTumSiparisler, { subelerDahilMi: true });
     const durdurSiparis = koleksiyonuCanliDinle<any>('siparisler', (liste) => {
       setNormalSiparisler((liste || []).filter(siparisYoldaMi));
     });
@@ -85,11 +91,37 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
     });
     return () => {
       durdurKurye();
+      durdurTumSiparis();
       durdurSiparis();
       durdurSube();
       durdurToplu();
     };
   }, []);
+
+  const kuryeCuzdanHaritasi = useMemo(() => {
+    const kuryeDefterSiparisSeti = new Set(
+      tumHareketler
+        .filter((h) => h.rol === 'kurye' && h.hareket_tipi === 'siparis_hakedis')
+        .flatMap(hareketSiparisAnahtarlari)
+    );
+    const harita = new Map<string, ReturnType<typeof kuryeCuzdanOzetiHesapla>>();
+    for (const k of hamKuryeler) {
+      const kId = String(k.id || k.kimlik || '');
+      if (!kId) continue;
+      harita.set(
+        kId,
+        kuryeCuzdanOzetiHesapla({
+          kurye: k,
+          siparisler: tumSiparisler,
+          tekilHareketler: tumHareketler,
+          kuryeDefterSiparisSeti,
+          talepler,
+          tabanKuryeUcreti,
+        })
+      );
+    }
+    return harita;
+  }, [hamKuryeler, tumSiparisler, tumHareketler, talepler, tabanKuryeUcreti]);
 
   const aktifSiparisler = useMemo(
     () => [...normalSiparisler, ...subeSiparisleri, ...topluSiparisler],
@@ -330,7 +362,9 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
   };
 
   // Kurye hakediş talepleri
-  const kuryeTalepleri = talepler.filter(t => t.rol_tipi === 'kurye');
+  const kuryeTalepleri = talepler.filter(
+    (t) => t.rol_tipi === 'kurye' || (!t.mutfak_id && Boolean(t.kurye_id || (t as any).rol === 'kurye'))
+  );
 
   const toplamBekleyen = kuryeTalepleri
     .filter((t) => t.durum === 'beklemede')
@@ -460,9 +494,8 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
           {/* Kurye Kartları */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {filtrelenmisKuryeler.map((kurye) => {
-              const defter = hareketlerdenBakiyeHesapla(tumHareketler, kurye.id, 'kurye');
-              const toplamHakedis =
-                defter.hareketSayisi > 0 ? Math.round(defter.kalanBakiye) : Math.round(Number(kurye.bakiye || 0));
+              const cuzdan = kuryeCuzdanHaritasi.get(kurye.id);
+              const toplamHakedis = cuzdan ? cuzdan.cekilebilirBakiye : Math.round(Number(kurye.bakiye || 0));
               const askida = kurye.askida_mi;
               const konum = kuryeIcinKonumBul(canliKonumlar, kurye);
               const sinyal = konum ? sinyalDurumuHesapla(konum.zamanMs, simdiMs) : 'yok';

@@ -1,3 +1,21 @@
+import {
+  belgeIdTemizle,
+  hakedisHareketleriniTekillestir,
+  hareketIddenSiparisKoduCikar,
+  kayitKimligiEslesirMi,
+  kimlikAdaylariUret,
+} from './hakedisTekillestirme';
+
+export {
+  belgeIdTemizle,
+  hakedisHareketleriniTekillestir,
+  hareketIddenSiparisKoduCikar,
+  hareketSiparisAnahtarlari,
+  kayitKimligiEslesirMi,
+  kimlikAdaylariUret,
+  telefonNormallestir,
+} from './hakedisTekillestirme';
+
 export type HakedisHareketTipi = 'siparis_hakedis' | 'odeme_cikisi' | 'iptal_kesintisi';
 export type HakedisHareketYon = 'giris' | 'cikis';
 export type HakedisRolTipi = 'mutfak' | 'kurye';
@@ -20,20 +38,24 @@ export interface HakedisHareketi {
   olusturma_tarihi: string;
 }
 
-export const belgeIdTemizle = (deger: string): string =>
-  String(deger || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 96);
+function sonluSayi(deger: unknown): number | undefined {
+  if (deger === undefined || deger === null || deger === '') return undefined;
+  const sayi = Number(deger);
+  return Number.isFinite(sayi) ? sayi : undefined;
+}
 
 export const siparisKuryeUcretiBul = (siparis: any, tabanUcret = 70): number => {
-  const kayitli = Number(
-    siparis?.kurye_payi ||
-      siparis?.kuryePayi ||
-      siparis?.kurye_hakedis ||
-      siparis?.kurye_ucreti ||
-      siparis?.teslimat_ucreti ||
-      siparis?.teslimatUcreti ||
-      0
-  );
-  return kayitli > 0 ? Number(kayitli.toFixed(2)) : Number(tabanUcret || 70);
+  const acikKurye =
+    sonluSayi(siparis?.kurye_payi) ??
+    sonluSayi(siparis?.kuryePayi) ??
+    sonluSayi(siparis?.kurye_hakedis) ??
+    sonluSayi(siparis?.kurye_ucreti);
+  const teslimat = sonluSayi(siparis?.teslimat_ucreti) ?? sonluSayi(siparis?.teslimatUcreti);
+
+  if (acikKurye !== undefined && acikKurye > 0) return Number(acikKurye.toFixed(2));
+  if (teslimat !== undefined && teslimat > 0) return Number(teslimat.toFixed(2));
+  if (acikKurye === 0 || teslimat === 0) return 0;
+  return Number(tabanUcret || 70);
 };
 
 export function hakedisKaydiSiparisIcinVarMi(
@@ -53,19 +75,16 @@ export function hakedisKaydiSiparisIcinVarMi(
       return true;
     }
   }
-  if (siparisId && siparisSeti.has(siparisId)) return true;
-  if (siparisKodu && siparisSeti.has(siparisKodu)) return true;
+  const sId = String(siparisId || '').trim().toLowerCase();
+  const sKod = String(siparisKodu || '').trim().toLowerCase();
+  const temizKod = sKod ? belgeIdTemizle(sKod).toLowerCase() : '';
+  const temizHam = temizId.toLowerCase();
+  const temizSet = new Set(Array.from(siparisSeti).filter(Boolean).map((x) => String(x).trim().toLowerCase()));
+  if (sId && temizSet.has(sId)) return true;
+  if (sKod && temizSet.has(sKod)) return true;
+  if (temizKod && temizSet.has(temizKod)) return true;
+  if (temizHam && temizSet.has(temizHam)) return true;
   return false;
-}
-
-function hareketIddenSiparisKoduCikar(id: string): string | undefined {
-  const onekler = ['hakedis_mutfak_', 'hakedis_kurye_', 'hak_mutfak_', 'hak_kurye_'];
-  for (const onek of onekler) {
-    if (id.startsWith(onek) && id.length > onek.length) {
-      return id.slice(onek.length);
-    }
-  }
-  return undefined;
 }
 
 export const hakedisHareketiNormalizeEt = (ham: any): HakedisHareketi => {
@@ -76,16 +95,19 @@ export const hakedisHareketiNormalizeEt = (ham: any): HakedisHareketi => {
       ? (hamRol as HakedisRolTipi)
       : hamRol === 'sube'
       ? 'mutfak'
-      : hamId.startsWith('hakedis_kurye_') || hamId.startsWith('hak_kurye_')
+      : hamId.startsWith('hakedis_kurye_') || hamId.startsWith('hak_kurye_') || hamId.startsWith('hak_iptal_kurye_')
       ? 'kurye'
       : ham?.kurye_id && !ham?.mutfak_id && !ham?.sube_id
       ? 'kurye'
       : 'mutfak';
 
   const hamTip = String(ham?.hareket_tipi || ham?.islem_turu || ham?.tip || '').toLowerCase();
+  const hamNetSayi = Number(ham?.net_tutar ?? ham?.net_hakedis ?? ham?.tutar ?? 0);
+  const negatifMi = Number.isFinite(hamNetSayi) && hamNetSayi < 0;
+
   const hareketTipi: HakedisHareketTipi = hamTip.includes('odeme')
     ? 'odeme_cikisi'
-    : hamTip.includes('iptal') || hamTip.includes('kesinti')
+    : hamTip.includes('iptal') || hamTip.includes('kesinti') || negatifMi
     ? 'iptal_kesintisi'
     : 'siparis_hakedis';
 
@@ -96,36 +118,42 @@ export const hakedisHareketiNormalizeEt = (ham: any): HakedisHareketi => {
       ? 'giris'
       : 'cikis';
 
+  const hamKomisyon = Math.max(0, Number(ham?.komisyon_tutari || 0));
+  const platformBedeli = Math.max(0, Number(ham?.platform_bedeli || 0));
+  const toplamKomisyon = Number((hamKomisyon + platformBedeli).toFixed(2));
+  const acikNet = ham?.net_tutar ?? ham?.net_hakedis;
+
   const toplamTutar = Number(ham?.toplam_tutar || ham?.toplamTutar || 0);
   const teslimatUcreti = Math.max(0, Number(ham?.teslimat_ucreti || ham?.teslimatUcreti || 0));
   const hesaplananUrunTutari = toplamTutar > 0 ? Math.max(0, toplamTutar - teslimatUcreti) : 0;
 
-  const brutTutar = Math.max(
+  const acikBrut = sonluSayi(ham?.brut_tutar) ?? sonluSayi(ham?.urun_tutari) ?? sonluSayi(ham?.ara_toplam);
+  const hamTutarMutlak = Math.abs(Number(ham?.tutar ?? 0)) || 0;
+
+  const netTutar = Math.max(
     0,
-    Number(
-      ham?.brut_tutar ??
-        ham?.urun_tutari ??
-        ham?.ara_toplam ??
-        (hesaplananUrunTutari > 0 ? hesaplananUrunTutari : ham?.tutar ?? 0)
+    Math.abs(
+      Number(
+        acikNet !== undefined && acikNet !== null
+          ? acikNet
+          : ham?.tutar !== undefined && ham?.tutar !== null
+          ? ham.tutar
+          : yon === 'giris' && (acikBrut || hesaplananUrunTutari) > 0
+          ? Math.max(0, (acikBrut ?? hesaplananUrunTutari) - toplamKomisyon)
+          : 0
+      )
     )
   );
 
-  const hamKomisyon = Number(ham?.komisyon_tutari || 0);
-  const platformBedeli = Number(ham?.platform_bedeli || 0);
-  const toplamKomisyon = Number((hamKomisyon + platformBedeli).toFixed(2));
-  const acikNet = ham?.net_tutar ?? ham?.net_hakedis;
-  // Kurye uygulaması tutar alanında zaten net tutarı (kuryePayi veya netHakedis) gönderiyor; tekrar komisyon düşme!
-  const netTutar = Math.max(
+  const brutTutar = Math.max(
     0,
-    Number(
-      acikNet !== undefined && acikNet !== null
-        ? acikNet
-        : ham?.tutar !== undefined && ham?.tutar !== null
-        ? ham.tutar
-        : yon === 'giris' && brutTutar > 0
-        ? Math.max(0, brutTutar - toplamKomisyon)
-        : 0
-    )
+    acikBrut !== undefined
+      ? acikBrut
+      : hesaplananUrunTutari > 0
+      ? hesaplananUrunTutari
+      : rol === 'mutfak' && yon === 'giris' && netTutar > 0 && toplamKomisyon > 0
+      ? Number((netTutar + toplamKomisyon).toFixed(2))
+      : hamTutarMutlak || netTutar
   );
 
   const cikarilanSiparisId = ham?.siparis_id || hareketIddenSiparisKoduCikar(hamId);
@@ -172,16 +200,22 @@ export interface DefterBakiyeOzeti {
 
 export const hareketlerdenBakiyeHesapla = (
   hareketler: HakedisHareketi[],
-  aliciId?: string,
+  aliciKimlikleri?: string | string[],
   rol?: HakedisRolTipi
 ): DefterBakiyeOzeti => {
-  const ilgili = (hareketler || [])
-    .map(hakedisHareketiNormalizeEt)
-    .filter((h) => {
-      const idEslesir = !aliciId || h.alici_id === aliciId;
-      const rolEslesir = !rol || h.rol === rol;
-      return idEslesir && rolEslesir;
-    });
+  const adaylar = Array.isArray(aliciKimlikleri)
+    ? aliciKimlikleri.filter(Boolean)
+    : aliciKimlikleri
+    ? [aliciKimlikleri]
+    : [];
+  const tekilHareketler = hakedisHareketleriniTekillestir((hareketler || []).map(hakedisHareketiNormalizeEt));
+
+  const ilgili = tekilHareketler.filter((h) => {
+    const rolEslesir = !rol || h.rol === rol;
+    if (!rolEslesir) return false;
+    if (adaylar.length === 0) return true;
+    return kayitKimligiEslesirMi(adaylar, [h.alici_id, (h as any).kurye_id, (h as any).mutfak_id]);
+  });
 
   const toplamGiris = ilgili
     .filter((h) => h.yon === 'giris')
@@ -204,6 +238,6 @@ export const hareketlerdenBakiyeHesapla = (
     netHakEdilen,
     odenenCikis: Number(odenenCikis.toFixed(2)),
     kalanBakiye,
-    hareketSayisi: ilgili.length
+    hareketSayisi: ilgili.length,
   };
 };
