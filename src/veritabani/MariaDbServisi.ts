@@ -12,6 +12,7 @@ export const CANLI_YOKLAMA_KOLEKSIYONLARI = new Set<string>([
   'sube_siparisleri',
   'kacirilan_siparisler',
   'kurye_konumlari',
+  'kullanicilar',
   'ortak_sepetler',
   'ortak_sepet_elemanlari',
   'ortak_sepet_katilimcilari',
@@ -598,6 +599,7 @@ interface MariaDinleyiciHavuzuKaydi {
 
 const CANLI_POLLING_ARALIGI_MS = 3_500;
 const KURYE_KONUM_POLLING_ARALIGI_MS = 5_000;
+const KULLANICI_POLLING_ARALIGI_MS = 8_000;
 const ORTA_POLLING_ARALIGI_MS = 12_000;
 const ARKA_PLAN_AKTIF_ARALIK_MS = 12_000;
 const SABIT_POLLING_ARALIGI_MS = 60_000;
@@ -610,6 +612,7 @@ const mariaDinleyiciHavuzu = new Map<string, MariaDinleyiciHavuzuKaydi>();
 function yoklamaAraligiGetir(koleksiyonAdi: string): number {
   if (aktifSiparisKoleksiyonuMu(koleksiyonAdi)) return CANLI_POLLING_ARALIGI_MS;
   if (koleksiyonAdi === 'kurye_konumlari') return KURYE_KONUM_POLLING_ARALIGI_MS;
+  if (koleksiyonAdi === 'kullanicilar') return KULLANICI_POLLING_ARALIGI_MS;
   if (canliYoklamaKoleksiyonuMu(koleksiyonAdi)) return ORTA_POLLING_ARALIGI_MS;
   return SABIT_POLLING_ARALIGI_MS;
 }

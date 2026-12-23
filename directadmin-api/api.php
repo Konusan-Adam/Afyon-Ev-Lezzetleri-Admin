@@ -1150,7 +1150,7 @@ try {
             while ($satir = $stmt->fetch(PDO::FETCH_ASSOC)) {
                 $liste[] = satirCoz($satir);
             }
-            yanitVer(["durum" => "basarili", "degisiklik_var" => true, "sunucu_zamani" => $imza, "veriler" => $liste]);
+            yanitVer(["durum" => "basarili", "degisiklik_var" => true, "tam_liste" => true, "sunucu_zamani" => $imza, "veriler" => $liste]);
         }
 
         $tablo = ($koleksiyon === 'sube_siparisleri') ? 'sube_siparisleri' : 'siparisler';
@@ -1215,6 +1215,7 @@ try {
         yanitVer([
             "durum" => "basarili",
             "degisiklik_var" => true,
+            "tam_liste" => true,
             "sunucu_zamani" => $yeniImza,
             "veriler" => $liste
         ]);

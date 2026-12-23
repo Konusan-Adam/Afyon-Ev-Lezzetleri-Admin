@@ -386,7 +386,7 @@ export function kuryeAktifSiparisiBul(
   if (yoldakiEslesen) return yoldakiEslesen;
 
   const konumSiparisId = String(konum?.siparisId ?? '').trim();
-  if (konumSiparisId) {
+  if (konumSiparisId && !konum?.tamamlandiMi) {
     return siparisler.find((s) => {
       if (!siparisYoldaMi(s)) return false;
       const sId = String(s.id ?? s.siparis_kodu ?? s.siparisKodu ?? s.talep_kodu ?? '').trim();
