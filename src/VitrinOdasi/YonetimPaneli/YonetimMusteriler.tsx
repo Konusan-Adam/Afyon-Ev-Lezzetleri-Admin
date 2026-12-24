@@ -7,6 +7,8 @@ import {
   belgeKaydet,
   belgeSil,
 } from '@/src/veritabani/VeritabaniServisi';
+import { hosgeldinEpostasiGonder } from '@/src/MalzemeCekmeceleri/Eposta/epostaServisi';
+import { epostaGecerliMi } from '@/src/MalzemeCekmeceleri/Eposta/epostaTipleri';
 
 type MusteriKaydi = TestMusteri & { askida_mi?: boolean };
 
@@ -54,6 +56,10 @@ export const YonetimMusteriler: React.FC = () => {
   const musteriEkle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!adSoyad.trim() || !telefon.trim() || islemSuruyor) return;
+    if (!epostaGecerliMi(eposta)) {
+      setIslemHatasi('Lütfen geçerli bir e-posta adresi giriniz (zorunludur).');
+      return;
+    }
 
     setIslemHatasi(null);
     setIslemSuruyor(true);
@@ -93,6 +99,11 @@ export const YonetimMusteriler: React.FC = () => {
         }
       }
 
+      void hosgeldinEpostasiGonder({
+        aliciEposta: yeniMusteri.eposta,
+        adSoyad: yeniMusteri.ad_soyad,
+        rolEtiketi: 'Müşteri',
+      });
       setMusteriler((onceki) => [yeniMusteri, ...onceki]);
       setAdSoyad('');
       setTelefon('');
@@ -375,9 +386,10 @@ export const YonetimMusteriler: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="text-gray-400 block mb-1">E-posta</label>
+                <label className="text-gray-400 block mb-1">E-posta *</label>
                 <input
                   type="email"
+                  required
                   placeholder="ornek@eposta.com"
                   value={eposta}
                   onChange={(e) => setEposta(e.target.value)}

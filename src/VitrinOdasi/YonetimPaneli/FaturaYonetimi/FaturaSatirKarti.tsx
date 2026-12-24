@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
-import { Printer, Edit3, Ban, Trash2 } from 'lucide-react';
+import { Printer, Mail, Edit3, Ban, Trash2 } from 'lucide-react';
 import { FaturaKaydi, FATURA_TIP_META, faturaYonuGetir } from './faturaVeritabani';
 
 interface SatirProps {
   fatura: FaturaKaydi;
   onGoruntule: (f: FaturaKaydi) => void;
+  onEpostaGonder: (f: FaturaKaydi) => void;
   onDuzenle: (f: FaturaKaydi) => void;
   onIptalEt: (id: string) => void;
   onSil: (id: string) => void;
 }
 
 export const FaturaSatirKarti: React.FC<SatirProps> = ({
-  fatura, onGoruntule, onDuzenle, onIptalEt, onSil
+  fatura, onGoruntule, onEpostaGonder, onDuzenle, onIptalEt, onSil
 }) => {
   const [silmeOnay, setSilmeOnay] = useState(false);
   const [iptalOnay, setIptalOnay] = useState(false);
@@ -48,6 +49,9 @@ export const FaturaSatirKarti: React.FC<SatirProps> = ({
           {fatura.toplu_parti_no && (
             <span className="px-2 py-0.5 rounded bg-blue-950 text-blue-300 font-mono text-[10px]">Parti: {fatura.toplu_parti_no}</span>
           )}
+          {fatura.eposta_gonderildi_mi && (
+            <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/60 text-[10px] font-bold">Mail Gönderildi</span>
+          )}
           <span className="text-gray-400 text-[11px]">• {fatura.tarih}</span>
         </div>
 
@@ -75,6 +79,10 @@ export const FaturaSatirKarti: React.FC<SatirProps> = ({
         <button type="button" onClick={() => onGoruntule(fatura)} title="Görüntüle / Yazdır"
           className="px-2.5 py-2 rounded-xl bg-purple-950/80 hover:bg-purple-800 border border-purple-700 text-purple-200 font-bold flex items-center gap-1 cursor-pointer">
           <Printer className="w-3.5 h-3.5 text-amber-400" /><span>Yazdır</span>
+        </button>
+        <button type="button" onClick={() => onEpostaGonder(fatura)} title="E-posta Gönder"
+          className="px-2.5 py-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-800 border border-emerald-700 text-emerald-200 font-bold flex items-center gap-1 cursor-pointer">
+          <Mail className="w-3.5 h-3.5 text-emerald-400" /><span>E-posta</span>
         </button>
         <button type="button" onClick={() => onDuzenle(fatura)} title="Düzenle"
           className="p-2 rounded-xl bg-blue-950/60 hover:bg-blue-900 border border-blue-800 text-blue-300 cursor-pointer">

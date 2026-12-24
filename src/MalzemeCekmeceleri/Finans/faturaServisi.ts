@@ -46,6 +46,11 @@ export interface FaturaKaydi {
   kaynak_hakedis_id?: string;
   bagli_fatura_no?: string;
   toplu_parti_no?: string;
+  alici_eposta?: string;
+  alici_kullanici_id?: string;
+  alici_telefon?: string;
+  eposta_gonderildi_mi?: boolean;
+  son_eposta_tarihi?: string;
 }
 
 export const FATURA_TIP_META: Record<

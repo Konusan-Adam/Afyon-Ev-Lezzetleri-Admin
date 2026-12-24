@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Database, ShieldCheck, LayoutTemplate, Megaphone, CreditCard, Wallet, Smartphone, KeyRound } from 'lucide-react';
+import { Database, ShieldCheck, LayoutTemplate, Megaphone, CreditCard, Wallet, Smartphone, KeyRound, Mail } from 'lucide-react';
 import { YonetimYedeklemeMerkezi } from './YonetimYedeklemeMerkezi';
 import { SuperAdminHukukPaneli } from '../Bilesenler/HukukVeSozlesmeler/SuperAdminHukukPaneli';
 import { YonetimFooter } from './YonetimFooter';
@@ -8,9 +8,10 @@ import { YonetimPaytrAyarlari } from './YonetimPaytrAyarlari';
 import { YonetimOdemeSecenekleri } from './YonetimOdemeSecenekleri';
 import { MobilApkVeZilMerkezi } from '../Bilesenler/Android/MobilApkVeZilMerkezi';
 import { GuvenlikYonetimKarti } from './GuvenlikYonetimKarti';
+import { YonetimSmtpAyarlari } from './YonetimSmtpAyarlari';
 
 export const YonetimSistemBirlesik: React.FC = () => {
-  const [sekme, setSekme] = useState<'yedek' | 'guvenlik' | 'odeme_secenekleri' | 'paytr' | 'reklam' | 'hukuk' | 'footer' | 'apk_zil'>('yedek');
+  const [sekme, setSekme] = useState<'yedek' | 'guvenlik' | 'eposta' | 'odeme_secenekleri' | 'paytr' | 'reklam' | 'hukuk' | 'footer' | 'apk_zil'>('yedek');
 
   return (
     <div className="space-y-4">
@@ -22,6 +23,10 @@ export const YonetimSistemBirlesik: React.FC = () => {
         <button type="button" onClick={() => setSekme('guvenlik')}
           className={`px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer ${sekme === 'guvenlik' ? 'bg-amber-500 text-purple-950 font-black' : 'text-gray-400 hover:text-white'}`}>
           <KeyRound className="w-3.5 h-3.5" /><span>Güvenlik & OTP</span>
+        </button>
+        <button type="button" onClick={() => setSekme('eposta')}
+          className={`px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer ${sekme === 'eposta' ? 'bg-amber-500 text-purple-950 font-black' : 'text-gray-400 hover:text-white'}`}>
+          <Mail className="w-3.5 h-3.5" /><span>E-posta (SMTP)</span>
         </button>
         <button type="button" onClick={() => setSekme('apk_zil')}
           className={`px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer ${sekme === 'apk_zil' ? 'bg-amber-500 text-purple-950 font-black' : 'text-gray-400 hover:text-white'}`}>
@@ -50,6 +55,7 @@ export const YonetimSistemBirlesik: React.FC = () => {
       </div>
       {sekme === 'yedek' && <YonetimYedeklemeMerkezi />}
       {sekme === 'guvenlik' && <GuvenlikYonetimKarti />}
+      {sekme === 'eposta' && <YonetimSmtpAyarlari />}
       {sekme === 'apk_zil' && <MobilApkVeZilMerkezi />}
       {sekme === 'odeme_secenekleri' && <YonetimOdemeSecenekleri />}
       {sekme === 'paytr' && <YonetimPaytrAyarlari />}

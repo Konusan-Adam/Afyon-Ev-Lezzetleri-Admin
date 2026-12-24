@@ -15,6 +15,7 @@ export interface FaturaFormVeri {
   teslimat_tutari: string;
   kdv_orani: string;
   stopaj_orani: string;
+  alici_eposta: string;
   aciklama: string;
 }
 
@@ -110,10 +111,14 @@ export const FaturaFormGirdileri: React.FC<GirdiProps> = ({ form, guncelle, tipD
       </div>
     </div>
 
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
       <div>
         <label className="text-gray-400 block mb-1">Vergi Dairesi</label>
         <input type="text" value={form.vergi_dairesi} onChange={e => guncelle('vergi_dairesi', e.target.value)} className={girdiSinif} />
+      </div>
+      <div>
+        <label className="text-gray-400 block mb-1">Alıcı E-posta (Opsiyonel)</label>
+        <input type="email" value={form.alici_eposta} onChange={e => guncelle('alici_eposta', e.target.value)} placeholder="ornek@alanadi.com" className={girdiSinif} />
       </div>
       <div>
         <label className="text-gray-400 block mb-1">Açıklama</label>

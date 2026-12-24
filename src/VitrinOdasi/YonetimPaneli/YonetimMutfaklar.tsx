@@ -32,6 +32,11 @@ import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
 import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/VeritabaniServisi';
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';
+import {
+  hesapOnayEpostasiGonder,
+  hosgeldinEpostasiGonder,
+} from '@/src/MalzemeCekmeceleri/Eposta/epostaServisi';
+import { epostaGecerliMi } from '@/src/MalzemeCekmeceleri/Eposta/epostaTipleri';
 
 export interface MutfakYonlendirmeBilgisi {
   altSekme: 'ev_mutfaklari' | 'ticari_mutfaklar' | 'mutfak_afisleri' | 'hakedisler_odemeler';
@@ -131,6 +136,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
 
   // Yeni Mutfak Form State
   const [yeniAd, setYeniAd] = useState('');
+  const [yeniEposta, setYeniEposta] = useState('');
   const [yeniAciklama, setYeniAciklama] = useState('');
   const [yeniAdres, setYeniAdres] = useState('Afyon Merkez');
   const [yeniMinTutar, setYeniMinTutar] = useState('150');
@@ -138,11 +144,13 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
 
   const mutfakEkle = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!yeniAd) return;
+    if (!yeniAd || !epostaGecerliMi(yeniEposta)) return;
+    const temizEposta = yeniEposta.trim().toLowerCase();
 
-    const yeni: Mutfak & { tip?: string; askida_mi?: boolean } = {
+    const yeni: Mutfak & { tip?: string; askida_mi?: boolean; eposta?: string } = {
       id: `m-${Date.now()}`,
       ad: `${yeniAd} (${yeniTip === 'ticari' ? 'Ticari İşletme / Belgeli Mutfak' : 'Şube Altı Üretici / Şef'})`,
+      eposta: temizEposta,
       aciklama: yeniAciklama || (yeniTip === 'ticari' ? 'Afyonkarahisar tescilli ticari mutfak lezzetleri' : 'Geleneksel Afyon ev lezzetleri'),
       adres: yeniAdres,
       min_siparis_tutari: parseFloat(yeniMinTutar) || 150,
@@ -163,6 +171,7 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
           kimlik: yeni.id,
           ad_soyad: yeni.ad,
           telefon: '',
+          eposta: temizEposta,
           rol: yeniTip === 'ticari' ? 'ticari_restoran' : 'ev_mutfagi',
           isletme_adi: yeni.ad,
           onayli_mi: false
@@ -172,8 +181,15 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
       }
     }
 
+    void hosgeldinEpostasiGonder({
+      aliciEposta: temizEposta,
+      adSoyad: yeni.ad,
+      rolEtiketi: yeniTip === 'ticari' ? 'Ticari İşletme / Mutfak' : 'Ev Mutfağı',
+    });
+
     setMutfakListesi([yeni as Mutfak, ...mutfakListesi]);
     setYeniAd('');
+    setYeniEposta('');
     setYeniAciklama('');
     setYeniMutfakModalAcik(false);
   };
@@ -534,6 +550,18 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
         aksiyon: onayVer ? 'hesap_onaylandi' : 'hesap_reddedildi',
       },
     });
+    void hesapOnayEpostasiGonder({
+      aliciEposta: (hedefMutfak as any).eposta || undefined,
+      hedefId: mutfakId,
+      adSoyad: hedefMutfak.ad || 'Mutfak',
+      rolEtiketi: 'Mutfak',
+      onaylandiMi: sonOnayli,
+      aciklama: !onayVer
+        ? 'Başvurunuz veya mutfak onayınız yönetim tarafından reddedildi.'
+        : !tumBelgelerTam
+        ? 'Eksik yasal belgeleriniz onaylandığında mutfağınız vitrinde aktif olacaktır.'
+        : undefined,
+    });
   };
 
   const mutfakTipiBul = (m: Mutfak): 'ev' | 'ticari' => {
@@ -812,6 +840,17 @@ export const YonetimMutfaklar: React.FC<YonetimMutfaklarProps> = ({
                   placeholder="Örn: Hatice Teyze Mantı Evi"
                   value={yeniAd}
                   onChange={(e) => setYeniAd(e.target.value)}
+                  className="w-full bg-[#130713] border border-purple-800/60 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
+                />
+              </div>
+              <div>
+                <label className="text-gray-400 block mb-1">E-posta Adresi *</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="ornek@eposta.com"
+                  value={yeniEposta}
+                  onChange={(e) => setYeniEposta(e.target.value)}
                   className="w-full bg-[#130713] border border-purple-800/60 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
                 />
               </div>

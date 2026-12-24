@@ -3,6 +3,7 @@ import { X, UserCheck, ShieldCheck, Trash2, AlertCircle, Store } from 'lucide-re
 import { GelAlSubesi } from '@/src/veritabani/VeriTipleri';
 import { subeyeMudurAta, subedenMudurKaldir, subeMudurKullanicisiGetir } from '@/src/MalzemeCekmeceleri/Sube/subeYetkiliServisi';
 import { SubeMudurFormGirdileri } from './SubeMudurFormGirdileri';
+import { epostaGecerliMi } from '@/src/MalzemeCekmeceleri/Eposta/epostaTipleri';
 
 interface MudurModaliProps {
   sube: GelAlSubesi;
@@ -28,6 +29,7 @@ export const SubeMudurAtamaModali: React.FC<MudurModaliProps> = ({
 
   const [adSoyad, setAdSoyad] = useState(aktifSube?.yetkili_adi || '');
   const [telefon, setTelefon] = useState(aktifSube?.yetkili_telefon || '');
+  const [eposta, setEposta] = useState(aktifSube?.yetkili_eposta || aktifSube?.eposta || '');
   const [sifre, setSifre] = useState('');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [silmeOnayModu, setSilmeOnayModu] = useState(false);
@@ -36,10 +38,12 @@ export const SubeMudurAtamaModali: React.FC<MudurModaliProps> = ({
   useEffect(() => {
     setAdSoyad(aktifSube?.yetkili_adi || '');
     setTelefon(aktifSube?.yetkili_telefon || '');
+    setEposta(aktifSube?.yetkili_eposta || aktifSube?.eposta || '');
     setSifre('');
     if (aktifSube?.yetkili_telefon) {
       subeMudurKullanicisiGetir(aktifSube.yetkili_telefon).then((k) => {
         if (k?.sifre) setSifre(k.sifre);
+        if (k?.eposta) setEposta(k.eposta);
       });
     }
   }, [secilenSubeId, aktifSube?.yetkili_telefon]);
@@ -52,8 +56,8 @@ export const SubeMudurAtamaModali: React.FC<MudurModaliProps> = ({
       setHataMesaji('Geçerli bir şube seçilmelidir.');
       return;
     }
-    if (!adSoyad.trim() || !telefon.trim() || sifre.trim().length < 4) {
-      setHataMesaji('Ad soyad, geçerli telefon ve en az 4 karakterli şifre zorunludur.');
+    if (!adSoyad.trim() || !telefon.trim() || !epostaGecerliMi(eposta) || sifre.trim().length < 4) {
+      setHataMesaji('Ad soyad, geçerli telefon, geçerli e-posta ve en az 4 karakterli şifre zorunludur.');
       return;
     }
 
@@ -63,6 +67,7 @@ export const SubeMudurAtamaModali: React.FC<MudurModaliProps> = ({
       sube_adi: aktifSube?.ad,
       ad_soyad: adSoyad,
       telefon,
+      eposta: eposta.trim().toLowerCase(),
       sifre,
       eski_telefon: aktifSube?.yetkili_telefon
     });
@@ -138,9 +143,11 @@ export const SubeMudurAtamaModali: React.FC<MudurModaliProps> = ({
           <SubeMudurFormGirdileri
             adSoyad={adSoyad}
             telefon={telefon}
+            eposta={eposta}
             sifre={sifre}
             onAdChange={setAdSoyad}
             onTelefonChange={setTelefon}
+            onEpostaChange={setEposta}
             onSifreChange={setSifre}
           />
 

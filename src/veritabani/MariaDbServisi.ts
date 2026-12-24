@@ -10,6 +10,7 @@ export const AKTIF_SIPARIS_KOLEKSIYONLARI = new Set<string>([
 export const CANLI_YOKLAMA_KOLEKSIYONLARI = new Set<string>([
   'siparisler',
   'sube_siparisleri',
+  'tamamlanan_siparisler',
   'kacirilan_siparisler',
   'kurye_konumlari',
   'kullanicilar',
@@ -311,7 +312,7 @@ export async function mariaDbAktifSiparisleriGetir<T = Record<string, any>>(
           ? json.son_zaman
           : undefined;
       const degisiklikVar = json.degisiklik_var !== false;
-      const tamListe = degisiklikVar && (!istek.son_zaman || json.tam_liste === true);
+      const tamListe = degisiklikVar && json.tam_liste !== false;
       return {
         veriler: hamVeriler as T[],
         sunucuZamani,

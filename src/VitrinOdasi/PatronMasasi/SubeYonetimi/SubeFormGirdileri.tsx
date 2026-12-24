@@ -7,6 +7,8 @@ interface FormProps {
   setAdres: (v: string) => void;
   telefon: string;
   setTelefon: (v: string) => void;
+  eposta: string;
+  setEposta: (v: string) => void;
   acilisSaati: string;
   setAcilisSaati: (v: string) => void;
   kapanisSaati: string;
@@ -26,7 +28,7 @@ interface FormProps {
 }
 
 export const SubeFormGirdileri: React.FC<FormProps> = ({
-  ad, setAd, adres, setAdres, telefon, setTelefon,
+  ad, setAd, adres, setAdres, telefon, setTelefon, eposta, setEposta,
   acilisSaati, setAcilisSaati, kapanisSaati, setKapanisSaati,
   hijyenPuani, setHijyenPuani, enlem, setEnlem, boylam, setBoylam,
   aciklama, setAciklama, youtubeLink, setYoutubeLink, canliYayinAktif, setCanliYayinAktif
@@ -38,9 +40,14 @@ export const SubeFormGirdileri: React.FC<FormProps> = ({
         placeholder="Örn: Zafer Meydanı Gel-Al" className="w-full bg-[#120415] border border-purple-900/80 rounded-xl px-3 py-2 text-white" />
     </div>
     <div className="space-y-1">
-      <label className="text-gray-300 font-bold">Telefon (SIFIR E-Posta) *</label>
+      <label className="text-gray-300 font-bold">Telefon *</label>
       <input type="text" required value={telefon} onChange={e => setTelefon(e.target.value)}
         placeholder="0272 213 00 01" className="w-full bg-[#120415] border border-purple-900/80 rounded-xl px-3 py-2 text-white" />
+    </div>
+    <div className="sm:col-span-2 space-y-1">
+      <label className="text-gray-300 font-bold">Şube E-posta Adresi *</label>
+      <input type="email" required value={eposta} onChange={e => setEposta(e.target.value)}
+        placeholder="sube@afyonevlezzetleri.com.tr" className="w-full bg-[#120415] border border-purple-900/80 rounded-xl px-3 py-2 text-white" />
     </div>
     <div className="sm:col-span-2 space-y-1">
       <label className="text-gray-300 font-bold">Açık Adres *</label>

@@ -32,6 +32,7 @@ import {
   kuryeIcinKonumBul,
   saatFormatla,
   sinyalDurumuHesapla,
+  siparisAnahtariTemizle,
 } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
 
 interface KuryeHaritaBilgisi {
@@ -46,6 +47,7 @@ interface KuryeCanliHaritasiProps {
   kuryeler: KuryeHaritaBilgisi[];
   konumlar: IslenmisKuryeKonumu[];
   aktifSiparisler?: any[];
+  bitmisSiparisAnahtarlari?: Set<string>;
   simdiMs: number;
   odakKuryeId: string | null;
   onOdakSec: (kuryeId: string | null) => void;
@@ -160,10 +162,20 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
   kuryeler,
   konumlar,
   aktifSiparisler = [],
+  bitmisSiparisAnahtarlari,
   simdiMs,
   odakKuryeId,
   onOdakSec,
 }) => {
+  const yedekKonumSiparisKodu = useCallback(
+    (konum?: IslenmisKuryeKonumu): string | undefined => {
+      if (!konum || konum.tamamlandiMi || !konum.siparisId) return undefined;
+      const temiz = siparisAnahtariTemizle(konum.siparisId);
+      if (temiz && bitmisSiparisAnahtarlari?.has(temiz)) return undefined;
+      return konum.siparisId;
+    },
+    [bitmisSiparisAnahtarlari]
+  );
   const haritaKapsayiciRef = useRef<HTMLDivElement | null>(null);
   const haritaRef = useRef<L.Map | null>(null);
   const katmanRef = useRef<L.TileLayer | null>(null);
@@ -359,7 +371,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
           : '#059669';
       const gpsKapali = kuryeGpsKapaliMi(nokta.konum);
       const paketSinyalAlarmi = Boolean(aktifSiparis) && !gpsKapali && sinyal !== 'canli';
-      const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, nokta.konum.siparisId);
+      const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, yedekKonumSiparisKodu(nokta.konum));
       const secili = odakKuryeId === nokta.id;
       const latLng: [number, number] = [nokta.konum.enlem, nokta.konum.boylam];
       const uyariHtml = gpsKapali
@@ -426,7 +438,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
       );
       harita.fitBounds(sinirlar, { padding: [48, 48], maxZoom: 15 });
     }
-  }, [tumAktifNoktalar, aktifSiparisler, simdiMs, odakKuryeId, onOdakSec]);
+  }, [tumAktifNoktalar, aktifSiparisler, simdiMs, odakKuryeId, onOdakSec, yedekKonumSiparisKodu]);
 
   useEffect(() => {
     const harita = haritaRef.current;
@@ -582,7 +594,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
             sinyal,
             aktifSiparisVarMi: Boolean(aktifSiparis),
           });
-          const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, konum?.siparisId);
+          const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, yedekKonumSiparisKodu(konum));
           const secili = odakKuryeId === kurye.id;
           return (
             <div
@@ -750,7 +762,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
             sinyal,
             aktifSiparisVarMi: Boolean(aktifSiparis),
           });
-          const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, konum.siparisId);
+          const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, yedekKonumSiparisKodu(konum));
           return (
             <div
               key={konum.kayitId}

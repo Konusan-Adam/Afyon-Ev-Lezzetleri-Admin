@@ -4,6 +4,7 @@ import { KomisyonAyarTipi } from '@/src/veritabani/VeriTipleri';
 import { komisyonHesapla } from '@/src/MalzemeCekmeceleri/komisyonServisi';
 import { siparisUrunTutariBul, tumSiparisleriGetir } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { FaturaKaydi, yeniFaturaEkle, belgeNoUret } from './faturaServisi';
+import { faturaEpostasiHazirlaVeGonder } from './faturaEpostaYardimcisi';
 
 const SIRKET_UNVAN = 'Afyon Ev Lezzetleri A.Ş.';
 const SIRKET_VKN = '0123456789';
@@ -23,7 +24,8 @@ function ticariMutfakMi(s: any, kullanicilarMap: Map<string, any>): boolean {
 
 export async function hakedistenFaturaKes(
   talep: HakedisCekimTalebi,
-  partiNo?: string
+  partiNo?: string,
+  otomatikMailAt = true
 ): Promise<FaturaKaydi> {
   const kuryeMi = Boolean(talep.kurye_id || talep.rol_tipi === 'kurye');
   const tutar = Number(talep.tutar || 0);
@@ -52,9 +54,15 @@ export async function hakedistenFaturaKes(
       durum: 'onaylandi',
       aciklama: `Esnaf Kurye Hakediş Alış Faturası (${talep.iban})`,
       kaynak_hakedis_id: talep.id,
-      toplu_parti_no: partiNo || talep.toplu_parti_no
+      toplu_parti_no: partiNo || talep.toplu_parti_no,
+      alici_eposta: (talep as any).eposta || undefined,
+      alici_kullanici_id: talep.kurye_id || undefined,
+      alici_telefon: (talep as any).telefon || (talep as any).kurye_telefon || undefined,
     };
     await yeniFaturaEkle(fatura);
+    if (otomatikMailAt) {
+      void faturaEpostasiHazirlaVeGonder(fatura);
+    }
     return fatura;
   }
 
@@ -80,18 +88,25 @@ export async function hakedistenFaturaKes(
     olusturma_zamani: new Date().toISOString(),
     durum: 'onaylandi',
     aciklama: `Ev Aşçısı Ürün Alım Gider Pusulası (${talep.iban})`,
-    kaynak_hakedis_id: talep.id,
-    toplu_parti_no: partiNo || talep.toplu_parti_no
-  };
-  await yeniFaturaEkle(fatura);
-  return fatura;
-}
+      kaynak_hakedis_id: talep.id,
+      toplu_parti_no: partiNo || talep.toplu_parti_no,
+      alici_eposta: (talep as any).eposta || undefined,
+      alici_kullanici_id: talep.mutfak_id || undefined,
+      alici_telefon: (talep as any).telefon || undefined,
+    };
+    await yeniFaturaEkle(fatura);
+    if (otomatikMailAt) {
+      void faturaEpostasiHazirlaVeGonder(fatura);
+    }
+    return fatura;
+  }
 
 async function siparisBelgeleriniYaz(
   s: any,
   mevcutIdler: Set<string>,
   ayarlar: KomisyonAyarTipi[],
-  kullanicilarMap: Map<string, any>
+  kullanicilarMap: Map<string, any>,
+  otomatikMailAt = true
 ): Promise<number> {
   const hamId = s.id || s.siparis_kodu || s.siparisKodu;
   const tutar = Number(s.toplam_tutar || s.toplamTutar || s.tutar || 0);
@@ -113,7 +128,7 @@ async function siparisBelgeleriniYaz(
     const teslimatKdv = kdvIctenHesapla(teslimatTutari, 20);
     const toplamKdv = Number((yemekKdv + teslimatKdv).toFixed(2));
 
-    await yeniFaturaEkle({
+    const eArsivKayit: FaturaKaydi = {
       id: eArsivId,
       fatura_no: belgeNoUret('earSiv_fatura'),
       tip: 'earSiv_fatura',
@@ -127,7 +142,7 @@ async function siparisBelgeleriniYaz(
       yemek_kdv_tutari: yemekKdv,
       teslimat_tutari: teslimatTutari,
       teslimat_kdv_tutari: teslimatKdv,
-      kdv_orani: teslimatTutari > 0 ? 10 : 10,
+      kdv_orani: 10,
       kdv_tutari: toplamKdv,
       stopaj_orani: 0,
       stopaj_tutari: 0,
@@ -137,8 +152,15 @@ async function siparisBelgeleriniYaz(
       aciklama: teslimatTutari > 0
         ? `#${kod} E-Arşiv (Yemek %10 + Teslimat %20 KDV)`
         : `#${kod} teslim edilmiş sipariş E-Arşiv faturası`,
-      kaynak_siparis_id: String(hamId)
-    });
+      kaynak_siparis_id: String(hamId),
+      alici_eposta: s.musteri_eposta || s.eposta || kullanicilarMap.get(s.musteri_id)?.eposta || undefined,
+      alici_kullanici_id: s.musteri_id || undefined,
+      alici_telefon: s.musteri_telefon || s.telefon || kullanicilarMap.get(s.musteri_id)?.telefon || undefined,
+    };
+    await yeniFaturaEkle(eArsivKayit);
+    if (otomatikMailAt) {
+      void faturaEpostasiHazirlaVeGonder(eArsivKayit);
+    }
     mevcutIdler.add(eArsivId);
     mevcutIdler.add(eArsivAnahtar);
     eklenen++;
@@ -154,7 +176,7 @@ async function siparisBelgeleriniYaz(
     const hesaplanan = komisyonToplam > 0 ? komisyonToplam : Number((yemekTutari * 0.1).toFixed(2));
     if (hesaplanan > 0) {
       const kdvKom = kdvIctenHesapla(hesaplanan, 20);
-      await yeniFaturaEkle({
+      const komKayit: FaturaKaydi = {
         id: komId,
         fatura_no: belgeNoUret('komisyon_faturasi'),
         tip: 'komisyon_faturasi',
@@ -172,8 +194,15 @@ async function siparisBelgeleriniYaz(
         tarih,
         durum: 'onaylandi',
         aciklama: `#${kod} pazaryeri ticari mutfak komisyon faturası`,
-        kaynak_siparis_id: String(hamId)
-      });
+        kaynak_siparis_id: String(hamId),
+        alici_eposta: s.mutfak_eposta || kullanicilarMap.get(s.mutfak_id)?.eposta || undefined,
+        alici_kullanici_id: s.mutfak_id || undefined,
+        alici_telefon: s.mutfak_telefon || kullanicilarMap.get(s.mutfak_id)?.telefon || undefined,
+      };
+      await yeniFaturaEkle(komKayit);
+      if (otomatikMailAt) {
+        void faturaEpostasiHazirlaVeGonder(komKayit);
+      }
       mevcutIdler.add(komId);
       mevcutIdler.add(komAnahtar);
       eklenen++;
@@ -204,7 +233,7 @@ export async function siparistenIadeBelgesiKes(siparisId: string, gerekce: strin
     const kdvTutari = kaynakBelge?.kdv_tutari ?? kdvIctenHesapla(tutar, kdvOrani);
     const temizId = String(siparisId).replace(/[^a-zA-Z0-9_-]/g, '');
 
-    await yeniFaturaEkle({
+    const iadeKayit: FaturaKaydi = {
       id: `fat-iade-${temizId}`,
       fatura_no: belgeNoUret('iade_iptal'),
       tip: 'iade_iptal',
@@ -227,8 +256,13 @@ export async function siparistenIadeBelgesiKes(siparisId: string, gerekce: strin
       durum: 'onaylandi',
       aciklama: `İade/İptal: ${gerekce}${kaynakBelge ? ` (İlgili Belge: ${kaynakBelge.fatura_no})` : ''}`,
       kaynak_siparis_id: String(siparisId),
-      bagli_fatura_no: kaynakBelge?.fatura_no
-    });
+      bagli_fatura_no: kaynakBelge?.fatura_no,
+      alici_eposta: kaynakBelge?.alici_eposta || siparis?.musteri_eposta || undefined,
+      alici_kullanici_id: kaynakBelge?.alici_kullanici_id || siparis?.musteri_id || undefined,
+      alici_telefon: kaynakBelge?.alici_telefon || siparis?.musteri_telefon || undefined,
+    };
+    await yeniFaturaEkle(iadeKayit);
+    void faturaEpostasiHazirlaVeGonder(iadeKayit);
     return 1;
   } catch (err) {
     console.warn('İade/iptal belgesi kesme hatası:', err);
@@ -276,13 +310,13 @@ export async function siparisVeHakedistenOtomatikUret(
   for (const s of [...siparisler, ...subeSiparisleri]) {
     const tamamlandi = s.durum === 'teslim_edildi' || s.asama === 'teslim_edildi';
     if (tamamlandi) {
-      eklenenSayi += await siparisBelgeleriniYaz(s, mevcutIdler, ayarlar || [], kullanicilarMap);
+      eklenenSayi += await siparisBelgeleriniYaz(s, mevcutIdler, ayarlar || [], kullanicilarMap, false);
     }
   }
 
   for (const h of hakedisler) {
     if (h.durum === 'odendi' && !mevcutHakedisIdler.has(h.id)) {
-      await hakedistenFaturaKes(h);
+      await hakedistenFaturaKes(h, undefined, false);
       eklenenSayi++;
     }
   }

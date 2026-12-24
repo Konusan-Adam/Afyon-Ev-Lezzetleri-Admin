@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/fcm_gonder.php';
+require_once __DIR__ . '/smtp_gonder.php';
 
 date_default_timezone_set('Europe/Istanbul');
 try {
@@ -83,7 +84,9 @@ $TABLO_SUTUNLARI = [
     'toplu_siparis_paylari' => ['talep_id', 'talep_kodu', 'mutfak_id', 'mutfak_adi', 'alinan_miktar', 'birim_fiyat', 'toplam_hakedis', 'olcu_birimi', 'standart_onaylandi_mi', 'durum', 'olusturma_tarihi'],
     'sistem_bildirimleri' => ['baslik', 'mesaj', 'tur', 'oncelik', 'hedef_rol', 'hedef_id', 'gonderen_rol', 'gonderen_adi', 'tiklama_eylemi', 'hedef_url', 'fcm_gonderildi_mi', 'aktif_mi', 'bitis_tarihi', 'olusturma_tarihi'],
     'sistem_bildirim_okumalari' => ['bildirim_id', 'kullanici_id', 'okunma_tarihi'],
-    'urun_seo_kayitlari' => ['urun_id', 'mutfak_id', 'slug', 'seo_baslik', 'seo_aciklama', 'og_baslik', 'og_aciklama', 'og_gorsel', 'kanonik_url', 'anahtar_kelimeler', 'sss_json', 'aktif_mi', 'otomatik_durum', 'kilitli_mi', 'puan', 'son_bot_bildirim_tarihi']
+    'urun_seo_kayitlari' => ['urun_id', 'mutfak_id', 'slug', 'seo_baslik', 'seo_aciklama', 'og_baslik', 'og_aciklama', 'og_gorsel', 'kanonik_url', 'anahtar_kelimeler', 'sss_json', 'aktif_mi', 'otomatik_durum', 'kilitli_mi', 'puan', 'son_bot_bildirim_tarihi'],
+    'kuryeler' => ['ad_soyad', 'telefon', 'arac_tipi', 'plaka', 'ilce', 'onayli_mi', 'aktif_mi', 'musait_mi'],
+    'kurye_ayarlari' => []
 ];
 
 $HASSAS_KOLEKSIYONLAR = [
@@ -105,9 +108,10 @@ function yanitVer($veri, $kod = 200) {
     exit();
 }
 
-function arkaPlandaBildirimCalistir($yanitVeri, callable $islem) {
+function arkaPlandaBildirimCalistir($yanitVeri, callable $islem, $kod = 200) {
     $arkaPlanDestegi = function_exists('fastcgi_finish_request');
     if ($arkaPlanDestegi) {
+        http_response_code($kod);
         echo json_encode($yanitVeri, JSON_UNESCAPED_UNICODE);
         fastcgi_finish_request();
     }
@@ -116,7 +120,7 @@ function arkaPlandaBildirimCalistir($yanitVeri, callable $islem) {
     } catch (Throwable $e) {}
 
     if (!$arkaPlanDestegi) {
-        yanitVer($yanitVeri);
+        yanitVer($yanitVeri, $kod);
     }
     exit();
 }
@@ -316,9 +320,11 @@ function sunucuAnahtariGecerliMi($beklenen) {
 
 function degerEslesirMi($kayitDeger, $aranan) {
     if (is_bool($aranan)) {
-        return $kayitDeger === $aranan || ($aranan === true && ($kayitDeger === 1 || $kayitDeger === '1')) || ($aranan === false && ($kayitDeger === 0 || $kayitDeger === '0'));
+        return $kayitDeger === $aranan || ($aranan === true && ($kayitDeger === 1 || $kayitDeger === '1' || $kayitDeger === 'true')) || ($aranan === false && ($kayitDeger === 0 || $kayitDeger === '0' || $kayitDeger === 'false'));
     }
-    if (is_bool($kayitDeger)) return false;
+    if (is_bool($kayitDeger)) {
+        return ($kayitDeger === true && ($aranan === 1 || $aranan === '1' || $aranan === 'true')) || ($kayitDeger === false && ($aranan === 0 || $aranan === '0' || $aranan === 'false'));
+    }
     if ($kayitDeger === null) return $aranan === null;
     if (is_numeric($kayitDeger) && is_numeric($aranan)) {
         return (string)$kayitDeger === (string)$aranan;
@@ -333,8 +339,17 @@ function satirCoz($satir) {
         if (is_array($cozulen)) $veri = $cozulen;
     }
     foreach ($satir as $k => $v) {
-        if ($k === 'ek_veri' || $k === 'guncellenme_tarihi') continue;
-        if (!array_key_exists($k, $veri) && $v !== null) $veri[$k] = $v;
+        if ($k === 'ek_veri') continue;
+        if ($v === null) continue;
+        if ($k === 'guncellenme_tarihi') {
+            if (!array_key_exists($k, $veri) || $veri[$k] === null || $veri[$k] === '') {
+                $veri[$k] = $v;
+            }
+            continue;
+        }
+        if (!array_key_exists($k, $veri) || $veri[$k] === null || ($veri[$k] === '' && $v !== '')) {
+            $veri[$k] = $v;
+        }
     }
     $veri['id'] = $satir['id'];
     return $veri;
@@ -417,6 +432,9 @@ if ($belgeId === '' && $koleksiyon === 'canli_trafik') {
 $maks = isset($_GET['maks']) ? (int)$_GET['maks'] : (isset($govde['maks']) ? (int)$govde['maks'] : 300);
 if ($maks <= 0) $maks = 300;
 if ($maks > 1000) $maks = 1000;
+
+$ofset = isset($_GET['ofset']) ? (int)$_GET['ofset'] : (isset($govde['ofset']) ? (int)$govde['ofset'] : (isset($_GET['sayfa']) ? max(0, ((int)$_GET['sayfa'] - 1) * $maks) : (isset($govde['sayfa']) ? max(0, ((int)$govde['sayfa'] - 1) * $maks) : 0)));
+if ($ofset < 0) $ofset = 0;
 
 $yetkiliSunucuMu = sunucuAnahtariGecerliMi($API_GIZLI_ANAHTARI);
 
@@ -650,10 +668,15 @@ try {
         $koleksiyon = 'siparisler';
     }
 
+    if (in_array($islem, ['smtp_ayarlari_getir', 'smtp_ayarlari_kaydet', 'smtp_test_gonder', 'eposta_gonder'], true) && $koleksiyon === '') {
+        $koleksiyon = 'sistem_ayarlari';
+    }
+
+    if ($koleksiyon === 'kuryeler' && $KATI_GUVENLIK_MODU && !$yetkiliSunucuMu) {
+        yanitVer(["durum" => "hata", "mesaj" => "Bu tabloya erisim icin yetki anahtari gereklidir"], 403);
+    }
+
     if (in_array($koleksiyon, ['kuryeler', 'kurye_ayarlari'], true) && !fizikselTabloVarMi($pdo, $koleksiyon)) {
-        if ($koleksiyon === 'kuryeler' && $KATI_GUVENLIK_MODU && !$yetkiliSunucuMu) {
-            yanitVer(["durum" => "hata", "mesaj" => "Bu tabloya erisim icin yetki anahtari gereklidir"], 403);
-        }
         if ($islem === 'belge_getir') {
             yanitVer(["durum" => "basarili", "veri" => null]);
         }
@@ -689,8 +712,8 @@ try {
             yanitVer(["durum" => "hata", "mesaj" => "Bu islem icin yetki anahtari gereklidir"], 403);
         }
 
-        if ($islem === 'fcm_token_kaydet') {
-            yanitVer(["durum" => "hata", "mesaj" => "Yetkisiz yazma istegi"], 403);
+        if ($islem === 'fcm_token_kaydet' || in_array($islem, ['smtp_ayarlari_getir', 'smtp_ayarlari_kaydet', 'smtp_test_gonder', 'eposta_gonder'], true)) {
+            yanitVer(["durum" => "hata", "mesaj" => "Yetkisiz istek"], 403);
         }
 
         if ($islem === 'belge_kaydet' && in_array($koleksiyon, ['siparisler', 'sube_siparisleri'], true)) {
@@ -730,14 +753,100 @@ try {
         }
     }
 
+    if ($islem === 'smtp_ayarlari_getir') {
+        if (!$yetkiliSunucuMu) yanitVer(["durum" => "hata", "mesaj" => "Yetkisiz istek"], 403);
+        yanitVer(["durum" => "basarili", "ayarlar" => smtpAyarlariniMaskeliGetir($pdo)]);
+    }
+
+    if ($islem === 'smtp_ayarlari_kaydet') {
+        if (!$yetkiliSunucuMu) yanitVer(["durum" => "hata", "mesaj" => "Yetkisiz istek"], 403);
+        $mevcut = smtpAyarlariniGetir($pdo);
+        $yeniSunucu = trim((string)($govde['sunucu'] ?? $mevcut['sunucu']));
+        $yeniPort = max(1, min(65535, (int)($govde['port'] ?? $mevcut['port'] ?? 465)));
+        $yeniGuvenlik = strtolower(trim((string)($govde['guvenlik'] ?? $mevcut['guvenlik'] ?? 'ssl')));
+        if (!in_array($yeniGuvenlik, ['ssl', 'tls', 'yok'], true)) $yeniGuvenlik = 'ssl';
+        $yeniKullanici = trim((string)($govde['kullanici'] ?? $mevcut['kullanici']));
+        $yeniGonderenAdi = trim((string)($govde['gonderen_adi'] ?? ($mevcut['gonderen_adi'] ?: 'Afyon Ev Lezzetleri')));
+        $yeniGonderenEposta = trim((string)($govde['gonderen_eposta'] ?? $mevcut['gonderen_eposta']));
+        if ($yeniGonderenEposta === '') $yeniGonderenEposta = $yeniKullanici;
+        $yeniAktif = array_key_exists('aktif_mi', $govde) ? (bool)$govde['aktif_mi'] : (bool)$mevcut['aktif_mi'];
+        $girilenSifre = isset($govde['sifre']) ? (string)$govde['sifre'] : '';
+        $sonSifre = $girilenSifre !== '' ? $girilenSifre : $mevcut['sifre'];
+
+        if ($yeniGonderenEposta !== '' && !epostaGecerliMi($yeniGonderenEposta)) {
+            yanitVer(["durum" => "hata", "mesaj" => "Gönderen e-posta adresi geçersiz."], 400);
+        }
+
+        $kayit = [
+            'id' => 'smtp_ayarlari',
+            'aktif_mi' => $yeniAktif,
+            'sunucu' => $yeniSunucu,
+            'port' => $yeniPort,
+            'guvenlik' => $yeniGuvenlik,
+            'kullanici' => $yeniKullanici,
+            'sifre' => $sonSifre,
+            'gonderen_adi' => $yeniGonderenAdi,
+            'gonderen_eposta' => $yeniGonderenEposta,
+            'guncellenme_tarihi' => date('c'),
+        ];
+        tabloyaKaydet($pdo, 'sistem_ayarlari', 'smtp_ayarlari', $kayit, $TABLO_SUTUNLARI);
+        yanitVer([
+            "durum" => "basarili",
+            "mesaj" => "SMTP ayarları güvenle kaydedildi.",
+            "ayarlar" => smtpAyarlariniMaskeliGetir($pdo),
+        ]);
+    }
+
+    if ($islem === 'smtp_test_gonder') {
+        if (!$yetkiliSunucuMu) yanitVer(["durum" => "hata", "mesaj" => "Yetkisiz istek"], 403);
+        $alici = trim((string)($govde['alici_eposta'] ?? ''));
+        if (!epostaGecerliMi($alici)) {
+            yanitVer(["durum" => "hata", "mesaj" => "Geçerli bir test e-posta adresi giriniz."], 400);
+        }
+        $ayar = smtpAyarlariniGetir($pdo);
+        $sablon = sablonlaEpostaOlustur('test', ['gonderen_eposta' => $ayar['gonderen_eposta']]);
+        $sonuc = smtpEpostaGonder($pdo, $alici, $sablon['konu'], $sablon['html']);
+        if ($sonuc['basarili']) {
+            yanitVer(["durum" => "basarili", "mesaj" => "Test e-postası {$alici} adresine başarıyla gönderildi."]);
+        }
+        yanitVer(["durum" => "hata", "mesaj" => $sonuc['mesaj']], 502);
+    }
+
+    if ($islem === 'eposta_gonder') {
+        if (!$yetkiliSunucuMu) yanitVer(["durum" => "hata", "mesaj" => "Yetkisiz istek"], 403);
+        $sablonAdi = strtolower(trim((string)($govde['sablon'] ?? 'genel')));
+        $alici = trim((string)($govde['alici_eposta'] ?? ''));
+        $hedefId = trim((string)($govde['hedef_id'] ?? ''));
+        $telefon = trim((string)($govde['telefon'] ?? ''));
+        $aliciAdi = trim((string)($govde['alici_adi'] ?? ''));
+        $veri = isset($govde['veri']) && is_array($govde['veri']) ? $govde['veri'] : [];
+
+        if (!epostaGecerliMi($alici)) {
+            $alici = kullaniciEpostaBul($pdo, $hedefId, $telefon);
+        }
+        if (!epostaGecerliMi($alici)) {
+            yanitVer(["durum" => "hata", "mesaj" => "Alıcıya ait geçerli bir e-posta adresi bulunamadı."], 400);
+        }
+
+        $sablon = sablonlaEpostaOlustur($sablonAdi, $veri);
+        $sonuc = smtpEpostaGonder($pdo, $alici, $sablon['konu'], $sablon['html'], $aliciAdi);
+        if ($sonuc['basarili']) {
+            yanitVer(["durum" => "basarili", "mesaj" => "E-posta gönderildi."]);
+        }
+        yanitVer(["durum" => "hata", "mesaj" => $sonuc['mesaj']], 502);
+    }
+
     if ($islem === 'koleksiyon_getir') {
         $fizikselSutunlar = tabloFizikselSutunlariAl($pdo, $koleksiyon);
         $siraSutun = ($fizikselSutunlar === null || isset($fizikselSutunlar['guncellenme_tarihi'])) ? 'guncellenme_tarihi' : 'id';
-        $stmt = $pdo->prepare("SELECT * FROM `$koleksiyon` ORDER BY `$siraSutun` DESC LIMIT " . (int)$maks);
+        $stmt = $pdo->prepare("SELECT * FROM `$koleksiyon` ORDER BY `$siraSutun` DESC LIMIT " . (int)$maks . " OFFSET " . (int)$ofset);
         $stmt->execute();
         $liste = [];
         while ($satir = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $cozulen = satirCoz($satir);
+            if ($koleksiyon === 'sistem_ayarlari' && ($cozulen['id'] ?? '') === 'smtp_ayarlari') {
+                $cozulen = smtpAyarlariniMaskeliGetir($pdo);
+            }
             if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) {
                 continue;
             }
@@ -747,7 +856,7 @@ try {
     }
 
     if ($islem === 'sorgula') {
-        $alan = isset($govde['alan']) ? (string)$govde['alan'] : (isset($_GET['alan']) ? (string)$_GET['alan'] : '');
+        $alan = isset($govde['alan']) ? trim((string)$govde['alan']) : (isset($_GET['alan']) ? trim((string)$_GET['alan']) : '');
         $deger = array_key_exists('deger', $govde) ? $govde['deger'] : (isset($_GET['deger']) ? $_GET['deger'] : null);
         $degerler = isset($govde['degerler']) && is_array($govde['degerler']) ? $govde['degerler'] : null;
         $belgeIdleri = isset($govde['belge_idleri']) && is_array($govde['belge_idleri']) ? $govde['belge_idleri'] : null;
@@ -761,10 +870,17 @@ try {
             $liste = [];
             while ($satir = $stmt->fetch(PDO::FETCH_ASSOC)) {
                 $cozulen = satirCoz($satir);
+                if ($koleksiyon === 'sistem_ayarlari' && ($cozulen['id'] ?? '') === 'smtp_ayarlari') {
+                    $cozulen = smtpAyarlariniMaskeliGetir($pdo);
+                }
                 if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) continue;
                 $liste[] = $cozulen;
             }
             yanitVer(["durum" => "basarili", "veriler" => $liste]);
+        }
+
+        if ($alan === '') {
+            yanitVer(["durum" => "hata", "mesaj" => "Sorgu alani belirtilmedi"], 400);
         }
 
         $fizikselSutunlar = tabloFizikselSutunlariAl($pdo, $koleksiyon);
@@ -780,34 +896,88 @@ try {
             }));
             if (count($temizDegerler) === 0) yanitVer(["durum" => "basarili", "veriler" => []]);
             $yerTutucular = implode(',', array_fill(0, count($temizDegerler), '?'));
-            $stmt = $pdo->prepare("SELECT * FROM `$koleksiyon` WHERE `$sqlSutun` IN ($yerTutucular) ORDER BY `$siraSutun` DESC LIMIT " . (int)$maks);
+            $stmt = $pdo->prepare("SELECT * FROM `$koleksiyon` WHERE `$sqlSutun` IN ($yerTutucular) ORDER BY `$siraSutun` DESC LIMIT " . (int)$maks . " OFFSET " . (int)$ofset);
             $stmt->execute($temizDegerler);
             $liste = [];
+            $gorulenId = [];
             while ($satir = $stmt->fetch(PDO::FETCH_ASSOC)) {
                 $cozulen = satirCoz($satir);
+                if ($koleksiyon === 'sistem_ayarlari' && ($cozulen['id'] ?? '') === 'smtp_ayarlari') {
+                    $cozulen = smtpAyarlariniMaskeliGetir($pdo);
+                }
                 if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) continue;
+                $gorulenId[$satir['id']] = true;
                 $liste[] = $cozulen;
+            }
+            if ($sqlSutun !== 'id' && $ofset === 0 && count($liste) < $maks) {
+                $ekStmt = $pdo->prepare("SELECT * FROM `$koleksiyon` WHERE `$sqlSutun` IS NULL ORDER BY `$siraSutun` DESC LIMIT 500");
+                $ekStmt->execute();
+                while ($satir = $ekStmt->fetch(PDO::FETCH_ASSOC)) {
+                    if (isset($gorulenId[$satir['id']])) continue;
+                    $belge = satirCoz($satir);
+                    if ($koleksiyon === 'sistem_ayarlari' && ($belge['id'] ?? '') === 'smtp_ayarlari') {
+                        $belge = smtpAyarlariniMaskeliGetir($pdo);
+                    }
+                    if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($belge)) continue;
+                    $kayitDeger = isset($belge[$alan]) ? $belge[$alan] : null;
+                    foreach ($temizDegerler as $aday) {
+                        if (degerEslesirMi($kayitDeger, $aday)) {
+                            $liste[] = $belge;
+                            $gorulenId[$satir['id']] = true;
+                            break;
+                        }
+                    }
+                    if (count($liste) >= $maks) break;
+                }
             }
             yanitVer(["durum" => "basarili", "veriler" => $liste]);
         }
 
         if ($sqlSutunKullanilabilir && $degerler === null && !is_bool($deger) && $deger !== null) {
-            $stmt = $pdo->prepare("SELECT * FROM `$koleksiyon` WHERE `$sqlSutun` = ? ORDER BY `$siraSutun` DESC LIMIT " . (int)$maks);
+            $stmt = $pdo->prepare("SELECT * FROM `$koleksiyon` WHERE `$sqlSutun` = ? ORDER BY `$siraSutun` DESC LIMIT " . (int)$maks . " OFFSET " . (int)$ofset);
             $stmt->execute([$deger]);
             $liste = [];
+            $gorulenId = [];
             while ($satir = $stmt->fetch(PDO::FETCH_ASSOC)) {
                 $cozulen = satirCoz($satir);
+                if ($koleksiyon === 'sistem_ayarlari' && ($cozulen['id'] ?? '') === 'smtp_ayarlari') {
+                    $cozulen = smtpAyarlariniMaskeliGetir($pdo);
+                }
                 if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) continue;
+                $gorulenId[$satir['id']] = true;
                 $liste[] = $cozulen;
+            }
+            if ($sqlSutun !== 'id' && $ofset === 0 && count($liste) < $maks) {
+                $ekStmt = $pdo->prepare("SELECT * FROM `$koleksiyon` WHERE `$sqlSutun` IS NULL ORDER BY `$siraSutun` DESC LIMIT 500");
+                $ekStmt->execute();
+                while ($satir = $ekStmt->fetch(PDO::FETCH_ASSOC)) {
+                    if (isset($gorulenId[$satir['id']])) continue;
+                    $belge = satirCoz($satir);
+                    if ($koleksiyon === 'sistem_ayarlari' && ($belge['id'] ?? '') === 'smtp_ayarlari') {
+                        $belge = smtpAyarlariniMaskeliGetir($pdo);
+                    }
+                    if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($belge)) continue;
+                    $kayitDeger = isset($belge[$alan]) ? $belge[$alan] : null;
+                    if (degerEslesirMi($kayitDeger, $deger)) {
+                        $liste[] = $belge;
+                        $gorulenId[$satir['id']] = true;
+                        if (count($liste) >= $maks) break;
+                    }
+                }
             }
             yanitVer(["durum" => "basarili", "veriler" => $liste]);
         }
 
-        $stmt = $pdo->prepare("SELECT * FROM `$koleksiyon` ORDER BY `$siraSutun` DESC");
+        $taramaLimiti = max($maks * 10, 2000);
+        $stmt = $pdo->prepare("SELECT * FROM `$koleksiyon` ORDER BY `$siraSutun` DESC LIMIT " . (int)$taramaLimiti);
         $stmt->execute();
         $liste = [];
+        $atlanan = 0;
         while ($satir = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $belge = satirCoz($satir);
+            if ($koleksiyon === 'sistem_ayarlari' && ($belge['id'] ?? '') === 'smtp_ayarlari') {
+                $belge = smtpAyarlariniMaskeliGetir($pdo);
+            }
             if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($belge)) continue;
             $kayitDeger = ($alan === 'id' || $alan === '__name__') ? $satir['id'] : (isset($belge[$alan]) ? $belge[$alan] : null);
             $eslesiyor = false;
@@ -819,6 +989,10 @@ try {
                 $eslesiyor = degerEslesirMi($kayitDeger, $deger);
             }
             if ($eslesiyor) {
+                if ($atlanan < $ofset) {
+                    $atlanan++;
+                    continue;
+                }
                 $liste[] = $belge;
                 if (count($liste) >= $maks) break;
             }
@@ -832,6 +1006,9 @@ try {
         $stmt->execute([$belgeId]);
         $satir = $stmt->fetch(PDO::FETCH_ASSOC);
         $cozulen = $satir ? satirCoz($satir) : null;
+        if ($cozulen && $koleksiyon === 'sistem_ayarlari' && ($cozulen['id'] ?? '') === 'smtp_ayarlari') {
+            $cozulen = smtpAyarlariniMaskeliGetir($pdo);
+        }
         if ($cozulen && $koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) {
             $cozulen = null;
         }
@@ -1009,6 +1186,26 @@ try {
 
                 if ($yeniDurum !== '' && $yeniDurum !== $oncekiDurum && in_array($yeniDurum, ['iptal', 'kuryede', 'teslim_edildi'], true)) {
                     yoneticiBildirimFcmGonder($pdo, "Sipariş Güncellendi", "#{$siparisKodu} durumu '{$yeniDurum}' oldu.", ["siparis_id" => $belgeId]);
+                    if (in_array($yeniDurum, ['teslim_edildi', 'iptal'], true)) {
+                        $musteriEposta = (string)($yeniVeri['musteri_eposta'] ?? ($yeniVeri['eposta'] ?? ''));
+                        if (!epostaGecerliMi($musteriEposta)) {
+                            $musteriEposta = kullaniciEpostaBul($pdo, (string)($yeniVeri['musteri_id'] ?? ''), (string)($yeniVeri['musteri_telefon'] ?? ''));
+                        }
+                        if (epostaGecerliMi($musteriEposta)) {
+                            $sablon = sablonlaEpostaOlustur('siparis_ozeti', [
+                                'siparis_kodu' => $siparisKodu,
+                                'durum' => $yeniDurum,
+                                'musteri_adi' => (string)($yeniVeri['musteri_adi'] ?? 'Değerli Müşterimiz'),
+                                'mutfak_adi' => (string)($yeniVeri['mutfak_adi'] ?? ($yeniVeri['sube_adi'] ?? 'Afyon Ev Lezzetleri')),
+                                'adres' => (string)($yeniVeri['teslimat_adresi_metni'] ?? ($yeniVeri['adres'] ?? 'Afyonkarahisar')),
+                                'odeme_yontemi' => (string)($yeniVeri['odeme_yontemi'] ?? ''),
+                                'tutar' => (float)($yeniVeri['toplam_tutar'] ?? ($yeniVeri['tutar'] ?? 0)),
+                                'kalemler' => $yeniVeri['elemanlar'] ?? [],
+                                'iptal_gerekcesi' => (string)($yeniVeri['iptal_gerekcesi'] ?? ''),
+                            ]);
+                            smtpEpostaGonder($pdo, $musteriEposta, $sablon['konu'], $sablon['html'], (string)($yeniVeri['musteri_adi'] ?? ''));
+                        }
+                    }
                 }
             } elseif ($koleksiyon === 'toplu_siparis_talepleri' && empty($mevcutSatir)) {
                 $kod = (string)($yeniVeri['talep_kodu'] ?? $belgeId);
@@ -1128,7 +1325,7 @@ try {
 
     if ($islem === 'aktif_siparisler_getir') {
         try {
-            $pdo->exec("SET SESSION group_concat_max_len = 65536");
+            $pdo->exec("SET SESSION group_concat_max_len = 1048576");
         } catch (Exception $e) {}
 
         if ($koleksiyon === 'patron_bildirimleri') {
@@ -1144,13 +1341,13 @@ try {
             if ($sonZaman !== '' && $imza === $sonZaman) {
                 yanitVer(["durum" => "basarili", "degisiklik_var" => false, "sunucu_zamani" => $imza]);
             }
-            $stmt = $pdo->prepare("SELECT * FROM `patron_bildirimleri` ORDER BY `$siraSutun` DESC LIMIT " . (int)min($maks, 150));
+            $stmt = $pdo->prepare("SELECT * FROM `patron_bildirimleri` ORDER BY `$siraSutun` DESC LIMIT " . (int)min($maks, 150) . " OFFSET " . (int)$ofset);
             $stmt->execute();
             $liste = [];
             while ($satir = $stmt->fetch(PDO::FETCH_ASSOC)) {
                 $liste[] = satirCoz($satir);
             }
-            yanitVer(["durum" => "basarili", "degisiklik_var" => true, "tam_liste" => true, "sunucu_zamani" => $imza, "veriler" => $liste]);
+            yanitVer(["durum" => "basarili", "degisiklik_var" => true, "tam_liste" => ($ofset === 0), "sunucu_zamani" => $imza, "veriler" => $liste]);
         }
 
         $tablo = ($koleksiyon === 'sube_siparisleri') ? 'sube_siparisleri' : 'siparisler';
@@ -1162,29 +1359,53 @@ try {
         $guncellemeSutunVarMi = ($tabloSutunlari === null || isset($tabloSutunlari['guncellenme_tarihi']));
         $siraSutun = $guncellemeSutunVarMi ? 'guncellenme_tarihi' : 'id';
 
-        $mutfakId = isset($_GET['mutfak_id']) ? (string)$_GET['mutfak_id'] : (isset($govde['mutfak_id']) ? (string)$govde['mutfak_id'] : '');
-        $subeId = isset($_GET['sube_id']) ? (string)$_GET['sube_id'] : (isset($govde['sube_id']) ? (string)$govde['sube_id'] : '');
-        $kuryeId = isset($_GET['kurye_id']) ? (string)$_GET['kurye_id'] : (isset($govde['kurye_id']) ? (string)$govde['kurye_id'] : '');
+        $mutfakId = isset($_GET['mutfak_id']) ? trim((string)$_GET['mutfak_id']) : (isset($govde['mutfak_id']) ? trim((string)$govde['mutfak_id']) : '');
+        $hamMutfakIdleri = isset($_GET['mutfak_idleri']) ? $_GET['mutfak_idleri'] : (isset($govde['mutfak_idleri']) ? $govde['mutfak_idleri'] : '');
+        $mutfakIdListesi = [];
+        if ($mutfakId !== '') {
+            $mutfakIdListesi[$mutfakId] = true;
+        }
+        if (is_array($hamMutfakIdleri)) {
+            foreach ($hamMutfakIdleri as $mid) {
+                $temiz = trim((string)$mid);
+                if ($temiz !== '') $mutfakIdListesi[$temiz] = true;
+            }
+        } elseif (is_string($hamMutfakIdleri) && trim($hamMutfakIdleri) !== '') {
+            foreach (explode(',', $hamMutfakIdleri) as $mid) {
+                $temiz = trim($mid);
+                if ($temiz !== '') $mutfakIdListesi[$temiz] = true;
+            }
+        }
+        $mutfakIdDizisi = array_keys($mutfakIdListesi);
+
+        $subeId = isset($_GET['sube_id']) ? trim((string)$_GET['sube_id']) : (isset($govde['sube_id']) ? trim((string)$govde['sube_id']) : '');
+        $kuryeId = isset($_GET['kurye_id']) ? trim((string)$_GET['kurye_id']) : (isset($govde['kurye_id']) ? trim((string)$govde['kurye_id']) : '');
         $sonZaman = isset($_GET['son_zaman']) ? (string)$_GET['son_zaman'] : (isset($govde['son_zaman']) ? (string)$govde['son_zaman'] : '');
 
         $kosullar = ["1=1"];
         if ($durumSutunVarMi) {
-            $kosullar = ["COALESCE(`durum`, '') NOT IN ('teslim_edildi', 'iptal', 'iptal_edildi', 'reddedildi')"];
+            $kosullar = ["COALESCE(`durum`, '') NOT IN ('teslim_edildi', 'teslim', 'tamamlandi', 'iptal', 'iptal_edildi', 'reddedildi', 'iade', 'iade_edildi', 'arsivlendi')"];
         }
         $parametreler = [];
 
-        if ($mutfakId !== '' && $tablo === 'siparisler' && $mutfakSutunVarMi) {
-            $kosullar[] = "`mutfak_id` = ?";
-            $parametreler[] = $mutfakId;
+        if (count($mutfakIdDizisi) === 1 && $tablo === 'siparisler' && $mutfakSutunVarMi) {
+            $kosullar[] = "(`mutfak_id` = ? OR `mutfak_id` IS NULL)";
+            $parametreler[] = $mutfakIdDizisi[0];
+        } elseif (count($mutfakIdDizisi) > 1 && $tablo === 'siparisler' && $mutfakSutunVarMi) {
+            $yerTutucu = implode(',', array_fill(0, count($mutfakIdDizisi), '?'));
+            $kosullar[] = "(`mutfak_id` IN ($yerTutucu) OR `mutfak_id` IS NULL)";
+            foreach ($mutfakIdDizisi as $mid) {
+                $parametreler[] = $mid;
+            }
         }
         if ($subeId !== '' && $tablo === 'sube_siparisleri' && $subeSutunVarMi) {
-            $kosullar[] = "`sube_id` = ?";
+            $kosullar[] = "(`sube_id` = ? OR `sube_id` IS NULL)";
             $parametreler[] = $subeId;
         }
         if ($kuryeId !== '') {
             if ($tablo === 'siparisler' && $kuryeSutunVarMi) {
-                $durumKosul = $durumSutunVarMi ? " OR COALESCE(`durum`, '') IN ('teslime_hazir', 'paketlendi', '')" : "";
-                $kosullar[] = "(`kurye_id` = ?{$durumKosul} OR COALESCE(`kurye_id`, '') IN ('', '0', 'null'))";
+                $beklemedeHaricKosul = $durumSutunVarMi ? " AND COALESCE(`durum`, '') != 'beklemede'" : "";
+                $kosullar[] = "(`kurye_id` = ? OR (COALESCE(`kurye_id`, '') IN ('', '0', 'null'){$beklemedeHaricKosul}))";
                 $parametreler[] = $kuryeId;
             } elseif ($tablo === 'sube_siparisleri' && $durumSutunVarMi) {
                 $kosullar[] = "COALESCE(`durum`, '') IN ('', 'teslime_hazir', 'paketlendi', 'kuryede', 'yolda')";
@@ -1206,16 +1427,44 @@ try {
             yanitVer(["durum" => "basarili", "degisiklik_var" => false, "sunucu_zamani" => $yeniImza]);
         }
 
-        $stmt = $pdo->prepare("SELECT * FROM `$tablo` WHERE $whereSql ORDER BY `$siraSutun` DESC LIMIT " . (int)$maks);
+        $stmt = $pdo->prepare("SELECT * FROM `$tablo` WHERE $whereSql ORDER BY `$siraSutun` DESC LIMIT " . (int)$maks . " OFFSET " . (int)$ofset);
         $stmt->execute($parametreler);
+        $bitmisDurumlar = ['teslim_edildi', 'teslim', 'tamamlandi', 'iptal', 'iptal_edildi', 'reddedildi', 'iade', 'iade_edildi', 'arsivlendi'];
         $liste = [];
         while ($satir = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $liste[] = satirCoz($satir);
+            $cozulen = satirCoz($satir);
+            $cDurum = strtolower(trim((string)($cozulen['durum'] ?? '')));
+            $cAsama = strtolower(trim((string)($cozulen['asama'] ?? '')));
+            $cTeslim = $cozulen['teslim_edildi_mi'] ?? false;
+            $cTamam = $cozulen['tamamlandi_mi'] ?? false;
+            $cIptal = $cozulen['iptal_mi'] ?? false;
+            if (
+                in_array($cDurum, $bitmisDurumlar, true) ||
+                in_array($cAsama, $bitmisDurumlar, true) ||
+                $cTeslim === true || $cTeslim === 1 || $cTeslim === '1' || $cTeslim === 'true' ||
+                $cTamam === true || $cTamam === 1 || $cTamam === '1' || $cTamam === 'true' ||
+                $cIptal === true || $cIptal === 1 || $cIptal === '1' || $cIptal === 'true'
+            ) {
+                continue;
+            }
+            if (count($mutfakIdDizisi) > 0 && $tablo === 'siparisler') {
+                $kayitMutfak = trim((string)($cozulen['mutfak_id'] ?? ($cozulen['mutfakId'] ?? '')));
+                if ($kayitMutfak === '' || !in_array($kayitMutfak, $mutfakIdDizisi, true)) {
+                    continue;
+                }
+            }
+            if ($subeId !== '' && $tablo === 'sube_siparisleri') {
+                $kayitSube = trim((string)($cozulen['sube_id'] ?? ($cozulen['subeId'] ?? '')));
+                if ($kayitSube === '' || $kayitSube !== $subeId) {
+                    continue;
+                }
+            }
+            $liste[] = $cozulen;
         }
         yanitVer([
             "durum" => "basarili",
             "degisiklik_var" => true,
-            "tam_liste" => true,
+            "tam_liste" => ($ofset === 0),
             "sunucu_zamani" => $yeniImza,
             "veriler" => $liste
         ]);
@@ -1614,8 +1863,8 @@ try {
             }
         }
 
-        if ($eposta !== '' && (strlen($eposta) > 160 || !filter_var($eposta, FILTER_VALIDATE_EMAIL))) {
-            yanitVer(["durum" => "hata", "sebep" => "gecersiz_bilgi", "mesaj" => "Geçerli bir e-posta adresi giriniz."], 400);
+        if ($eposta === '' || strlen($eposta) > 160 || !filter_var($eposta, FILTER_VALIDATE_EMAIL)) {
+            yanitVer(["durum" => "hata", "sebep" => "gecersiz_bilgi", "mesaj" => "Kayıt için geçerli bir e-posta adresi zorunludur."], 400);
         }
 
         $hamSifre = isset($govde['sifre']) ? trim((string)$govde['sifre']) : '';
@@ -1667,7 +1916,12 @@ try {
         $pdo->commit();
 
         unset($kayit['sifre'], $kayit['guvenlik_cevabi']);
-        yanitVer(["durum" => "basarili", "kullanici" => $kayit], 201);
+        arkaPlandaBildirimCalistir(["durum" => "basarili", "kullanici" => $kayit], function () use ($pdo, $eposta, $adSoyad) {
+            if (epostaGecerliMi($eposta)) {
+                $sablon = sablonlaEpostaOlustur('hosgeldin', ['ad_soyad' => $adSoyad, 'rol_etiketi' => 'Müşteri']);
+                smtpEpostaGonder($pdo, $eposta, $sablon['konu'], $sablon['html'], $adSoyad);
+            }
+        }, 201);
     }
 
     if ($islem === 'toplu_aktar') {

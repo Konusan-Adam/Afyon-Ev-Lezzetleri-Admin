@@ -21,6 +21,7 @@ export interface TestKurye {
   id: string;
   ad_soyad: string;
   telefon: string;
+  eposta?: string;
   arac_tipi: string;
   plaka: string;
   mahalle?: string;

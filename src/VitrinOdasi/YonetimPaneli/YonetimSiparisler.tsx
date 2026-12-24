@@ -9,6 +9,7 @@ import { siparistenOtomatikBelgeKes, siparistenIadeBelgesiKes } from '@/src/Malz
 import { siparisTeslimHakedisKaydet, siparisIptalHakedisGeriAl } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriServisi';
 import { iptalSonrasiPaytrIadesiUygula } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/siparisPaytrIadeYardimcisi';
 import { kuryeyiHaritadaOdakla } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
+import { siparisOzetiEpostasiGonder } from '@/src/MalzemeCekmeceleri/Eposta/epostaServisi';
 
 interface YonetimSiparis {
   id: string;
@@ -226,12 +227,48 @@ export const YonetimSiparisler: React.FC = () => {
         id
       );
 
+      if (yeniDurum === 'teslim_edildi' && hedefSiparis) {
+        const ham = hamSiparisHaritasiRef.current.get(id);
+        void siparisOzetiEpostasiGonder({
+          aliciEposta: ham?.musteri_eposta || ham?.eposta || undefined,
+          hedefId: ham?.musteri_id || undefined,
+          telefon: hedefSiparis.telefon || ham?.musteri_telefon || undefined,
+          siparisKodu: hedefSiparis.id,
+          durum: 'teslim_edildi',
+          musteriAdi: hedefSiparis.musteri,
+          mutfakAdi: hedefSiparis.mutfak,
+          tutar: hedefSiparis.tutar,
+          adres: hedefSiparis.adres,
+          odemeYontemi: ham?.odeme_yontemi || undefined,
+          urunler: hedefSiparis.urunler,
+        });
+      } else if (yeniDurum === 'iptal' && hedefSiparis) {
+        const ham = hamSiparisHaritasiRef.current.get(id);
+        void siparisOzetiEpostasiGonder({
+          aliciEposta: ham?.musteri_eposta || ham?.eposta || undefined,
+          hedefId: ham?.musteri_id || undefined,
+          telefon: hedefSiparis.telefon || ham?.musteri_telefon || undefined,
+          siparisKodu: hedefSiparis.id,
+          durum: 'iptal',
+          musteriAdi: hedefSiparis.musteri,
+          mutfakAdi: hedefSiparis.mutfak,
+          tutar: hedefSiparis.tutar,
+          adres: hedefSiparis.adres,
+          odemeYontemi: ham?.odeme_yontemi || undefined,
+          urunler: hedefSiparis.urunler,
+          iptalGerekcesi: temizGerekce,
+        });
+      }
       if (yeniDurum === 'teslim_edildi') {
         if (hedefSiparis) {
+          const ham = hamSiparisHaritasiRef.current.get(id);
           const teslimVerisi = {
             id: hedefSiparis.id,
             siparis_kodu: hedefSiparis.id,
+            musteri_id: ham?.musteri_id,
             musteri_adi: hedefSiparis.musteri,
+            musteri_telefon: hedefSiparis.telefon || ham?.musteri_telefon,
+            musteri_eposta: ham?.musteri_eposta || ham?.eposta,
             mutfak_id: hedefSiparis.mutfakId,
             mutfak_adi: hedefSiparis.mutfak,
             kurye_id: hedefSiparis.kuryeId,

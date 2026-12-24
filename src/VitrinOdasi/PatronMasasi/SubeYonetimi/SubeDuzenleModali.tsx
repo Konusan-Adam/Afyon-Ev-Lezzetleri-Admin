@@ -14,6 +14,7 @@ export const SubeDuzenleModali: React.FC<ModalProps> = ({ duzenlenen, onKapat, o
   const [ad, setAd] = useState(duzenlenen?.ad || '');
   const [adres, setAdres] = useState(duzenlenen?.adres || '');
   const [telefon, setTelefon] = useState(duzenlenen?.telefon || '');
+  const [eposta, setEposta] = useState(duzenlenen?.eposta || '');
   const [acilisSaati, setAcilisSaati] = useState(duzenlenen?.acilis_saati || '08:30');
   const [kapanisSaati, setKapanisSaati] = useState(duzenlenen?.kapanis_saati || '22:00');
   const [hijyenPuani, setHijyenPuani] = useState(duzenlenen?.hijyen_puani || 98);
@@ -28,7 +29,7 @@ export const SubeDuzenleModali: React.FC<ModalProps> = ({ duzenlenen, onKapat, o
     e.preventDefault();
     setKaydediliyor(true);
     await onKaydet({
-      ad, adres, telefon, acilis_saati: acilisSaati, kapanis_saati: kapanisSaati,
+      ad, adres, telefon, eposta: eposta.trim().toLowerCase(), acilis_saati: acilisSaati, kapanis_saati: kapanisSaati,
       calisma_saatleri: `${acilisSaati} - ${kapanisSaati}`, hijyen_puani: hijyenPuani,
       enlem, boylam, aciklama, youtube_canli_yayin_linki: youtubeLink, canli_yayin_aktif_mi: canliYayinAktif
     });
@@ -48,6 +49,7 @@ export const SubeDuzenleModali: React.FC<ModalProps> = ({ duzenlenen, onKapat, o
         <form onSubmit={gonder} className="space-y-4">
           <SubeFormGirdileri
             ad={ad} setAd={setAd} adres={adres} setAdres={setAdres} telefon={telefon} setTelefon={setTelefon}
+            eposta={eposta} setEposta={setEposta}
             acilisSaati={acilisSaati} setAcilisSaati={setAcilisSaati} kapanisSaati={kapanisSaati} setKapanisSaati={setKapanisSaati}
             hijyenPuani={hijyenPuani} setHijyenPuani={setHijyenPuani} enlem={enlem} setEnlem={setEnlem} boylam={boylam} setBoylam={setBoylam}
             aciklama={aciklama} setAciklama={setAciklama} youtubeLink={youtubeLink} setYoutubeLink={setYoutubeLink}

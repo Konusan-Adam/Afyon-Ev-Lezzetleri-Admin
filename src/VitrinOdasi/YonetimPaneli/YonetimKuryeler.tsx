@@ -15,6 +15,8 @@ import {
   kuryeIcinKonumBul,
   type KuryeOdakDetayi,
   sinyalDurumuHesapla,
+  siparisAnahtarlariGetir,
+  siparisBittiMi,
   siparisYoldaMi,
   telefonNormallestir,
 } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
@@ -26,6 +28,11 @@ import { koleksiyonuCanliDinle, belgeKaydet, belgeSil } from '@/src/veritabani/V
 import { hukukiDelilDamgalaVeKaydet } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilServisi';
 import { kritikIslemOtpGerekliMi } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import { OtpDogrulamaModali } from '../Bilesenler/GuvenlikZirhi/OtpDogrulamaModali';
+import {
+  hesapOnayEpostasiGonder,
+  hosgeldinEpostasiGonder,
+} from '@/src/MalzemeCekmeceleri/Eposta/epostaServisi';
+import { epostaGecerliMi } from '@/src/MalzemeCekmeceleri/Eposta/epostaTipleri';
 
 interface YonetimKuryelerProps {
   kuryeYonlendirme?: (KuryeOdakDetayi & { anahtar: number }) | null;
@@ -66,6 +73,7 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
           id: k.id || k.kimlik,
           ad_soyad: k.ad_soyad || 'Kurye',
           telefon: k.telefon || '',
+          eposta: k.eposta || '',
           arac_tipi: k.arac_tipi || 'Motosiklet',
           plaka: k.plaka || '',
           mahalle: k.ilce ? `${k.ilce} Bölgesi` : 'Afyon Merkez',
@@ -123,10 +131,28 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
     return harita;
   }, [hamKuryeler, tumSiparisler, tumHareketler, talepler, tabanKuryeUcreti]);
 
-  const aktifSiparisler = useMemo(
-    () => [...normalSiparisler, ...subeSiparisleri, ...topluSiparisler],
-    [normalSiparisler, subeSiparisleri, topluSiparisler]
-  );
+  const bitmisSiparisAnahtarlari = useMemo(() => {
+    const anahtarSeti = new Set<string>();
+    for (const s of tumSiparisler) {
+      const arsivdeMi =
+        Array.isArray(s?._kaynakKoleksiyonlar) &&
+        s._kaynakKoleksiyonlar.includes('tamamlanan_siparisler');
+      if (!arsivdeMi && !siparisBittiMi(s)) continue;
+      for (const anahtar of siparisAnahtarlariGetir(s)) {
+        anahtarSeti.add(anahtar);
+      }
+    }
+    return anahtarSeti;
+  }, [tumSiparisler]);
+
+  const aktifSiparisler = useMemo(() => {
+    const birlesik = [...normalSiparisler, ...subeSiparisleri, ...topluSiparisler];
+    return birlesik.filter((s) => {
+      if (!siparisYoldaMi(s)) return false;
+      const anahtarlar = siparisAnahtarlariGetir(s);
+      return !anahtarlar.some((a) => bitmisSiparisAnahtarlari.has(a));
+    });
+  }, [normalSiparisler, subeSiparisleri, topluSiparisler, bitmisSiparisAnahtarlari]);
 
   const islenenOdakAnahtariRef = useRef<number | null>(null);
   const kuryeOdakUygula = useCallback(
@@ -197,6 +223,7 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
   // Yeni kurye formu state
   const [adSoyad, setAdSoyad] = useState('');
   const [telefon, setTelefon] = useState('');
+  const [kuryeEposta, setKuryeEposta] = useState('');
   const [aracTipi, setAracTipi] = useState<'Motosiklet' | 'Elektrikli Bisiklet' | 'Hafif Ticari'>('Motosiklet');
   const [plaka, setPlaka] = useState('');
   const [mahalle, setMahalle] = useState('Afyon Merkez');
@@ -209,9 +236,13 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
 
   const kuryeEkle = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adSoyad || !telefon) return;
+    if (!adSoyad || !telefon || !epostaGecerliMi(kuryeEposta)) {
+      setBilgiMesaji('Lütfen ad soyad, telefon ve geçerli bir e-posta adresi giriniz.');
+      return;
+    }
 
     const temizTel = telefon.replace(/\D/g, '');
+    const temizEposta = kuryeEposta.trim().toLowerCase();
     const duzgunTel = temizTel.startsWith('0') ? temizTel : `0${temizTel}`;
     const yeniId = `tel_${duzgunTel}`;
 
@@ -219,6 +250,7 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
       id: yeniId,
       ad_soyad: adSoyad,
       telefon: duzgunTel,
+      eposta: temizEposta,
       arac_tipi: aracTipi,
       plaka,
       durum: 'bosta',
@@ -243,6 +275,7 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
           id: yeniId,
           ad_soyad: adSoyad,
           telefon: duzgunTel,
+          eposta: temizEposta,
           arac_tipi: aracTipi,
           plaka,
           rol: 'kurye',
@@ -259,25 +292,38 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
         console.error('Kurye MySQL kaydetme hatası:', err);
       }
     }
+    void hosgeldinEpostasiGonder({
+      aliciEposta: temizEposta,
+      adSoyad,
+      rolEtiketi: 'Kurye',
+    });
     setAdSoyad('');
     setTelefon('');
+    setKuryeEposta('');
     setYeniModalAcik(false);
   };
 
   const kuryeGuncelle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!duzenlenenKurye) return;
+    if (!epostaGecerliMi(duzenlenenKurye.eposta)) {
+      setBilgiMesaji('Lütfen geçerli bir kurye e-posta adresi giriniz.');
+      return;
+    }
 
-    setKuryeler(kuryeler.map(k => k.id === duzenlenenKurye.id ? duzenlenenKurye : k));
+    const temizEposta = String(duzenlenenKurye.eposta || '').trim().toLowerCase();
+    const guncel = { ...duzenlenenKurye, eposta: temizEposta };
+    setKuryeler(kuryeler.map(k => k.id === guncel.id ? guncel : k));
     if (canliFirebaseAktifMi()) {
       try {
-        await belgeKaydet('kullanicilar', duzenlenenKurye.id, {
-          ad_soyad: duzenlenenKurye.ad_soyad,
-          telefon: duzenlenenKurye.telefon,
-          arac_tipi: duzenlenenKurye.arac_tipi,
-          plaka: duzenlenenKurye.plaka,
-          mahalle: duzenlenenKurye.mahalle,
-          ilce: duzenlenenKurye.mahalle
+        await belgeKaydet('kullanicilar', guncel.id, {
+          ad_soyad: guncel.ad_soyad,
+          telefon: guncel.telefon,
+          eposta: temizEposta,
+          arac_tipi: guncel.arac_tipi,
+          plaka: guncel.plaka,
+          mahalle: guncel.mahalle,
+          ilce: guncel.mahalle
         });
       } catch (err) {
         console.error('Kurye güncelleme hatası:', err);
@@ -336,6 +382,15 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
         hedefTelefon: kurye.telefon,
         aksiyon: yeniAskida ? 'askiya_alindi' : 'onaylandi_aktif',
       },
+    });
+    void hesapOnayEpostasiGonder({
+      aliciEposta: kurye.eposta || undefined,
+      hedefId: id,
+      telefon: kurye.telefon,
+      adSoyad: kurye.ad_soyad,
+      rolEtiketi: 'Kurye',
+      onaylandiMi: yeniOnayli,
+      aciklama: yeniAskida ? 'Hesabınız geçici olarak askıya alınmıştır.' : undefined,
     });
   };
 
@@ -663,6 +718,7 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
           kuryeler={kuryeler}
           konumlar={canliKonumlar}
           aktifSiparisler={aktifSiparisler}
+          bitmisSiparisAnahtarlari={bitmisSiparisAnahtarlari}
           simdiMs={simdiMs}
           odakKuryeId={odakKuryeId}
           onOdakSec={setOdakKuryeId}
@@ -793,6 +849,17 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
                   className="w-full bg-[#130713] border border-[#4D1857] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
                 />
               </div>
+              <div>
+                <label className="text-gray-400 block mb-1">E-posta Adresi *</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="ornek@eposta.com"
+                  value={kuryeEposta}
+                  onChange={(e) => setKuryeEposta(e.target.value)}
+                  className="w-full bg-[#130713] border border-[#4D1857] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
+                />
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-gray-400 block mb-1">Araç Tipi</label>
@@ -872,6 +939,17 @@ export const YonetimKuryeler: React.FC<YonetimKuryelerProps> = ({ kuryeYonlendir
                   required
                   value={duzenlenenKurye.telefon}
                   onChange={(e) => setDuzenlenenKurye({ ...duzenlenenKurye, telefon: e.target.value })}
+                  className="w-full bg-[#130713] border border-purple-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
+                />
+              </div>
+              <div>
+                <label className="text-gray-400 block mb-1">E-posta Adresi *</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="ornek@eposta.com"
+                  value={duzenlenenKurye.eposta || ''}
+                  onChange={(e) => setDuzenlenenKurye({ ...duzenlenenKurye, eposta: e.target.value })}
                   className="w-full bg-[#130713] border border-purple-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400"
                 />
               </div>

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Lock,
   AlertCircle,
   Phone,
   KeyRound,
@@ -121,8 +120,12 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
     <div className="min-h-screen bg-[#110514] text-white flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-[#1F0A24] border border-[#521E5C] rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
-            <Lock className="w-8 h-8" />
+          <div className="w-24 h-24 mx-auto rounded-2xl overflow-hidden border-2 border-amber-500/50 bg-[#2D0F34] shadow-xl shadow-amber-500/10">
+            <img
+              src="/marka_logosu.jpg"
+              alt="Afyon Ev Lezzetleri"
+              className="w-full h-full object-cover"
+            />
           </div>
           <h2 className="text-xl font-black text-amber-300">
             {ilkKurulumGerekli ? 'İlk Süper Admin Kurulumu' : 'Süper Admin Giriş Kilidi'}

@@ -16,6 +16,7 @@ import {
   talepOdemeHareketiKaydet,
 } from './Finans/hakedisDefteriServisi';
 import { hukukiDelilDamgalaVeKaydet } from './HukukVeSozlesmeler/hukukiDelilServisi';
+import { hakedisDekontEpostasiGonder } from './Eposta/epostaServisi';
 
 let ornekTaleplerTemizlendi = false;
 let ilkHakedisYuklendi = false;
@@ -116,6 +117,18 @@ export function useCanliHakedisTalepleri() {
             not: not || '',
           },
         });
+        void hakedisDekontEpostasiGonder({
+          aliciEposta: (guncel as any).eposta || undefined,
+          hedefId: guncel.kurye_id || guncel.mutfak_id || undefined,
+          telefon: (guncel as any).telefon || (guncel as any).kurye_telefon || undefined,
+          aliciAdi: guncel.mutfak_adi || guncel.kurye_adi || guncel.hesap_sahibi || 'İş Ortağımız',
+          rolEtiketi: guncel.kurye_id ? 'Kurye' : 'Mutfak',
+          tutar: Number(guncel.tutar || 0),
+          iban: guncel.iban,
+          bankaAdi: guncel.banka_adi,
+          dekontNotu: not || '',
+          durum: yeniDurum,
+        });
       }
       return true;
     } catch (err) {
@@ -168,6 +181,19 @@ export function useCanliHakedisTalepleri() {
           iban: hedef.iban || '',
           not: dekontNotu || '',
         },
+      });
+      void hakedisDekontEpostasiGonder({
+        aliciEposta: (hedef as any).eposta || undefined,
+        hedefId: hedef.kurye_id || hedef.mutfak_id || undefined,
+        telefon: (hedef as any).telefon || (hedef as any).kurye_telefon || undefined,
+        aliciAdi: hedef.mutfak_adi || hedef.kurye_adi || hedef.hesap_sahibi || 'İş Ortağımız',
+        rolEtiketi: hedef.kurye_id ? 'Kurye' : 'Mutfak',
+        tutar: Number(hedef.tutar || 0),
+        iban: hedef.iban,
+        bankaAdi: hedef.banka_adi,
+        dekontNotu: dekontNotu || '',
+        partiNo,
+        durum: 'odendi',
       });
       setTalepler(onceki => onceki.map(t => t.id === id ? paket : t));
       islenenSayi++;

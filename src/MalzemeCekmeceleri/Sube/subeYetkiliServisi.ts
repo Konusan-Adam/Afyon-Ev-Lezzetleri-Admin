@@ -12,12 +12,15 @@ import {
   telefonuOnBirHaneliyeCevir,
   telefonuOnHaneliyeCevir,
 } from '@/src/MalzemeCekmeceleri/Kimlik/kullaniciAnahtarYardimcisi';
+import { hosgeldinEpostasiGonder } from '@/src/MalzemeCekmeceleri/Eposta/epostaServisi';
+import { epostaGecerliMi } from '@/src/MalzemeCekmeceleri/Eposta/epostaTipleri';
 
 export interface SubeYetkiliAtamaGirdisi {
   sube_id: string;
   sube_adi?: string;
   ad_soyad: string;
   telefon: string;
+  eposta: string;
   sifre?: string;
   isletme_adi?: string;
   eski_telefon?: string;
@@ -48,12 +51,13 @@ export async function subeMudurKullanicisiGetir(telefon: string): Promise<Kullan
 }
 
 export async function subeyeMudurAta(girdi: SubeYetkiliAtamaGirdisi): Promise<boolean> {
-  const { sube_id, sube_adi, ad_soyad, telefon, sifre, isletme_adi, eski_telefon } = girdi;
+  const { sube_id, sube_adi, ad_soyad, telefon, eposta, sifre, isletme_adi, eski_telefon } = girdi;
   try {
     const temizSubeId = String(sube_id || '').trim();
+    const temizEposta = String(eposta || '').trim().toLowerCase();
     const kullaniciSifresi = sifre?.trim() || '';
     const duzgunTel = telefonuOnBirHaneliyeCevir(telefon);
-    if (!temizSubeId || !duzgunTel || kullaniciSifresi.length < 4) return false;
+    if (!temizSubeId || !duzgunTel || !epostaGecerliMi(temizEposta) || kullaniciSifresi.length < 4) return false;
 
     let gercekSubeId = temizSubeId;
     let gercekSubeAdi = sube_adi || 'Gel-Al Şubesi';
@@ -72,6 +76,7 @@ export async function subeyeMudurAta(girdi: SubeYetkiliAtamaGirdisi): Promise<bo
       const subeGuncellendi = await belgeKaydet('gel_al_subeleri', gercekSubeId, {
         yetkili_telefon: duzgunTel,
         yetkili_adi: ad_soyad.trim(),
+        yetkili_eposta: temizEposta,
       });
       if (!subeGuncellendi) return false;
 
@@ -88,6 +93,7 @@ export async function subeyeMudurAta(girdi: SubeYetkiliAtamaGirdisi): Promise<bo
         kimlik: hedefId,
         ad_soyad: ad_soyad.trim(),
         telefon: duzgunTel,
+        eposta: temizEposta,
         rol: 'sube_muduru',
         sube_id: gercekSubeId,
         isletme_adi: isletme,
@@ -96,6 +102,13 @@ export async function subeyeMudurAta(girdi: SubeYetkiliAtamaGirdisi): Promise<bo
         askida_mi: false,
         sifre: kullaniciSifresi,
       });
+      if (kullaniciKaydedildi) {
+        void hosgeldinEpostasiGonder({
+          aliciEposta: temizEposta,
+          adSoyad: ad_soyad.trim(),
+          rolEtiketi: `Şube Müdürü (${gercekSubeAdi})`,
+        });
+      }
       return kullaniciKaydedildi;
     }
     return true;

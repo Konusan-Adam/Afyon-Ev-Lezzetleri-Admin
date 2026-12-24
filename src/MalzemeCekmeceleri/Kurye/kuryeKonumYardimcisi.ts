@@ -343,14 +343,57 @@ export function hariciHaritaAc(enlem: number, boylam: number): 'acildi' | 'uygul
   return 'acildi';
 }
 
+export function siparisAnahtariTemizle(deger: unknown): string {
+  return String(deger ?? '')
+    .trim()
+    .replace(/^#+/, '')
+    .toLowerCase();
+}
+
+export function siparisAnahtarlariGetir(siparis: any): string[] {
+  if (!siparis || typeof siparis !== 'object') return [];
+  const adaylar = [
+    siparis.id,
+    siparis.siparis_id,
+    siparis.siparisId,
+    siparis.siparis_kodu,
+    siparis.siparisKodu,
+    siparis.talep_kodu,
+  ];
+  const benzersiz = new Set<string>();
+  for (const aday of adaylar) {
+    const temiz = siparisAnahtariTemizle(aday);
+    if (temiz) benzersiz.add(temiz);
+  }
+  return Array.from(benzersiz);
+}
+
+export function siparisBittiMi(siparis: any): boolean {
+  if (!siparis || typeof siparis !== 'object') return false;
+  if (
+    siparis.teslim_edildi_mi === true ||
+    siparis.teslim_edildi_mi === 1 ||
+    siparis.teslim_edildi_mi === '1' ||
+    siparis.tamamlandi_mi === true ||
+    siparis.tamamlandi_mi === 1 ||
+    siparis.tamamlandi_mi === '1' ||
+    siparis.iptal_mi === true ||
+    siparis.iptal_mi === 1 ||
+    siparis.iptal_mi === '1'
+  ) {
+    return true;
+  }
+  const durum = String(siparis.durum ?? '').trim().toLowerCase();
+  const asama = String(siparis.asama ?? '').trim().toLowerCase();
+  return BITMIS_SIPARIS_DURUMLARI.has(durum) || BITMIS_SIPARIS_DURUMLARI.has(asama);
+}
+
 export function siparisYoldaMi(siparis: any): boolean {
   if (!siparis || typeof siparis !== 'object') return false;
-  if (siparis.teslim_edildi_mi === true || siparis.tamamlandi_mi === true || siparis.iptal_mi === true) {
-    return false;
-  }
+  if (siparisBittiMi(siparis)) return false;
   const durum = String(siparis.durum ?? siparis.asama ?? '').trim().toLowerCase();
-  if (!durum || BITMIS_SIPARIS_DURUMLARI.has(durum)) return false;
-  return YOLDA_SIPARIS_DURUMLARI.has(durum);
+  const asama = String(siparis.asama ?? '').trim().toLowerCase();
+  return YOLDA_SIPARIS_DURUMLARI.has(durum) || YOLDA_SIPARIS_DURUMLARI.has(asama);
 }
 
 export function siparisKuryeyeAitMi(

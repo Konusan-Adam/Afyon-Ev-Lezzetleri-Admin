@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FileText } from 'lucide-react';
 import { tcknVknGecerliMi } from '@/src/MalzemeCekmeceleri/Finans/ibanVeKimlikDogrulama';
+import { epostaGecerliMi } from '@/src/MalzemeCekmeceleri/Eposta/epostaTipleri';
 import { FaturaKaydi, FaturaTipi, FATURA_TIP_META, belgeNoUret } from './faturaVeritabani';
 import { FaturaFormGirdileri, FaturaFormVeri } from './FaturaFormGirdileri';
 
@@ -66,6 +67,7 @@ export const FaturaFormModali: React.FC<ModalProps> = ({ duzenlenen, onKaydet, o
     teslimat_tutari: String(duzenlenen.teslimat_tutari || 0),
     kdv_orani: String(duzenlenen.kdv_orani),
     stopaj_orani: String(duzenlenen.stopaj_orani || 0),
+    alici_eposta: duzenlenen.alici_eposta || '',
     aciklama: duzenlenen.aciklama
   } : {
     fatura_no: belgeNoUret('gider_pusulasi'),
@@ -81,6 +83,7 @@ export const FaturaFormModali: React.FC<ModalProps> = ({ duzenlenen, onKaydet, o
     teslimat_tutari: '0',
     kdv_orani: '0',
     stopaj_orani: '2',
+    alici_eposta: '',
     aciklama: 'Ev aşçısından ürün alımı Gider Pusulası (%2 Stopaj)'
   });
 
@@ -105,6 +108,7 @@ export const FaturaFormModali: React.FC<ModalProps> = ({ duzenlenen, onKaydet, o
     setHata('');
     if (form.kesen_vergi_no && !tcknVknGecerliMi(form.kesen_vergi_no)) return setHata('Kesen VKN/TCKN geçerli değil.');
     if (form.alan_vergi_no && !tcknVknGecerliMi(form.alan_vergi_no)) return setHata('Alıcı VKN/TCKN geçerli değil.');
+    if (form.alici_eposta.trim() && !epostaGecerliMi(form.alici_eposta.trim())) return setHata('Alıcı e-posta adresi geçerli değil.');
     setKaydediliyor(true);
     await onKaydet({
       ...(duzenlenen || {}),
@@ -131,6 +135,7 @@ export const FaturaFormModali: React.FC<ModalProps> = ({ duzenlenen, onKaydet, o
       stopaj_orani: stopajOran,
       stopaj_tutari: stopajTutar,
       net_tutar: net,
+      alici_eposta: form.alici_eposta.trim() || duzenlenen?.alici_eposta || '',
       aciklama: form.aciklama.trim(),
       olusturma_zamani: duzenlenen?.olusturma_zamani || new Date().toISOString()
     });

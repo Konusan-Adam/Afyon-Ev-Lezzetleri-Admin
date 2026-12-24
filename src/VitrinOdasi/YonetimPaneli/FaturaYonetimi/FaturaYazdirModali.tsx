@@ -1,14 +1,15 @@
 import React from 'react';
-import { Printer } from 'lucide-react';
+import { Printer, Mail } from 'lucide-react';
 import { tutarYaziyaCevir, ettnGetir } from '@/src/MalzemeCekmeceleri/Finans/tutarYaziyaCevir';
 import { FaturaKaydi, FATURA_TIP_META, faturaYonuGetir } from './faturaVeritabani';
 
 interface YazdirProps {
   fatura: FaturaKaydi;
+  onEpostaGonder?: (f: FaturaKaydi) => void;
   onKapat: () => void;
 }
 
-export const FaturaYazdirModali: React.FC<YazdirProps> = ({ fatura, onKapat }) => {
+export const FaturaYazdirModali: React.FC<YazdirProps> = ({ fatura, onEpostaGonder, onKapat }) => {
   const tipAdi = FATURA_TIP_META[fatura.tip]?.ad || fatura.tip;
   const yon = faturaYonuGetir(fatura);
   const giderPusulasiMi = fatura.tip === 'gider_pusulasi';
@@ -115,6 +116,11 @@ export const FaturaYazdirModali: React.FC<YazdirProps> = ({ fatura, onKapat }) =
         )}
 
         <div className="yazdirma-gizle flex items-center justify-end gap-3 pt-2 border-t">
+          {onEpostaGonder && (
+            <button type="button" onClick={() => onEpostaGonder(fatura)} className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold flex items-center gap-1.5 cursor-pointer hover:bg-emerald-500">
+              <Mail className="w-4 h-4" /><span>E-posta Gönder</span>
+            </button>
+          )}
           <button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-purple-900 text-white font-bold flex items-center gap-1.5 cursor-pointer hover:bg-purple-800">
             <Printer className="w-4 h-4" /><span>Yazdır / PDF İndir</span>
           </button>

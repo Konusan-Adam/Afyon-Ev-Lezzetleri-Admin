@@ -140,6 +140,7 @@ export interface GelAlSubesi {
   ad: string;                          // Örn: "Zafer Meydanı Gel-Al & Dağıtım Noktası"
   adres: string;                       // Örn: "Zafer Meydanı No:3 Afyon Merkez"
   telefon: string;                     // Örn: "0272 213 00 01"
+  eposta?: string;                     // Şube resmi e-posta adresi
   ilce?: string;                       // Örn: "Merkez"
   mahalle?: string;                    // Örn: "Cumhuriyet Mah."
   acik_mi: boolean;                    // Şube anlık açık mı? (true / false)
@@ -158,6 +159,7 @@ export interface GelAlSubesi {
   canli_yayin_aktif_mi?: boolean;      // Canlı yayın şalteri (true / false)
   yetkili_telefon?: string;
   yetkili_adi?: string;
+  yetkili_eposta?: string;
 }
 
 export interface SubeUrunu {

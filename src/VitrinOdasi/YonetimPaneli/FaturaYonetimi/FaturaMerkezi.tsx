@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { FileText } from 'lucide-react';
 import { faturalariCsvIndir } from '@/src/MalzemeCekmeceleri/Finans/faturaDisaAktarici';
 import { siparisVeHakedistenOtomatikUret } from '@/src/MalzemeCekmeceleri/Finans/otomatikFaturaUretici';
+import { faturaEpostasiHazirlaVeGonder } from '@/src/MalzemeCekmeceleri/Finans/faturaEpostaYardimcisi';
+import { epostaGecerliMi } from '@/src/MalzemeCekmeceleri/Eposta/epostaTipleri';
 import {
   FaturaKaydi, yeniFaturaEkle, faturaGuncelle,
   faturaIptalEt, faturaSil, faturalariCanliDinle
@@ -11,6 +13,7 @@ import { FaturaFiltreCubugu } from './FaturaFiltreCubugu';
 import { FaturaSatirKarti } from './FaturaSatirKarti';
 import { FaturaFormModali } from './FaturaFormModali';
 import { FaturaYazdirModali } from './FaturaYazdirModali';
+import { FaturaEpostaGonderModali } from './FaturaEpostaGonderModali';
 
 export const FaturaMerkezi: React.FC = () => {
   const [faturaListesi, setFaturaListesi] = useState<FaturaKaydi[]>([]);
@@ -22,6 +25,7 @@ export const FaturaMerkezi: React.FC = () => {
   const [formAcik, setFormAcik] = useState(false);
   const [duzenlenen, setDuzenlenen] = useState<FaturaKaydi | null>(null);
   const [yazdirilan, setYazdirilan] = useState<FaturaKaydi | null>(null);
+  const [epostaFaturasi, setEpostaFaturasi] = useState<FaturaKaydi | null>(null);
   const [otomatikYukleniyor, setOtomatikYukleniyor] = useState(false);
   const [bilgiNotu, setBilgiNotu] = useState('');
 
@@ -89,6 +93,7 @@ export const FaturaMerkezi: React.FC = () => {
                 key={fatura.id}
                 fatura={fatura}
                 onGoruntule={setYazdirilan}
+                onEpostaGonder={setEpostaFaturasi}
                 onDuzenle={(f) => { setDuzenlenen(f); setFormAcik(true); }}
                 onIptalEt={(id) => faturaIptalEt(id, 'Yönetim tarafından iptal edildi')}
                 onSil={faturaSil}
@@ -103,7 +108,10 @@ export const FaturaMerkezi: React.FC = () => {
           duzenlenen={duzenlenen}
           onKaydet={async (kayit) => {
             if (duzenlenen) await faturaGuncelle(duzenlenen.id, kayit);
-            else await yeniFaturaEkle(kayit);
+            else {
+              await yeniFaturaEkle(kayit);
+              if (epostaGecerliMi(kayit.alici_eposta)) void faturaEpostasiHazirlaVeGonder(kayit);
+            }
             setFormAcik(false);
             setDuzenlenen(null);
           }}
@@ -111,7 +119,8 @@ export const FaturaMerkezi: React.FC = () => {
         />
       )}
 
-      {yazdirilan && <FaturaYazdirModali fatura={yazdirilan} onKapat={() => setYazdirilan(null)} />}
+      {yazdirilan && <FaturaYazdirModali fatura={yazdirilan} onEpostaGonder={setEpostaFaturasi} onKapat={() => setYazdirilan(null)} />}
+      {epostaFaturasi && <FaturaEpostaGonderModali fatura={epostaFaturasi} onKapat={() => setEpostaFaturasi(null)} />}
     </div>
   );
 };
