@@ -26,6 +26,7 @@ import {
   TABLO_OKUMA_LIMITI,
   YEDEKLENECEK_KOLEKSIYONLAR,
   YEDEK_AYARLARI_OLAYI,
+  YEDEK_DURUM_OLAYI,
   YedeklemeAyarlari,
 } from '@/src/MalzemeCekmeceleri/yedeklemeServisi';
 import { kritikIslemOtpGerekliMi } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
@@ -89,11 +90,13 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
       setOtomatikPeriyot(guncelYerel.otomatikPeriyot || 'gunluk');
     };
     window.addEventListener(YEDEK_AYARLARI_OLAYI, guncelleDinleyici);
+    window.addEventListener(YEDEK_DURUM_OLAYI, guncelleDinleyici);
 
     void tablolariTara(() => aktif);
     return () => {
       aktif = false;
       window.removeEventListener(YEDEK_AYARLARI_OLAYI, guncelleDinleyici);
+      window.removeEventListener(YEDEK_DURUM_OLAYI, guncelleDinleyici);
     };
   }, []);
 
@@ -193,7 +196,7 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
       return;
     }
     setBulutYukleniyor(true);
-    const sonuc = await bulutaYedekGonder(urlInput, apiKeyInput);
+    const sonuc = await bulutaYedekGonder(urlInput, apiKeyInput, 'manuel');
     setBulutYukleniyor(false);
     if (sonuc.basarili) {
       mesajGoster('basarili', sonuc.mesaj);
@@ -202,6 +205,26 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
       mesajGoster('hata', sonuc.mesaj);
     }
   };
+
+  const sonrakiOtomatikYazi = (() => {
+    if (!otomatikAktif) return '';
+    const sonDamga = Number(ayarlar.sonYedeklemeZamaniDamgasi || 0);
+    if (!sonDamga) return 'Panel açıkken başlayacak';
+    const aralikMs =
+      otomatikPeriyot === 'saatlik'
+        ? 60 * 60 * 1000
+        : otomatikPeriyot === 'haftalik'
+        ? 7 * 24 * 60 * 60 * 1000
+        : 24 * 60 * 60 * 1000;
+    const hedef = sonDamga + aralikMs;
+    if (Date.now() >= hedef) return 'Zamanı geldi';
+    return new Date(hedef).toLocaleString('tr-TR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  })();
 
   const cronKopyala = async () => {
     try {
@@ -248,9 +271,35 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
             {ayarlar.sonYedekBoyutKb ? (
               <span className="text-purple-300"> ({ayarlar.sonYedekBoyutKb} KB)</span>
             ) : null}
+            {ayarlar.sonYedekKaynagi ? (
+              <span className="ml-1 text-[10px] font-bold text-emerald-300">
+                [{ayarlar.sonYedekKaynagi === 'otomatik' ? 'Otomatik' : 'Manuel'}]
+              </span>
+            ) : null}
           </div>
+          {otomatikAktif && sonrakiOtomatikYazi && (
+            <div className="px-3 py-1.5 rounded-xl bg-blue-950/60 border border-blue-800/60 text-[11px] text-blue-200 whitespace-nowrap">
+              Sonraki Otomatik: <strong className="text-blue-300">{sonrakiOtomatikYazi}</strong>
+            </div>
+          )}
         </div>
       </div>
+
+      {otomatikAktif && !apiKeyInput.trim() && (
+        <div className="flex items-start sm:items-center gap-2 p-3.5 rounded-xl bg-amber-950/70 border border-amber-500/50 text-amber-200 text-xs font-bold">
+          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+          <span>Bu cihazda Arşiv API Anahtarı kayıtlı değil. Güvenlik gereği anahtar sadece girdiğiniz cihazda saklanır; otomatik yedeğin bu cihazdan da çalışması için anahtarı aşağıya girip kaydedin.</span>
+        </div>
+      )}
+
+      {ayarlar.sonOtomatikHata && (
+        <div className="flex items-start sm:items-center gap-2 p-3.5 rounded-xl bg-rose-950/70 border border-rose-500/50 text-rose-200 text-xs font-bold">
+          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5 sm:mt-0" />
+          <span>
+            Son otomatik yedek hatası{ayarlar.sonOtomatikDenemeZamani ? ` (${ayarlar.sonOtomatikDenemeZamani})` : ''}: {ayarlar.sonOtomatikHata}
+          </span>
+        </div>
+      )}
 
       {/* Bildirim Çubuğu */}
       {mesaj && (
@@ -378,7 +427,7 @@ export const YonetimYedeklemeMerkezi: React.FC = () => {
               <span>7/24 Otomatik Yedekleme: DirectAdmin Cron (mysqldump)</span>
             </h3>
             <p className="text-xs text-purple-200 leading-relaxed">
-              Tarayıcı veya APK üzerinden zamanlanmış yedek çalışmaz. Kesintisiz ve kayıt sınırı olmayan günlük `.sql.gz` yedekleri için projedeki{' '}
+              Yukarıdaki otomatik yedek yalnızca yönetim paneli açıkken ve API anahtarının kayıtlı olduğu cihazda çalışır. Panel kapalıyken de kesintisiz ve kayıt sınırı olmayan 7/24 günlük `.sql.gz` yedeği için projedeki{' '}
               <span className="font-mono text-amber-300">directadmin-yedek/cron_yedekle.sh</span> dosyasını DirectAdmin Cron Jobs alanına ekleyin (30 günlük otomatik rotasyon ve gzip doğrulaması hazırdır).
             </p>
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-[#120415] border border-purple-900/70 rounded-xl p-3">

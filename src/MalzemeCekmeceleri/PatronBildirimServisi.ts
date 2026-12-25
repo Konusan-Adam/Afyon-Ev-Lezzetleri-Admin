@@ -24,6 +24,7 @@ export type PatronBildirimTuru =
   | 'kacirilan_siparis'
   | 'eksik_belge'
   | 'siparis_durumu'
+  | 'yeni_degerlendirme'
   | 'genel';
 
 export interface PatronBildirimi {

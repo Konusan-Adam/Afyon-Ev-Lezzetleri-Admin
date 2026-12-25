@@ -109,11 +109,18 @@ function yanitVer($veri, $kod = 200) {
 }
 
 function arkaPlandaBildirimCalistir($yanitVeri, callable $islem, $kod = 200) {
-    $arkaPlanDestegi = function_exists('fastcgi_finish_request');
+    $fastcgiVar = function_exists('fastcgi_finish_request');
+    $litespeedVar = function_exists('litespeed_finish_request');
+    $arkaPlanDestegi = $fastcgiVar || $litespeedVar;
     if ($arkaPlanDestegi) {
         http_response_code($kod);
         echo json_encode($yanitVeri, JSON_UNESCAPED_UNICODE);
-        fastcgi_finish_request();
+        if (function_exists('session_write_close')) @session_write_close();
+        if ($litespeedVar) {
+            litespeed_finish_request();
+        } else {
+            fastcgi_finish_request();
+        }
     }
     try {
         $islem();
@@ -133,6 +140,178 @@ function yoneticiBildirimFcmGonder($pdo, $baslik, $icerik, $veri = []) {
                 fcmBildirimGonder($satir['fcm_token'], $baslik, $icerik, $veri);
             }
         }
+    } catch (Exception $e) {}
+}
+
+function yeniDegerlendirmeBildirimiGonder($pdo, $sutunHaritasi, $degerlendirmeId, $veri) {
+    try {
+        $subeId = trim((string)($veri['sube_id'] ?? ''));
+        $subeAdi = trim((string)($veri['sube_adi'] ?? ''));
+        $mutfakAdi = trim((string)($veri['mutfak_adi'] ?? ''));
+        $tur = strtolower(trim((string)($veri['tur'] ?? '')));
+        $subeMi = ($tur === 'sube' || $subeId !== '');
+        $hedefEtiket = $subeMi
+            ? ($subeAdi !== '' ? " [{$subeAdi}]" : '')
+            : ($mutfakAdi !== '' ? " [{$mutfakAdi}]" : '');
+
+        $musteriAdi = trim((string)($veri['musteri_adi'] ?? 'Afyonlu Misafir'));
+        if ($musteriAdi === '') $musteriAdi = 'Afyonlu Misafir';
+        $lezzetPuani = (float)($veri['lezzet_puani'] ?? ($veri['puan'] ?? 0));
+        $kuryePuani = (float)($veri['kurye_puani'] ?? 0);
+        $hijyenPuani = (float)($veri['hijyen_puani'] ?? 0);
+        $siparisKodu = trim((string)($veri['siparis_kodu'] ?? ($veri['siparis_id'] ?? ($veri['siparis_kimligi'] ?? ''))));
+        $siparisEtiket = $siparisKodu !== '' ? " (#{$siparisKodu})" : '';
+        $yorum = trim((string)($veri['yorum_metni'] ?? ($veri['yorum'] ?? '')));
+        if ($yorum !== '') {
+            if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+                $kisaYorum = mb_strlen($yorum, 'UTF-8') > 140 ? (mb_substr($yorum, 0, 140, 'UTF-8') . '...') : $yorum;
+            } else {
+                $kisaYorum = strlen($yorum) > 140 ? (substr($yorum, 0, 140) . '...') : $yorum;
+            }
+        } else {
+            $kisaYorum = '';
+        }
+
+        $lezzetYazi = (floor($lezzetPuani) == $lezzetPuani) ? (string)(int)$lezzetPuani : (string)$lezzetPuani;
+        $kuryeYazi = (floor($kuryePuani) == $kuryePuani) ? (string)(int)$kuryePuani : (string)$kuryePuani;
+        $hijyenYazi = (floor($hijyenPuani) == $hijyenPuani) ? (string)(int)$hijyenPuani : (string)$hijyenPuani;
+        $baslikTemel = $subeMi ? 'Yeni Şube Değerlendirmesi' : 'Yeni Değerlendirme';
+        $baslik = $lezzetPuani > 0 ? "{$baslikTemel} ({$lezzetYazi}/5) ⭐" : "{$baslikTemel} ⭐";
+        if ($kisaYorum !== '') {
+            $mesaj = "{$musteriAdi}{$hedefEtiket}{$siparisEtiket}: {$kisaYorum}";
+        } else {
+            $parcalar = [];
+            if ($lezzetPuani > 0) $parcalar[] = "lezzet {$lezzetYazi}/5";
+            if ($kuryePuani > 0 && !$subeMi) $parcalar[] = "kurye {$kuryeYazi}/5";
+            if ($hijyenPuani > 0 && $subeMi) $parcalar[] = "hijyen {$hijyenYazi}/5";
+            $mesaj = $musteriAdi . $hedefEtiket . $siparisEtiket . (count($parcalar) > 0 ? (' ' . implode(', ', $parcalar)) : '') . ' puan verdi.';
+        }
+
+        $patronBildirimId = "pb_deg_" . $degerlendirmeId;
+        tabloyaKaydet($pdo, 'patron_bildirimleri', $patronBildirimId, [
+            'id' => $patronBildirimId,
+            'tur' => 'yeni_degerlendirme',
+            'baslik' => $baslik,
+            'detay' => $mesaj,
+            'ilgili_kimlik' => $degerlendirmeId,
+            'ilgiliKimlik' => $degerlendirmeId,
+            'hedef_sekme' => 'musteriler_yorumlar',
+            'hedefSekme' => 'musteriler_yorumlar',
+            'subeId' => $subeId,
+            'okundu_mu' => false,
+            'olusturma_tarihi' => date('c'),
+        ], $sutunHaritasi);
+
+        yoneticiBildirimFcmGonder($pdo, $baslik, $mesaj, [
+            'bildirim_id' => $patronBildirimId,
+            'tur' => 'yeni_degerlendirme',
+            'degerlendirme_id' => $degerlendirmeId,
+            'kaynak_tur' => $subeMi ? 'sube' : 'mutfak',
+            'sube_id' => $subeId,
+        ]);
+
+        if ($subeMi && $subeId !== '') {
+            sistemBildirimiOlusturVeFcmAt($pdo, $sutunHaritasi, [
+                'baslik' => $baslik,
+                'mesaj' => $mesaj,
+                'tur' => 'degerlendirme',
+                'oncelik' => 'normal',
+                'hedef_rol' => 'sube',
+                'hedef_id' => $subeId,
+                'tiklama_eylemi' => 'yorumlar',
+            ], true);
+        }
+    } catch (Exception $e) {}
+}
+
+function disOlayPatronBildirimiKontrolEt($pdo, $sutunHaritasi, $koleksiyon, $belgeId, $veri, $mevcutSatir = null) {
+    if (!empty($mevcutSatir)) return;
+    try {
+        $bildirimId = '';
+        $tur = 'genel';
+        $baslik = '';
+        $detay = '';
+        $hedefSekme = '';
+        $ilgiliKimlik = $belgeId;
+
+        if ($koleksiyon === 'hakedis_talepleri') {
+            $mutfakAdi = trim((string)($veri['mutfak_adi'] ?? ($veri['isletme_adi'] ?? 'Bir Mutfak')));
+            $tutar = (float)($veri['tutar'] ?? 0);
+            $bildirimId = "pb_hak_" . $belgeId;
+            $tur = 'hakedis_talebi';
+            $baslik = 'Yeni Hakediş Ödeme Talebi 💰';
+            $detay = $tutar > 0 ? "{$mutfakAdi} {$tutar} ₺ hakediş ödemesi talep etti." : "{$mutfakAdi} yeni hakediş talebi oluşturdu.";
+            $hedefSekme = 'mutfaklar';
+        } elseif ($koleksiyon === 'mutfak_afisleri') {
+            $mutfakAdi = trim((string)($veri['mutfak_adi'] ?? 'Bir Mutfak'));
+            $afisBaslik = trim((string)($veri['baslik'] ?? 'Yeni Vitrin Afişi'));
+            $bildirimId = "pb_afis_" . $belgeId;
+            $tur = 'mutfak_afis_talebi';
+            $baslik = 'Yeni Mutfak Afiş Talebi 📣';
+            $detay = "{$mutfakAdi} ({$afisBaslik}) onay bekliyor.";
+            $hedefSekme = 'mutfak_afisleri';
+        } elseif ($koleksiyon === 'coklu_menuler') {
+            $mutfakAdi = trim((string)($veri['mutfak_adi'] ?? 'Bir Mutfak'));
+            $menuBaslik = trim((string)($veri['baslik'] ?? 'Çoklu Menü'));
+            $bildirimId = "pb_cm_" . $belgeId;
+            $tur = 'yeni_yemek';
+            $baslik = 'Yeni Çoklu Menü Onay Bekliyor 📦';
+            $detay = "{$mutfakAdi} - {$menuBaslik} onay bekliyor.";
+            $hedefSekme = 'coklu_menuler';
+        } elseif ($koleksiyon === 'yemekler') {
+            $onayli = $veri['onayli_mi'] ?? true;
+            if ($onayli === false || $onayli === 0 || $onayli === '0') {
+                $yemekAdi = trim((string)($veri['baslik'] ?? ($veri['ad'] ?? 'Yeni Yemek')));
+                $bildirimId = "pb_yem_" . $belgeId;
+                $tur = 'yeni_yemek';
+                $baslik = 'Yeni Yemek Onay Bekliyor 🍲';
+                $detay = "{$yemekAdi} menü onayı için bekliyor.";
+                $hedefSekme = 'yemekler';
+            }
+        } elseif ($koleksiyon === 'mutfaklar') {
+            $onayli = $veri['onayli_mi'] ?? true;
+            $onayDurum = strtolower(trim((string)($veri['onay_durumu'] ?? '')));
+            if ($onayli === false || $onayli === 0 || $onayli === '0' || $onayDurum === 'beklemede') {
+                $mutfakAdi = trim((string)($veri['mutfak_adi'] ?? ($veri['ad'] ?? 'Yeni Mutfak')));
+                $bildirimId = "pb_mut_" . $belgeId;
+                $tur = 'yeni_mutfak';
+                $baslik = 'Yeni Mutfak Başvurusu ⚠️';
+                $detay = "{$mutfakAdi} mutfak kaydı oluşturdu. Onay bekliyor.";
+                $hedefSekme = 'mutfaklar';
+            }
+        } elseif ($koleksiyon === 'kullanicilar') {
+            $rol = strtolower(trim((string)($veri['rol'] ?? '')));
+            $onayli = $veri['onayli_mi'] ?? true;
+            if ($rol === 'kurye' && ($onayli === false || $onayli === 0 || $onayli === '0')) {
+                $kuryeAdi = trim((string)($veri['ad_soyad'] ?? 'Yeni Kurye'));
+                $bildirimId = "pb_kur_" . $belgeId;
+                $tur = 'yeni_kurye';
+                $baslik = 'Yeni Kurye Başvurusu 🛵';
+                $detay = "{$kuryeAdi} kurye olmak için başvurdu. Onay bekliyor.";
+                $hedefSekme = 'kuryeler';
+            }
+        }
+
+        if ($bildirimId === '' || $baslik === '') return;
+
+        tabloyaKaydet($pdo, 'patron_bildirimleri', $bildirimId, [
+            'id' => $bildirimId,
+            'tur' => $tur,
+            'baslik' => $baslik,
+            'detay' => $detay,
+            'ilgili_kimlik' => $ilgiliKimlik,
+            'ilgiliKimlik' => $ilgiliKimlik,
+            'hedef_sekme' => $hedefSekme,
+            'hedefSekme' => $hedefSekme,
+            'okundu_mu' => false,
+            'olusturma_tarihi' => date('c'),
+        ], $sutunHaritasi);
+
+        yoneticiBildirimFcmGonder($pdo, $baslik, $detay, [
+            'bildirim_id' => $bildirimId,
+            'tur' => $tur,
+            'hedef_id' => $belgeId,
+        ]);
     } catch (Exception $e) {}
 }
 
@@ -1168,6 +1347,7 @@ try {
                         'hazirlaniyor' => 'hazırlanmaya başlandı',
                         'teslime_hazir' => 'teslime hazır',
                         'kuryede' => 'kuryeye teslim edildi, yola çıktı',
+                        'yolda' => 'kuryeye teslim edildi, yola çıktı',
                         'teslim_edildi' => 'teslim edildi',
                         'iptal' => 'iptal edildi',
                     ];
@@ -1180,11 +1360,11 @@ try {
                             'hedef_rol' => 'musteri',
                             'hedef_id' => $musteriHedef,
                             'tiklama_eylemi' => 'siparislerim',
-                        ], in_array($yeniDurum, ['teslime_hazir', 'kuryede', 'teslim_edildi', 'iptal'], true));
+                        ], in_array($yeniDurum, ['teslime_hazir', 'kuryede', 'yolda', 'teslim_edildi', 'iptal'], true));
                     }
                 }
 
-                if ($yeniDurum !== '' && $yeniDurum !== $oncekiDurum && in_array($yeniDurum, ['iptal', 'kuryede', 'teslim_edildi'], true)) {
+                if ($yeniDurum !== '' && $yeniDurum !== $oncekiDurum && in_array($yeniDurum, ['iptal', 'kuryede', 'yolda', 'teslim_edildi'], true)) {
                     yoneticiBildirimFcmGonder($pdo, "Sipariş Güncellendi", "#{$siparisKodu} durumu '{$yeniDurum}' oldu.", ["siparis_id" => $belgeId]);
                     if (in_array($yeniDurum, ['teslim_edildi', 'iptal'], true)) {
                         $musteriEposta = (string)($yeniVeri['musteri_eposta'] ?? ($yeniVeri['eposta'] ?? ''));
@@ -1251,10 +1431,27 @@ try {
                         'tiklama_eylemi' => 'toplu_siparis',
                     ], true);
                 }
+            } elseif ($koleksiyon === 'degerlendirmeler' && empty($mevcutSatir)) {
+                $yeniDegerlendirmeMi = (
+                    isset($yeniVeri['lezzet_puani']) ||
+                    isset($yeniVeri['kurye_puani']) ||
+                    isset($yeniVeri['hijyen_puani']) ||
+                    isset($yeniVeri['puan']) ||
+                    isset($yeniVeri['siparis_id']) ||
+                    isset($yeniVeri['siparis_kimligi']) ||
+                    isset($yeniVeri['sube_id']) ||
+                    isset($yeniVeri['yorum_metni']) ||
+                    isset($yeniVeri['yorum'])
+                );
+                if ($yeniDegerlendirmeMi) {
+                    yeniDegerlendirmeBildirimiGonder($pdo, $TABLO_SUTUNLARI, $belgeId, $yeniVeri);
+                }
             } elseif ($koleksiyon === 'patron_bildirimleri' && empty($yeniVeri['okundu_mu'])) {
                 $baslik = (string)($yeniVeri['baslik'] ?? 'Yeni Yönetim Bildirimi');
                 $mesaj = (string)($yeniVeri['detay'] ?? ($yeniVeri['mesaj'] ?? 'Yönetim panelinde yeni bir olay kaydedildi.'));
                 yoneticiBildirimFcmGonder($pdo, $baslik, $mesaj, ["bildirim_id" => $belgeId]);
+            } else {
+                disOlayPatronBildirimiKontrolEt($pdo, $TABLO_SUTUNLARI, $koleksiyon, $belgeId, $yeniVeri, $mevcutSatir);
             }
         });
     }
@@ -1267,11 +1464,15 @@ try {
         tabloyaKaydet($pdo, $koleksiyon, $yeniId, $yeniVeri, $TABLO_SUTUNLARI);
         $pdo->commit();
 
-        arkaPlandaBildirimCalistir(["durum" => "basarili", "id" => $yeniId], function () use ($pdo, $koleksiyon, $yeniId, $yeniVeri) {
+        arkaPlandaBildirimCalistir(["durum" => "basarili", "id" => $yeniId], function () use ($pdo, $TABLO_SUTUNLARI, $koleksiyon, $yeniId, $yeniVeri) {
             if ($koleksiyon === 'patron_bildirimleri') {
                 $baslik = (string)($yeniVeri['baslik'] ?? 'Yeni Yönetim Bildirimi');
                 $mesaj = (string)($yeniVeri['detay'] ?? ($yeniVeri['mesaj'] ?? 'Yeni bir sipariş veya sistem uyarısı var.'));
                 yoneticiBildirimFcmGonder($pdo, $baslik, $mesaj, ["bildirim_id" => $yeniId]);
+            } elseif ($koleksiyon === 'degerlendirmeler') {
+                yeniDegerlendirmeBildirimiGonder($pdo, $TABLO_SUTUNLARI, $yeniId, $yeniVeri);
+            } else {
+                disOlayPatronBildirimiKontrolEt($pdo, $TABLO_SUTUNLARI, $koleksiyon, $yeniId, $yeniVeri, null);
             }
         });
     }

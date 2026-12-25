@@ -34,6 +34,14 @@ import {
   sinyalDurumuHesapla,
   siparisAnahtariTemizle,
 } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
+import {
+  ikiNoktaArasiMetreHesapla,
+  mesafeFormatla,
+  siparisGecikmeDurumuHesapla,
+  siparisTeslimatKonumuBul,
+  type SiparisSureDurumu,
+  type TeslimatHaritaHedefi,
+} from '@/src/MalzemeCekmeceleri/Kurye/teslimatHaritaYardimcisi';
 
 interface KuryeHaritaBilgisi {
   id: string;
@@ -107,50 +115,91 @@ function markerIkonuOlustur(
   sinyal: 'canli' | 'eski' | 'yok',
   kuryeDurumu: KuryeDurumTipi,
   secili: boolean,
-  gpsKapali: boolean
+  baskaSecili: boolean,
+  gpsKapali: boolean,
+  geciktiMi = false,
+  gecenDakika?: number
 ): L.DivIcon {
-  const renk = gpsKapali
-    ? '#e11d48'
-    : kuryeDurumu === 'cevrimdisi'
-    ? '#6b7280'
-    : kuryeDurumu === 'molada'
-    ? '#f59e0b'
-    : kuryeDurumu === 'yolda'
-    ? '#38bdf8'
-    : sinyal === 'canli'
-    ? '#10b981'
-    : '#f59e0b';
+  const renk =
+    gpsKapali || geciktiMi
+      ? '#e11d48'
+      : kuryeDurumu === 'cevrimdisi'
+      ? '#6b7280'
+      : kuryeDurumu === 'molada'
+      ? '#f59e0b'
+      : kuryeDurumu === 'yolda'
+      ? '#38bdf8'
+      : sinyal === 'canli'
+      ? '#10b981'
+      : '#f59e0b';
   const halka = secili
-    ? '0 0 0 4px rgba(245, 158, 11, 0.55)'
-    : gpsKapali
+    ? '0 0 0 4px rgba(245, 158, 11, 0.7), 0 8px 20px rgba(0, 0, 0, 0.65)'
+    : gpsKapali || geciktiMi
     ? '0 0 0 4px rgba(225, 29, 72, 0.45)'
     : '0 4px 12px rgba(0, 0, 0, 0.45)';
   const ilkAd = guvenliMetin(adSoyad.split(' ')[0] || 'Kurye');
   const durumEk = gpsKapali
     ? ' • GPS Kapalı'
+    : geciktiMi && gecenDakika !== undefined
+    ? ` • ⚠️ ${gecenDakika} dk`
     : kuryeDurumu === 'cevrimdisi'
     ? ' • Çevrimdışı'
     : kuryeDurumu === 'molada'
     ? ' • Molada'
     : kuryeDurumu === 'yolda'
-    ? ' • Yolda'
+    ? gecenDakika !== undefined
+      ? ` • ${gecenDakika} dk`
+      : ' • Yolda'
     : '';
-  const etiketBg = gpsKapali
-    ? '#4c0519'
-    : kuryeDurumu === 'cevrimdisi'
-    ? '#111827'
-    : kuryeDurumu === 'molada'
-    ? '#451a03'
-    : '#180A1F';
+  const etiketBg =
+    gpsKapali || geciktiMi
+      ? '#4c0519'
+      : kuryeDurumu === 'cevrimdisi'
+      ? '#111827'
+      : kuryeDurumu === 'molada'
+      ? '#451a03'
+      : '#180A1F';
+  const etiketKenar = secili ? '#fbbf24' : renk;
+  const noktaBoyut = secili ? 18 : 16;
+  const olcek = secili ? 1.32 : baskaSecili ? 0.92 : 1;
+  const opaklik = baskaSecili ? 0.78 : 1;
 
   return L.divIcon({
     className: 'afyon-kurye-marker',
     html: `
-      <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);pointer-events:auto;">
-        <div style="background:${etiketBg};color:#fff;border:1.5px solid ${renk};border-radius:8px;padding:2px 7px;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:${halka};margin-bottom:4px;">
+      <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%) scale(${olcek});transform-origin:50% 100%;opacity:${opaklik};transition:transform 180ms ease,opacity 180ms ease;pointer-events:auto;">
+        <div style="background:${etiketBg};color:#fff;border:${secili ? '2px' : '1.5px'} solid ${etiketKenar};border-radius:8px;padding:${secili ? '3px 9px' : '2px 7px'};font-size:11px;font-weight:800;white-space:nowrap;box-shadow:${halka};margin-bottom:4px;">
           ${ilkAd}${durumEk}
         </div>
-        <div style="width:16px;height:16px;border-radius:9999px;background:${renk};border:2.5px solid #fff;box-shadow:${halka};"></div>
+        <div style="width:${noktaBoyut}px;height:${noktaBoyut}px;border-radius:9999px;background:${renk};border:${secili ? '3px solid #fef3c7' : '2.5px solid #fff'};box-shadow:${halka};"></div>
+      </div>
+    `,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  });
+}
+
+function teslimatIkonuOlustur(
+  kod: string,
+  musteriAdi: string,
+  secili: boolean,
+  geciktiMi: boolean
+): L.DivIcon {
+  const sinirRenk = geciktiMi ? '#f43f5e' : secili ? '#f59e0b' : '#38bdf8';
+  const bgRenk = geciktiMi ? '#4c0519' : '#082f49';
+  const etiket = guvenliMetin(
+    musteriAdi ? `${musteriAdi.split(' ')[0]} (#${kod})` : `Teslimat #${kod}`
+  );
+  const olcek = secili ? 1.15 : 0.95;
+
+  return L.divIcon({
+    className: 'afyon-teslimat-marker',
+    html: `
+      <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%) scale(${olcek});transform-origin:50% 100%;transition:transform 180ms ease;pointer-events:auto;">
+        <div style="background:${bgRenk};color:#f0f9ff;border:1.5px solid ${sinirRenk};border-radius:8px;padding:2px 6px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.45);margin-bottom:3px;">
+          🏠 ${etiket}
+        </div>
+        <div style="width:12px;height:12px;border-radius:4px;transform:rotate(45deg);background:${sinirRenk};border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.5);"></div>
       </div>
     `,
     iconSize: [0, 0],
@@ -180,10 +229,40 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
   const haritaRef = useRef<L.Map | null>(null);
   const katmanRef = useRef<L.TileLayer | null>(null);
   const isaretcilerRef = useRef<Map<string, L.Marker>>(new Map());
+  const isaretciIkonAnahtariRef = useRef<Map<string, string>>(new Map());
+  const teslimatIsaretcilerRef = useRef<Map<string, L.Marker>>(new Map());
+  const teslimatIkonAnahtariRef = useRef<Map<string, string>>(new Map());
+  const rotaCizgileriRef = useRef<Map<string, L.Polyline>>(new Map());
   const ilkOdakYapildiRef = useRef(false);
+  const sonSigdirAnahtariRef = useRef('');
+  const oncekiOdakIdRef = useRef<string | null>(null);
+  const odakKuryeIdRef = useRef<string | null>(odakKuryeId);
+  const onOdakSecRef = useRef(onOdakSec);
+  const programatikHareketRef = useRef(false);
+  const programatikZamanlayiciRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const manuelEtkilesimBitisRef = useRef(0);
   const [haritaKatmani, setHaritaKatmani] = useState<'sokak' | 'uydu'>('sokak');
   const [tamEkranMi, setTamEkranMi] = useState(false);
   const [durumBilgisi, setDurumBilgisi] = useState<string | null>(null);
+
+  const programatikHareketBaslat = useCallback(() => {
+    programatikHareketRef.current = true;
+    if (programatikZamanlayiciRef.current) {
+      clearTimeout(programatikZamanlayiciRef.current);
+    }
+    programatikZamanlayiciRef.current = setTimeout(() => {
+      programatikHareketRef.current = false;
+      programatikZamanlayiciRef.current = null;
+    }, 600);
+  }, []);
+
+  useEffect(() => {
+    odakKuryeIdRef.current = odakKuryeId;
+  }, [odakKuryeId]);
+
+  useEffect(() => {
+    onOdakSecRef.current = onOdakSec;
+  }, [onOdakSec]);
 
   const mesajGoster = useCallback((metin: string) => {
     setDurumBilgisi(metin);
@@ -270,6 +349,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
         aktifSiparisler,
         nokta.konum
       );
+      const gecikme = aktifSiparis ? siparisGecikmeDurumuHesapla(aktifSiparis, simdiMs) : null;
       if (gpsKapali) {
         liste.push({
           id: nokta.id,
@@ -284,10 +364,33 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
           mesaj: 'Aktif paket var, sinyal kesildi',
           aktifPaketVarMi: true,
         });
+      } else if (gecikme?.geciktiMi) {
+        liste.push({
+          id: nokta.id,
+          ad: nokta.ad,
+          mesaj: `Teslimat ${gecikme.gecenDakika} dk oldu (Gecikme)`,
+          aktifPaketVarMi: true,
+        });
       }
     }
     return liste;
   }, [tumAktifNoktalar, aktifSiparisler, simdiMs]);
+
+  const kuryeHedefKonumHaritasi = useMemo(() => {
+    const harita = new Map<string, TeslimatHaritaHedefi>();
+    for (const nokta of tumAktifNoktalar) {
+      const aktifSiparis = kuryeAktifSiparisiBul(
+        { id: nokta.id, telefon: nokta.telefon, ad_soyad: nokta.ad },
+        aktifSiparisler,
+        nokta.konum
+      );
+      const hedef = siparisTeslimatKonumuBul(aktifSiparis);
+      if (hedef) {
+        harita.set(nokta.id, hedef);
+      }
+    }
+    return harita;
+  }, [tumAktifNoktalar, aktifSiparisler]);
 
   useEffect(() => {
     if (!haritaKapsayiciRef.current || haritaRef.current) return;
@@ -305,10 +408,46 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
 
     katmanRef.current = sokakKatmani;
     haritaRef.current = harita;
+
+    const manuelEtkilesimKaydet = () => {
+      if (!programatikHareketRef.current) {
+        manuelEtkilesimBitisRef.current = Date.now() + 15000;
+      }
+    };
+    const hareketBitti = () => {
+      if (programatikZamanlayiciRef.current) {
+        clearTimeout(programatikZamanlayiciRef.current);
+        programatikZamanlayiciRef.current = null;
+      }
+      programatikHareketRef.current = false;
+    };
+    const bosAlanaTiklandi = () => {
+      if (odakKuryeIdRef.current) {
+        onOdakSecRef.current(null);
+      }
+    };
+
+    harita.on('dragstart', manuelEtkilesimKaydet);
+    harita.on('zoomstart', manuelEtkilesimKaydet);
+    harita.on('moveend', hareketBitti);
+    harita.on('click', bosAlanaTiklandi);
+
     setTimeout(() => harita.invalidateSize(), 120);
 
     return () => {
+      if (programatikZamanlayiciRef.current) {
+        clearTimeout(programatikZamanlayiciRef.current);
+        programatikZamanlayiciRef.current = null;
+      }
+      harita.off('dragstart', manuelEtkilesimKaydet);
+      harita.off('zoomstart', manuelEtkilesimKaydet);
+      harita.off('moveend', hareketBitti);
+      harita.off('click', bosAlanaTiklandi);
       isaretcilerRef.current.clear();
+      isaretciIkonAnahtariRef.current.clear();
+      teslimatIsaretcilerRef.current.clear();
+      teslimatIkonAnahtariRef.current.clear();
+      rotaCizgileriRef.current.clear();
       katmanRef.current = null;
       harita.remove();
       haritaRef.current = null;
@@ -370,12 +509,29 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
           ? '#0284c7'
           : '#059669';
       const gpsKapali = kuryeGpsKapaliMi(nokta.konum);
+      const gecikme: SiparisSureDurumu | null = aktifSiparis
+        ? siparisGecikmeDurumuHesapla(aktifSiparis, simdiMs)
+        : null;
+      const geciktiMi = Boolean(gecikme?.geciktiMi);
       const paketSinyalAlarmi = Boolean(aktifSiparis) && !gpsKapali && sinyal !== 'canli';
       const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, yedekKonumSiparisKodu(nokta.konum));
+      const teslimatHedef = kuryeHedefKonumHaritasi.get(nokta.id) || null;
+      const kalanMesafeMetin = teslimatHedef
+        ? mesafeFormatla(
+            ikiNoktaArasiMetreHesapla(
+              nokta.konum.enlem,
+              nokta.konum.boylam,
+              teslimatHedef.enlem,
+              teslimatHedef.boylam
+            )
+          )
+        : '';
       const secili = odakKuryeId === nokta.id;
       const latLng: [number, number] = [nokta.konum.enlem, nokta.konum.boylam];
       const uyariHtml = gpsKapali
         ? `<div style="margin:5px 0;padding:5px 8px;border-radius:7px;background:#ffe4e6;border:1px solid #fb7185;color:#9f1239;font-size:11px;font-weight:800;">⚠️ ${guvenliMetin(kuryeGpsUyariMetni(nokta.konum))}${aktifSiparis ? ' (Aktif paket var!)' : ''}</div>`
+        : geciktiMi && gecikme
+        ? `<div style="margin:5px 0;padding:5px 8px;border-radius:7px;background:#ffe4e6;border:1px solid #fb7185;color:#9f1239;font-size:11px;font-weight:800;">⏱️ ${guvenliMetin(gecikme.etiketMetni)}</div>`
         : paketSinyalAlarmi
         ? `<div style="margin:5px 0;padding:5px 8px;border-radius:7px;background:#ffe4e6;border:1px solid #fb7185;color:#9f1239;font-size:11px;font-weight:800;">⚠️ Aktif paket taşıyor, ${sinyal === 'yok' ? 'sinyal kesildi!' : 'sinyal gecikiyor.'}</div>`
         : '';
@@ -387,6 +543,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
             ${siparisOzeti.musteriAdi ? `<div style="font-size:11px;">Müşteri: <strong>${guvenliMetin(siparisOzeti.musteriAdi)}</strong></div>` : ''}
             ${siparisOzeti.musteriTelefon ? `<div style="font-size:11px;">Müşteri Tel: ${guvenliMetin(siparisOzeti.musteriTelefon)}</div>` : ''}
             ${siparisOzeti.adres ? `<div style="font-size:11px;color:#0369a1;">Adres: ${guvenliMetin(siparisOzeti.adres)}</div>` : ''}
+            ${(gecikme || kalanMesafeMetin) ? `<div style="font-size:11px;margin-top:3px;font-weight:700;color:${geciktiMi ? '#be123c' : '#0369a1'};">${gecikme ? `Süre: ${gecikme.gecenDakika} dk` : ''}${gecikme && kalanMesafeMetin ? ' • ' : ''}${kalanMesafeMetin ? `Kalan Kuş Uçuşu: ${kalanMesafeMetin}` : ''}</div>` : ''}
           </div>
         `
         : '';
@@ -409,18 +566,129 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
       `;
 
       const mevcutIsaretci = isaretcilerRef.current.get(nokta.id);
-      const ikon = markerIkonuOlustur(nokta.ad, sinyal, etkinDurum, secili, gpsKapali);
+      const baskaSecili = Boolean(odakKuryeId && !secili);
+      const ikonAnahtari = `${nokta.ad}|${sinyal}|${etkinDurum}|${secili ? 1 : 0}|${baskaSecili ? 1 : 0}|${gpsKapali ? 1 : 0}|${geciktiMi ? 1 : 0}|${gecikme?.gecenDakika ?? ''}`;
+      const zIndex = secili ? 1000 : gpsKapali || geciktiMi || paketSinyalAlarmi ? 500 : 0;
 
       if (mevcutIsaretci) {
         mevcutIsaretci.setLatLng(latLng);
-        mevcutIsaretci.setIcon(ikon);
-        mevcutIsaretci.setPopupContent(popupIcerigi);
+        mevcutIsaretci.setZIndexOffset(zIndex);
+        if (isaretciIkonAnahtariRef.current.get(nokta.id) !== ikonAnahtari) {
+          const ikon = markerIkonuOlustur(
+            nokta.ad,
+            sinyal,
+            etkinDurum,
+            secili,
+            baskaSecili,
+            gpsKapali,
+            geciktiMi,
+            gecikme?.gecenDakika
+          );
+          mevcutIsaretci.setIcon(ikon);
+          isaretciIkonAnahtariRef.current.set(nokta.id, ikonAnahtari);
+        }
+        const mevcutPopup = mevcutIsaretci.getPopup();
+        if (mevcutPopup && mevcutPopup.getContent() !== popupIcerigi) {
+          mevcutIsaretci.setPopupContent(popupIcerigi);
+        }
       } else {
-        const yeniIsaretci = L.marker(latLng, { icon: ikon })
+        const ikon = markerIkonuOlustur(
+          nokta.ad,
+          sinyal,
+          etkinDurum,
+          secili,
+          baskaSecili,
+          gpsKapali,
+          geciktiMi,
+          gecikme?.gecenDakika
+        );
+        const yeniIsaretci = L.marker(latLng, { icon: ikon, zIndexOffset: zIndex })
           .addTo(harita)
           .bindPopup(popupIcerigi);
-        yeniIsaretci.on('click', () => onOdakSec(nokta.id));
+        yeniIsaretci.on('click', () => onOdakSecRef.current(nokta.id));
+        yeniIsaretci.on('popupclose', () => {
+          setTimeout(() => {
+            if (odakKuryeIdRef.current !== nokta.id) return;
+            const kendiAcik = isaretcilerRef.current.get(nokta.id)?.isPopupOpen();
+            const baskaAcik = [...isaretcilerRef.current.values()].some((m) => m.isPopupOpen());
+            if (!kendiAcik && !baskaAcik) {
+              onOdakSecRef.current(null);
+            }
+          }, 60);
+        });
         isaretcilerRef.current.set(nokta.id, yeniIsaretci);
+        isaretciIkonAnahtariRef.current.set(nokta.id, ikonAnahtari);
+      }
+
+      if (teslimatHedef && siparisOzeti) {
+        const hedefLatLng: [number, number] = [teslimatHedef.enlem, teslimatHedef.boylam];
+        const teslimatPopup = `
+          <div style="min-width:180px;font-family:sans-serif;font-size:12px;color:#111827;line-height:1.4;">
+            <div style="font-weight:800;color:#0369a1;margin-bottom:2px;">🏠 Teslimat Noktası (#${guvenliMetin(siparisOzeti.kod)})</div>
+            ${siparisOzeti.musteriAdi ? `<div>Müşteri: <strong>${guvenliMetin(siparisOzeti.musteriAdi)}</strong></div>` : ''}
+            ${siparisOzeti.adres ? `<div>Adres: ${guvenliMetin(siparisOzeti.adres)}</div>` : ''}
+            <div>Kurye: <strong>${guvenliMetin(nokta.ad)}</strong></div>
+            ${kalanMesafeMetin ? `<div>Kalan Kuş Uçuşu: <strong>${kalanMesafeMetin}</strong></div>` : ''}
+            ${gecikme ? `<div style="color:${geciktiMi ? '#be123c' : '#0369a1'};font-weight:700;">${guvenliMetin(gecikme.etiketMetni)}</div>` : ''}
+          </div>
+        `;
+        const mevcutTeslimat = teslimatIsaretcilerRef.current.get(nokta.id);
+        const teslimatAnahtar = `${siparisOzeti.kod}|${siparisOzeti.musteriAdi}|${secili ? 1 : 0}|${geciktiMi ? 1 : 0}`;
+        if (mevcutTeslimat) {
+          mevcutTeslimat.setLatLng(hedefLatLng);
+          mevcutTeslimat.setZIndexOffset(secili ? 900 : 100);
+          if (teslimatIkonAnahtariRef.current.get(nokta.id) !== teslimatAnahtar) {
+            mevcutTeslimat.setIcon(
+              teslimatIkonuOlustur(siparisOzeti.kod, siparisOzeti.musteriAdi, secili, geciktiMi)
+            );
+            teslimatIkonAnahtariRef.current.set(nokta.id, teslimatAnahtar);
+          }
+          const tPopup = mevcutTeslimat.getPopup();
+          if (tPopup && tPopup.getContent() !== teslimatPopup) {
+            mevcutTeslimat.setPopupContent(teslimatPopup);
+          }
+        } else {
+          const yeniTeslimat = L.marker(hedefLatLng, {
+            icon: teslimatIkonuOlustur(siparisOzeti.kod, siparisOzeti.musteriAdi, secili, geciktiMi),
+            zIndexOffset: secili ? 900 : 100,
+          })
+            .addTo(harita)
+            .bindPopup(teslimatPopup);
+          yeniTeslimat.on('click', () => onOdakSecRef.current(nokta.id));
+          teslimatIsaretcilerRef.current.set(nokta.id, yeniTeslimat);
+          teslimatIkonAnahtariRef.current.set(nokta.id, teslimatAnahtar);
+        }
+
+        const rotaRenk = geciktiMi ? '#f43f5e' : secili ? '#f59e0b' : '#38bdf8';
+        const mevcutRota = rotaCizgileriRef.current.get(nokta.id);
+        if (mevcutRota) {
+          mevcutRota.setLatLngs([latLng, hedefLatLng]);
+          mevcutRota.setStyle({
+            color: rotaRenk,
+            weight: secili ? 3.5 : 2,
+            opacity: secili ? 0.95 : baskaSecili ? 0.3 : 0.65,
+          });
+        } else {
+          const yeniRota = L.polyline([latLng, hedefLatLng], {
+            color: rotaRenk,
+            weight: secili ? 3.5 : 2,
+            dashArray: '6 8',
+            opacity: secili ? 0.95 : baskaSecili ? 0.3 : 0.65,
+          }).addTo(harita);
+          rotaCizgileriRef.current.set(nokta.id, yeniRota);
+        }
+      } else {
+        const eskiTeslimat = teslimatIsaretcilerRef.current.get(nokta.id);
+        if (eskiTeslimat) {
+          eskiTeslimat.remove();
+          teslimatIsaretcilerRef.current.delete(nokta.id);
+          teslimatIkonAnahtariRef.current.delete(nokta.id);
+        }
+        const eskiRota = rotaCizgileriRef.current.get(nokta.id);
+        if (eskiRota) {
+          eskiRota.remove();
+          rotaCizgileriRef.current.delete(nokta.id);
+        }
       }
     }
 
@@ -428,41 +696,137 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
       if (!mevcutAnahtarlar.has(id)) {
         isaretci.remove();
         isaretcilerRef.current.delete(id);
+        isaretciIkonAnahtariRef.current.delete(id);
+      }
+    }
+    for (const [id, tIsaretci] of [...teslimatIsaretcilerRef.current.entries()]) {
+      if (!mevcutAnahtarlar.has(id)) {
+        tIsaretci.remove();
+        teslimatIsaretcilerRef.current.delete(id);
+        teslimatIkonAnahtariRef.current.delete(id);
+      }
+    }
+    for (const [id, rota] of [...rotaCizgileriRef.current.entries()]) {
+      if (!mevcutAnahtarlar.has(id)) {
+        rota.remove();
+        rotaCizgileriRef.current.delete(id);
       }
     }
 
-    if (!ilkOdakYapildiRef.current && tumAktifNoktalar.length > 0 && !odakKuryeId) {
-      ilkOdakYapildiRef.current = true;
-      const sinirlar = L.latLngBounds(
-        tumAktifNoktalar.map((n) => [n.konum.enlem, n.konum.boylam] as [number, number])
-      );
-      harita.fitBounds(sinirlar, { padding: [48, 48], maxZoom: 15 });
+    if (tumAktifNoktalar.length > 0 && !odakKuryeId) {
+      const koordinatAnahtari = tumAktifNoktalar
+        .map((n) => {
+          const t = kuryeHedefKonumHaritasi.get(n.id);
+          return `${n.id}:${n.konum.enlem.toFixed(4)},${n.konum.boylam.toFixed(4)}${t ? `>${t.enlem.toFixed(4)},${t.boylam.toFixed(4)}` : ''}`;
+        })
+        .sort()
+        .join('|');
+      const ilkKez = !ilkOdakYapildiRef.current;
+      const manuelDuraklamaBitti = Date.now() >= manuelEtkilesimBitisRef.current;
+      if (ilkKez || (manuelDuraklamaBitti && koordinatAnahtari !== sonSigdirAnahtariRef.current)) {
+        ilkOdakYapildiRef.current = true;
+        sonSigdirAnahtariRef.current = koordinatAnahtari;
+        const tumNoktalar: [number, number][] = [];
+        for (const n of tumAktifNoktalar) {
+          tumNoktalar.push([n.konum.enlem, n.konum.boylam]);
+          const t = kuryeHedefKonumHaritasi.get(n.id);
+          if (t) tumNoktalar.push([t.enlem, t.boylam]);
+        }
+        const sinirlar = L.latLngBounds(tumNoktalar);
+        programatikHareketBaslat();
+        harita.fitBounds(sinirlar, {
+          paddingTopLeft: [56, 68],
+          paddingBottomRight: [56, 48],
+          maxZoom: 15,
+          animate: !ilkKez,
+        });
+      }
     }
-  }, [tumAktifNoktalar, aktifSiparisler, simdiMs, odakKuryeId, onOdakSec, yedekKonumSiparisKodu]);
+  }, [tumAktifNoktalar, kuryeHedefKonumHaritasi, aktifSiparisler, simdiMs, odakKuryeId, yedekKonumSiparisKodu, programatikHareketBaslat]);
+
+  const tumunuSigdir = useCallback(
+    (animate = true) => {
+      const harita = haritaRef.current;
+      if (!harita) return;
+      manuelEtkilesimBitisRef.current = 0;
+      if (tumAktifNoktalar.length === 0) {
+        sonSigdirAnahtariRef.current = '';
+        programatikHareketBaslat();
+        harita.setView(AFYON_MERKEZ_KONUM, 13, { animate });
+        return;
+      }
+      sonSigdirAnahtariRef.current = tumAktifNoktalar
+        .map((n) => {
+          const t = kuryeHedefKonumHaritasi.get(n.id);
+          return `${n.id}:${n.konum.enlem.toFixed(4)},${n.konum.boylam.toFixed(4)}${t ? `>${t.enlem.toFixed(4)},${t.boylam.toFixed(4)}` : ''}`;
+        })
+        .sort()
+        .join('|');
+      const tumNoktalar: [number, number][] = [];
+      for (const n of tumAktifNoktalar) {
+        tumNoktalar.push([n.konum.enlem, n.konum.boylam]);
+        const t = kuryeHedefKonumHaritasi.get(n.id);
+        if (t) tumNoktalar.push([t.enlem, t.boylam]);
+      }
+      const sinirlar = L.latLngBounds(tumNoktalar);
+      programatikHareketBaslat();
+      harita.fitBounds(sinirlar, {
+        paddingTopLeft: [56, 68],
+        paddingBottomRight: [56, 48],
+        maxZoom: 15,
+        animate,
+      });
+    },
+    [tumAktifNoktalar, kuryeHedefKonumHaritasi, programatikHareketBaslat]
+  );
 
   useEffect(() => {
     const harita = haritaRef.current;
-    if (!harita || !odakKuryeId) return;
-    const hedef = tumAktifNoktalar.find((n) => n.id === odakKuryeId);
-    if (!hedef) return;
-    harita.setView([hedef.konum.enlem, hedef.konum.boylam], Math.max(harita.getZoom(), 15), {
-      animate: true,
-    });
-    isaretcilerRef.current.get(odakKuryeId)?.openPopup();
-  }, [odakKuryeId, tumAktifNoktalar]);
-
-  const tumunuSigdir = () => {
-    const harita = haritaRef.current;
     if (!harita) return;
-    onOdakSec(null);
-    if (tumAktifNoktalar.length === 0) {
-      harita.setView(AFYON_MERKEZ_KONUM, 13, { animate: true });
+
+    if (!odakKuryeId) {
+      if (oncekiOdakIdRef.current !== null) {
+        oncekiOdakIdRef.current = null;
+        harita.closePopup();
+        tumunuSigdir(true);
+      }
       return;
     }
-    const sinirlar = L.latLngBounds(
-      tumAktifNoktalar.map((n) => [n.konum.enlem, n.konum.boylam] as [number, number])
-    );
-    harita.fitBounds(sinirlar, { padding: [48, 48], maxZoom: 15 });
+
+    if (oncekiOdakIdRef.current === odakKuryeId) return;
+    const hedef = tumAktifNoktalar.find((n) => n.id === odakKuryeId);
+    if (!hedef) return;
+
+    oncekiOdakIdRef.current = odakKuryeId;
+    programatikHareketBaslat();
+    const teslimatHedef = kuryeHedefKonumHaritasi.get(odakKuryeId);
+    if (teslimatHedef) {
+      const ikiliSinir = L.latLngBounds([
+        [hedef.konum.enlem, hedef.konum.boylam],
+        [teslimatHedef.enlem, teslimatHedef.boylam],
+      ]);
+      harita.fitBounds(ikiliSinir, {
+        paddingTopLeft: [72, 92],
+        paddingBottomRight: [72, 56],
+        maxZoom: 15,
+        animate: true,
+      });
+    } else {
+      harita.setView([hedef.konum.enlem, hedef.konum.boylam], Math.max(harita.getZoom(), 15), {
+        animate: true,
+      });
+    }
+    const isaretci = isaretcilerRef.current.get(odakKuryeId);
+    if (isaretci && !isaretci.isPopupOpen()) {
+      isaretci.openPopup();
+    }
+  }, [odakKuryeId, tumAktifNoktalar, kuryeHedefKonumHaritasi, tumunuSigdir, programatikHareketBaslat]);
+
+  const tumunuGosterTiklandi = () => {
+    oncekiOdakIdRef.current = null;
+    haritaRef.current?.closePopup();
+    onOdakSec(null);
+    tumunuSigdir(true);
   };
 
   const haritaTiklamaYonet = async (e: React.MouseEvent<HTMLDivElement>) => {
@@ -520,7 +884,7 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
             </button>
             <button
               type="button"
-              onClick={tumunuSigdir}
+              onClick={tumunuGosterTiklandi}
               className="px-3 py-1.5 rounded-lg bg-purple-950 hover:bg-purple-900 border border-purple-700 text-amber-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
             >
               <Crosshair className="w-3.5 h-3.5" />
@@ -595,17 +959,25 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
             aktifSiparisVarMi: Boolean(aktifSiparis),
           });
           const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, yedekKonumSiparisKodu(konum));
+          const gecikme = aktifSiparis ? siparisGecikmeDurumuHesapla(aktifSiparis, simdiMs) : null;
+          const hedefKonum = siparisTeslimatKonumuBul(aktifSiparis);
+          const kalanMesafeMetin =
+            konum && hedefKonum
+              ? mesafeFormatla(
+                  ikiNoktaArasiMetreHesapla(konum.enlem, konum.boylam, hedefKonum.enlem, hedefKonum.boylam)
+                )
+              : '';
           const secili = odakKuryeId === kurye.id;
           return (
             <div
               key={kurye.id}
-              onClick={() => konum && onOdakSec(kurye.id)}
+              onClick={() => konum && onOdakSec(secili ? null : kurye.id)}
               className={`p-3 rounded-xl border space-y-2 text-xs transition-colors ${
                 konum ? 'cursor-pointer' : 'opacity-80'
               } ${
                 secili
                   ? 'bg-[#2A1030] border-amber-500'
-                  : gpsKapali || paketSinyalAlarmi
+                  : gpsKapali || paketSinyalAlarmi || gecikme?.geciktiMi
                   ? 'bg-[#260910] border-rose-500/80 hover:border-rose-400'
                   : etkinDurum === 'molada'
                   ? 'bg-[#1D120A] border-amber-700/70 hover:border-amber-500'
@@ -644,12 +1016,14 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                 </div>
               </div>
 
-              {(gpsKapali || paketSinyalAlarmi) && (
+              {(gpsKapali || paketSinyalAlarmi || gecikme?.geciktiMi) && (
                 <div className="px-2 py-1 rounded-lg bg-rose-950/90 border border-rose-500/60 text-[10px] font-bold text-rose-200 flex items-center gap-1.5">
                   <AlertTriangle className="w-3 h-3 text-rose-400 shrink-0" />
                   <span>
                     {gpsKapali
                       ? kuryeGpsUyariMetni(konum)
+                      : gecikme?.geciktiMi
+                      ? gecikme.etiketMetni
                       : sinyal === 'yok'
                       ? 'Aktif paket var, sinyal kesildi!'
                       : 'Aktif paket var, sinyal gecikiyor.'}
@@ -679,6 +1053,13 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
                   {siparisOzeti.adres && (
                     <div className="text-[10px] text-sky-200/90 line-clamp-2">
                       {siparisOzeti.adres}
+                    </div>
+                  )}
+                  {(gecikme || kalanMesafeMetin) && (
+                    <div className={`text-[10px] font-bold pt-0.5 ${gecikme?.geciktiMi ? 'text-rose-300' : 'text-sky-300'}`}>
+                      {gecikme ? gecikme.etiketMetni : ''}
+                      {gecikme && kalanMesafeMetin ? ' • ' : ''}
+                      {kalanMesafeMetin ? `Hedefe: ${kalanMesafeMetin}` : ''}
                     </div>
                   )}
                 </div>
@@ -763,12 +1144,15 @@ export const KuryeCanliHaritasi: React.FC<KuryeCanliHaritasiProps> = ({
             aktifSiparisVarMi: Boolean(aktifSiparis),
           });
           const siparisOzeti = aktifSiparisOzetiCikar(aktifSiparis, yedekKonumSiparisKodu(konum));
+          const secili = odakKuryeId === konum.kuryeId;
           return (
             <div
               key={konum.kayitId}
-              onClick={() => onOdakSec(konum.kuryeId)}
+              onClick={() => onOdakSec(secili ? null : konum.kuryeId)}
               className={`p-3 rounded-xl border cursor-pointer space-y-1.5 text-xs ${
-                gpsKapali || paketSinyalAlarmi
+                secili
+                  ? 'bg-[#2A1030] border-amber-500'
+                  : gpsKapali || paketSinyalAlarmi
                   ? 'bg-[#260910] border-rose-500/80 hover:border-rose-400'
                   : etkinDurum === 'molada'
                   ? 'bg-[#1D120A] border-amber-700/70 hover:border-amber-500'

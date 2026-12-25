@@ -9,15 +9,18 @@ export interface YedeklemeAyarlari {
   sonYedeklemeZamaniDamgasi?: number;
   sonYedekToplamKayit?: number;
   sonYedekBoyutKb?: number;
+  sonYedekKaynagi?: 'otomatik' | 'manuel';
+  sonOtomatikDenemeZamani?: string;
+  sonOtomatikHata?: string;
   apiKey?: string;
 }
 
 export const TABLO_OKUMA_LIMITI = 10000;
 
 /**
- * Canlı MySQL PHP API üzerinde tanımlanan 40 aktif tablo.
- * Eski Firebase döneminden kalan tanımsız tablolar (musteriler, kuryeler,
- * odeme_talepleri, kuponlar, yorumlar) çıkarılmıştır.
+ * Canlı MySQL PHP API üzerinde tanımlanan 43 aktif tablo.
+ * Güvenlik kasası (yonetim_guvenlik_kasasi) bilerek hariç tutulmuştur.
+ * Kuryeler kullanicilar tablosunda, kurye ayarları ise genel_ayarlar tablosunda yedeklenir.
  */
 export const YEDEKLENECEK_KOLEKSIYONLAR = [
   'mutfaklar',
@@ -60,6 +63,9 @@ export const YEDEKLENECEK_KOLEKSIYONLAR = [
   'ortak_sepet_katilimcilari',
   'sepet_elemanlari',
   'urun_seo_kayitlari',
+  'sistem_bildirimleri',
+  'sistem_bildirim_okumalari',
+  'sistem_uyari_bandi',
 ] as const;
 
 const YEREL_YEDEK_AYARLARI_KEY = 'afyon_yedekleme_ayarlari_v2';
@@ -83,6 +89,9 @@ export const yedeklemeAyarlariniGetir = (): YedeklemeAyarlari => {
         sonYedeklemeZamaniDamgasi: Number(parsed.sonYedeklemeZamaniDamgasi || 0) || undefined,
         sonYedekToplamKayit: Number(parsed.sonYedekToplamKayit || 0) || undefined,
         sonYedekBoyutKb: Number(parsed.sonYedekBoyutKb || 0) || undefined,
+        sonYedekKaynagi: parsed.sonYedekKaynagi === 'otomatik' ? 'otomatik' : parsed.sonYedekKaynagi === 'manuel' ? 'manuel' : undefined,
+        sonOtomatikDenemeZamani: parsed.sonOtomatikDenemeZamani || undefined,
+        sonOtomatikHata: parsed.sonOtomatikHata || undefined,
         apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
       };
     }
@@ -114,6 +123,11 @@ export const bulutYedeklemeAyarlariniGetir = async (): Promise<YedeklemeAyarlari
         sonYedekBoyutKb: bulutGuncelMi
           ? Number(bulutAyar.sonYedekBoyutKb || yerel.sonYedekBoyutKb || 0) || undefined
           : yerel.sonYedekBoyutKb,
+        sonYedekKaynagi: bulutGuncelMi
+          ? bulutAyar.sonYedekKaynagi || yerel.sonYedekKaynagi
+          : yerel.sonYedekKaynagi,
+        sonOtomatikDenemeZamani: bulutAyar.sonOtomatikDenemeZamani || yerel.sonOtomatikDenemeZamani || undefined,
+        sonOtomatikHata: bulutAyar.sonOtomatikHata || undefined,
         // Güvenlik: API anahtarı veritabanında saklanmaz, yalnızca bu cihazda tutulur
         apiKey: yerel.apiKey || '',
       };
@@ -125,8 +139,12 @@ export const bulutYedeklemeAyarlariniGetir = async (): Promise<YedeklemeAyarlari
 };
 
 export const YEDEK_AYARLARI_OLAYI = 'afyon_yedekleme_ayarlari_guncellendi';
+export const YEDEK_DURUM_OLAYI = 'afyon_yedekleme_durumu_guncellendi';
 
-export const yedeklemeAyarlariniKaydet = async (ayarlar: YedeklemeAyarlari): Promise<boolean> => {
+export const yedeklemeAyarlariniKaydet = async (
+  ayarlar: YedeklemeAyarlari,
+  ayarlariTetikle = true
+): Promise<boolean> => {
   try {
     localStorage.setItem(YEREL_YEDEK_AYARLARI_KEY, JSON.stringify(ayarlar));
   } catch {}
@@ -139,13 +157,31 @@ export const yedeklemeAyarlariniKaydet = async (ayarlar: YedeklemeAyarlari): Pro
     sonYedeklemeZamaniDamgasi: Number(ayarlar.sonYedeklemeZamaniDamgasi || 0),
     sonYedekToplamKayit: Number(ayarlar.sonYedekToplamKayit || 0),
     sonYedekBoyutKb: Number(ayarlar.sonYedekBoyutKb || 0),
+    sonYedekKaynagi: ayarlar.sonYedekKaynagi || '',
+    sonOtomatikDenemeZamani: ayarlar.sonOtomatikDenemeZamani || '',
+    sonOtomatikHata: ayarlar.sonOtomatikHata || '',
   });
 
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(YEDEK_AYARLARI_OLAYI));
+    window.dispatchEvent(new CustomEvent(YEDEK_DURUM_OLAYI));
+    if (ayarlariTetikle) {
+      window.dispatchEvent(new CustomEvent(YEDEK_AYARLARI_OLAYI));
+    }
   }
 
   return sonuc;
+};
+
+export const yedekOtomatikHataKaydet = async (hataMesaji: string): Promise<void> => {
+  const mevcut = yedeklemeAyarlariniGetir();
+  await yedeklemeAyarlariniKaydet(
+    {
+      ...mevcut,
+      sonOtomatikDenemeZamani: new Date().toLocaleString('tr-TR'),
+      sonOtomatikHata: hataMesaji,
+    },
+    false
+  );
 };
 
 export interface KoleksiyonTaramaSonucu {
@@ -269,7 +305,8 @@ export const yedekDosyasindanGeriYukle = async (
 
 export const bulutaYedekGonder = async (
   hedefUrl: string,
-  apiKey?: string
+  apiKey?: string,
+  kaynak: 'otomatik' | 'manuel' = 'manuel'
 ): Promise<{ basarili: boolean; mesaj: string; boyutKb?: number; toplamKayit?: number }> => {
   const temizUrl = String(hedefUrl || '').trim();
   if (!temizUrl.startsWith('https://')) {
@@ -298,17 +335,24 @@ export const bulutaYedekGonder = async (
 
   const zamaniIsaretle = async () => {
     const mevcut = yedeklemeAyarlariniGetir();
-    await yedeklemeAyarlariniKaydet({
-      ...mevcut,
-      hedefUrl: temizUrl,
-      otomatikYedekleme: mevcut.otomatikYedekleme,
-      otomatikPeriyot: mevcut.otomatikPeriyot || 'gunluk',
-      apiKey: apiKey?.trim() || mevcut.apiKey || '',
-      sonYedeklemeZamani: new Date().toLocaleString('tr-TR'),
-      sonYedeklemeZamaniDamgasi: Date.now(),
-      sonYedekToplamKayit: toplamKayit,
-      sonYedekBoyutKb: boyutKb,
-    });
+    const simdiMetin = new Date().toLocaleString('tr-TR');
+    await yedeklemeAyarlariniKaydet(
+      {
+        ...mevcut,
+        hedefUrl: temizUrl,
+        otomatikYedekleme: mevcut.otomatikYedekleme,
+        otomatikPeriyot: mevcut.otomatikPeriyot || 'gunluk',
+        apiKey: apiKey?.trim() || mevcut.apiKey || '',
+        sonYedeklemeZamani: simdiMetin,
+        sonYedeklemeZamaniDamgasi: Date.now(),
+        sonYedekToplamKayit: toplamKayit,
+        sonYedekBoyutKb: boyutKb,
+        sonYedekKaynagi: kaynak,
+        sonOtomatikDenemeZamani: kaynak === 'otomatik' ? simdiMetin : mevcut.sonOtomatikDenemeZamani,
+        sonOtomatikHata: undefined,
+      },
+      false
+    );
   };
 
   const { yetkiliFetch } = await import('@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi');

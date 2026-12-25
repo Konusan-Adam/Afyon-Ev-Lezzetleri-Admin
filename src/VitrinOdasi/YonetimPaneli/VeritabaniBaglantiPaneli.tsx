@@ -11,6 +11,7 @@ export interface MariaDbTeshisRaporu {
     mutfaklar: boolean;
     yemekler: boolean;
     kategoriler: boolean;
+    degerlendirmeler: boolean;
     tamamlanan_siparisler: boolean;
   };
   canliYoklamaSonuclari: {
@@ -18,13 +19,15 @@ export interface MariaDbTeshisRaporu {
     sube_siparisleri: boolean;
     kurye_konumlari: boolean;
     kacirilan_siparisler: boolean;
+    toplu_siparis_talepleri: boolean;
+    sistem_bildirimleri: boolean;
     patron_bildirimleri: boolean;
     ortak_sepetler: boolean;
     canli_trafik: boolean;
   };
 }
 
-const TESHIS_OTURUM_ANAHTARI = 'afyon_mariadb_teshis_raporu_v2';
+const TESHIS_OTURUM_ANAHTARI = 'afyon_mariadb_teshis_raporu_v3';
 const TESHIS_ONBELLEK_SURESI_MS = 60 * 60 * 1000; // 60 dakika
 
 function oturumdanTeshisOku(): { rapor: MariaDbTeshisRaporu; zamanMs: number } | null {
@@ -78,11 +81,14 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
         mutOk,
         yemOk,
         katOk,
+        degOk,
         tamOk,
         sipOk,
         subeSipOk,
         kuryeOk,
         kacirilanOk,
+        topluOk,
+        sistemBildOk,
         patBildOk,
         ortakSepetOk,
         trafikOk,
@@ -91,11 +97,14 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
         mariaKolTestEt('mutfaklar'),
         mariaKolTestEt('yemekler'),
         mariaKolTestEt('kategoriler'),
+        mariaKolTestEt('degerlendirmeler'),
         mariaKolTestEt('tamamlanan_siparisler'),
         mariaKolTestEt('siparisler'),
         mariaKolTestEt('sube_siparisleri'),
         mariaKolTestEt('kurye_konumlari'),
         mariaKolTestEt('kacirilan_siparisler'),
+        mariaKolTestEt('toplu_siparis_talepleri'),
+        mariaKolTestEt('sistem_bildirimleri'),
         mariaKolTestEt('patron_bildirimleri'),
         mariaKolTestEt('ortak_sepetler'),
         mariaKolTestEt('canli_trafik'),
@@ -104,19 +113,20 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
       const saglikOk = saglik.basarili;
       const mariaDbBagli =
         saglikOk &&
-        (mutOk || yemOk || katOk || tamOk || sipOk || subeSipOk || kuryeOk || trafikOk);
+        (mutOk || yemOk || katOk || degOk || tamOk || sipOk || subeSipOk || kuryeOk || trafikOk);
 
       const yeniRapor: MariaDbTeshisRaporu = {
         bagliMi: mariaDbBagli,
         mariaDbBagli,
         mesaj: mariaDbBagli
-          ? '%100 MariaDB PHP API aktif: Tüm koleksiyonlar (siparişler, kurye konumları, sepetler, bildirimler, canlı trafik) doğrudan MariaDB üzerinden çalışıyor. Firestore tamamen kapalı.'
+          ? '%100 MariaDB PHP API aktif: Tüm koleksiyonlar (siparişler, yorumlar, toplu ihale, kurye konumları, sepetler, bildirimler, canlı trafik) doğrudan MariaDB üzerinden çalışıyor. Firestore tamamen kapalı.'
           : 'MariaDB API erişiminde gecikme veya bağlantı uyarısı var.',
         kaliciKatmanSonuclari: {
           saglik: saglikOk,
           mutfaklar: mutOk,
           yemekler: yemOk,
           kategoriler: katOk,
+          degerlendirmeler: degOk,
           tamamlanan_siparisler: tamOk,
         },
         canliYoklamaSonuclari: {
@@ -124,6 +134,8 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
           sube_siparisleri: subeSipOk,
           kurye_konumlari: kuryeOk,
           kacirilan_siparisler: kacirilanOk,
+          toplu_siparis_talepleri: topluOk,
+          sistem_bildirimleri: sistemBildOk,
           patron_bildirimleri: patBildOk,
           ortak_sepetler: ortakSepetOk,
           canli_trafik: trafikOk,
@@ -149,6 +161,7 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
           mutfaklar: false,
           yemekler: false,
           kategoriler: false,
+          degerlendirmeler: false,
           tamamlanan_siparisler: false,
         },
         canliYoklamaSonuclari: {
@@ -156,6 +169,8 @@ export const VeritabaniBaglantiPaneli: React.FC = () => {
           sube_siparisleri: false,
           kurye_konumlari: false,
           kacirilan_siparisler: false,
+          toplu_siparis_talepleri: false,
+          sistem_bildirimleri: false,
           patron_bildirimleri: false,
           ortak_sepetler: false,
           canli_trafik: false,

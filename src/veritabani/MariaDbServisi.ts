@@ -23,6 +23,7 @@ export const CANLI_YOKLAMA_KOLEKSIYONLARI = new Set<string>([
   'sistem_uyari_bandi',
   'toplu_siparis_talepleri',
   'toplu_siparis_paylari',
+  'degerlendirmeler',
 ]);
 
 export function aktifSiparisKoleksiyonuMu(koleksiyonAdi: string): boolean {
@@ -112,7 +113,7 @@ function agHatasiSessizMi(): boolean {
   return typeof window === 'undefined';
 }
 
-const MAKS_ESZAMANLI_OKUMA = 3;
+const MAKS_ESZAMANLI_OKUMA = 5;
 let aktifOkumaSayisi = 0;
 interface OkumaGorevi {
   yuksekOncelik: boolean;
@@ -236,7 +237,10 @@ export async function mariaDbKoleksiyonGetirDetayli<T>(
   koleksiyon: string,
   maks = 1000
 ): Promise<MariaDbKoleksiyonSonucu<T>> {
-  const yuksekOncelik = koleksiyon === 'kurye_konumlari' || aktifSiparisKoleksiyonuMu(koleksiyon);
+  const yuksekOncelik =
+    koleksiyon === 'kurye_konumlari' ||
+    koleksiyon === 'tamamlanan_siparisler' ||
+    aktifSiparisKoleksiyonuMu(koleksiyon);
   return siraliFetchCalistir(async () => {
     try {
       const url = `${MYSQL_API_URL}?islem=koleksiyon_getir&koleksiyon=${encodeURIComponent(koleksiyon)}&maks=${encodeURIComponent(String(maks))}`;
@@ -469,7 +473,12 @@ export async function mariaDbBelgeKaydet(
       merge,
     });
     const basarili = json?.durum === 'basarili';
-    if (basarili) mariaDbYerelYenile(koleksiyon, false);
+    if (basarili) {
+      mariaDbYerelYenile(koleksiyon, false);
+      if (koleksiyon === 'siparisler' || koleksiyon === 'sube_siparisleri') {
+        mariaDbYerelYenile('tamamlanan_siparisler', false);
+      }
+    }
     return basarili;
   } catch (hata) {
     console.error(`MySQL API ${koleksiyon}/${belgeId} kaydetme hatası:`, hata);
@@ -598,21 +607,23 @@ interface MariaDinleyiciHavuzuKaydi {
   yukleniyor: boolean;
 }
 
-const CANLI_POLLING_ARALIGI_MS = 3_500;
-const KURYE_KONUM_POLLING_ARALIGI_MS = 5_000;
-const KULLANICI_POLLING_ARALIGI_MS = 8_000;
-const ORTA_POLLING_ARALIGI_MS = 12_000;
-const ARKA_PLAN_AKTIF_ARALIK_MS = 12_000;
+const CANLI_POLLING_ARALIGI_MS = 2_000;
+const KURYE_KONUM_POLLING_ARALIGI_MS = 2_500;
+const TAMAMLANAN_POLLING_ARALIGI_MS = 4_000;
+const KULLANICI_POLLING_ARALIGI_MS = 5_000;
+const ORTA_POLLING_ARALIGI_MS = 10_000;
+const ARKA_PLAN_AKTIF_ARALIK_MS = 5_000;
 const SABIT_POLLING_ARALIGI_MS = 60_000;
 const CANLI_OKUMA_LIMITI = 500;
 const SABIT_OKUMA_LIMITI = 2000;
 const HAVUZ_BEKLEME_MS = 10_000;
-const MAKS_HATA_BEKLEME_MS = 30_000;
+const MAKS_HATA_BEKLEME_MS = 6_000;
 const mariaDinleyiciHavuzu = new Map<string, MariaDinleyiciHavuzuKaydi>();
 
 function yoklamaAraligiGetir(koleksiyonAdi: string): number {
   if (aktifSiparisKoleksiyonuMu(koleksiyonAdi)) return CANLI_POLLING_ARALIGI_MS;
   if (koleksiyonAdi === 'kurye_konumlari') return KURYE_KONUM_POLLING_ARALIGI_MS;
+  if (koleksiyonAdi === 'tamamlanan_siparisler') return TAMAMLANAN_POLLING_ARALIGI_MS;
   if (koleksiyonAdi === 'kullanicilar') return KULLANICI_POLLING_ARALIGI_MS;
   if (canliYoklamaKoleksiyonuMu(koleksiyonAdi)) return ORTA_POLLING_ARALIGI_MS;
   return SABIT_POLLING_ARALIGI_MS;
@@ -725,7 +736,7 @@ async function kaydiGuncelle(koleksiyonAdi: string, kayit: MariaDinleyiciHavuzuK
       kayit.ardisikHataSayisi += 1;
       const beklemeMs = Math.min(
         MAKS_HATA_BEKLEME_MS,
-        5_000 * Math.pow(2, Math.max(0, kayit.ardisikHataSayisi - 1))
+        2_000 * Math.pow(2, Math.max(0, kayit.ardisikHataSayisi - 1))
       );
       kayit.sonrakiDenemeZamani = Date.now() + beklemeMs;
       for (const abone of [...kayit.aboneler]) {

@@ -1,10 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Users, Star } from 'lucide-react';
 import { YonetimMusteriler } from './YonetimMusteriler';
 import { YonetimDegerlendirmeler } from './YonetimDegerlendirmeler';
 
-export const YonetimMusteriBirlesik: React.FC = () => {
-  const [sekme, setSekme] = useState<'musteri' | 'yorum'>('musteri');
+export interface MusteriYonlendirmeBilgisi {
+  altSekme: 'musteri' | 'yorum';
+  anahtar: number;
+}
+
+interface YonetimMusteriBirlesikProps {
+  musteriYonlendirme?: MusteriYonlendirmeBilgisi | null;
+}
+
+export const YonetimMusteriBirlesik: React.FC<YonetimMusteriBirlesikProps> = ({
+  musteriYonlendirme,
+}) => {
+  const [sekme, setSekme] = useState<'musteri' | 'yorum'>(
+    musteriYonlendirme?.altSekme || 'musteri'
+  );
+
+  useEffect(() => {
+    if (musteriYonlendirme?.altSekme) {
+      setSekme(musteriYonlendirme.altSekme);
+    }
+  }, [musteriYonlendirme?.altSekme, musteriYonlendirme?.anahtar]);
 
   return (
     <div className="space-y-4">

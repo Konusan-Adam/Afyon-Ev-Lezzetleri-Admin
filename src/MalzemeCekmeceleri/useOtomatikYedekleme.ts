@@ -3,6 +3,8 @@ import {
   bulutYedeklemeAyarlariniGetir,
   bulutaYedekGonder,
   yedeklemeAyarlariniGetir,
+  yedekOtomatikHataKaydet,
+  YEDEK_AYARLARI_OLAYI,
   YedeklemeAyarlari,
 } from './yedeklemeServisi';
 
@@ -37,6 +39,13 @@ export function useOtomatikYedekleme(aktifMi = true): void {
       const gerekliAralik = periyotMsGetir(ayarlar.otomatikPeriyot);
       if (sonDamga > 0 && simdi - sonDamga < gerekliAralik) return;
 
+      if (!ayarlar.apiKey?.trim()) {
+        await yedekOtomatikHataKaydet(
+          'Otomatik yedek zamanı geldi ancak bu cihazda Arşiv API Anahtarı kayıtlı değil.'
+        );
+        return;
+      }
+
       try {
         const kilitDamga = Number(localStorage.getItem(KILIT_ANAHTARI) || 0);
         if (kilitDamga > 0 && simdi - kilitDamga < KILIT_SURESI_MS) return;
@@ -47,9 +56,12 @@ export function useOtomatikYedekleme(aktifMi = true): void {
 
       calisiyorRef.current = true;
       try {
-        await bulutaYedekGonder(temizUrl, ayarlar.apiKey);
-      } catch {
-        // Sessiz arka plan denemesi; bir sonraki döngüde tekrar dener
+        const sonuc = await bulutaYedekGonder(temizUrl, ayarlar.apiKey, 'otomatik');
+        if (!sonuc.basarili) {
+          await yedekOtomatikHataKaydet(sonuc.mesaj || 'Arka plan otomatik yedek gönderilemedi.');
+        }
+      } catch (err: any) {
+        await yedekOtomatikHataKaydet(err?.message || 'Arka plan otomatik yedek sırasında bağlantı hatası.');
       } finally {
         calisiyorRef.current = false;
         try {
@@ -69,13 +81,13 @@ export function useOtomatikYedekleme(aktifMi = true): void {
     const ayarDegistiDinleyici = () => {
       void yedekKontrolVeCalistir();
     };
-    window.addEventListener('afyon_yedekleme_ayarlari_guncellendi', ayarDegistiDinleyici);
+    window.addEventListener(YEDEK_AYARLARI_OLAYI, ayarDegistiDinleyici);
 
     return () => {
       durduruldu = true;
       window.clearTimeout(ilkZamanlayici);
       window.clearInterval(aralikZamanlayici);
-      window.removeEventListener('afyon_yedekleme_ayarlari_guncellendi', ayarDegistiDinleyici);
+      window.removeEventListener(YEDEK_AYARLARI_OLAYI, ayarDegistiDinleyici);
     };
   }, [aktifMi]);
 }

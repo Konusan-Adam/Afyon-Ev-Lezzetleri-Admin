@@ -33,6 +33,7 @@ import { useCanliHakedisTalepleri } from '@/src/MalzemeCekmeceleri/useCanliHaked
 import { useCanliMutfakAfisleri } from '@/src/MalzemeCekmeceleri/useCanliMutfakAfisleri';
 import { useCanliCokluMenuler } from '@/src/MalzemeCekmeceleri/useCanliCokluMenuler';
 import { useCanliKacirilanSiparisler } from '@/src/MalzemeCekmeceleri/useCanliKacirilanSiparisler';
+import { useBekleyenDegerlendirmeSayisi } from '@/src/MalzemeCekmeceleri/Degerlendirme/useBekleyenDegerlendirmeSayisi';
 import { YonetimMutfaklar, type MutfakYonlendirmeBilgisi } from './YonetimMutfaklar';
 import { YonetimMutfakAfisleri } from './YonetimMutfaklar/YonetimMutfakAfisleri';
 import { YonetimSiparisBirlesik } from './YonetimSiparisBirlesik';
@@ -47,7 +48,7 @@ import { FaturaMerkezi } from './FaturaYonetimi/FaturaMerkezi';
 import { YonetimKomisyonlar } from './YonetimKomisyonlar';
 import { YonetimOzetBirlesik } from './YonetimOzetBirlesik';
 import { YonetimGelAlSubeleri } from './YonetimGelAlSubeleri';
-import { YonetimMusteriBirlesik } from './YonetimMusteriBirlesik';
+import { YonetimMusteriBirlesik, type MusteriYonlendirmeBilgisi } from './YonetimMusteriBirlesik';
 import { YonetimSistemBirlesik } from './YonetimSistemBirlesik';
 import { YonetimLezzetDanismani } from '../Bilesenler/YapayZekaDanismani/YonetimLezzetDanismani';
 import { HukukVeZamanDamgasiMasasi } from './HukukiDelilMerkezi/HukukVeZamanDamgasiMasasi';
@@ -79,6 +80,7 @@ export const YonetimPaneli: React.FC = () => {
   const { bekleyenSayisi: bekleyenAfisSayisi } = useCanliMutfakAfisleri();
   const { bekleyenSayisi: bekleyenCokluMenuSayisi } = useCanliCokluMenuler();
   const { yeniSayisi: yeniKacirilanSayisi } = useCanliKacirilanSiparisler();
+  const bekleyenYorumSayisi = useBekleyenDegerlendirmeSayisi();
   const { sesAktifMi, sesiEtkinlestir } = usePatronCanliAlarmMerkezi();
   const { otopilotDurumu, sonOzet: otopilotSonOzet } = useSeoOtopilot(true);
   useOtomatikYedekleme(true);
@@ -93,6 +95,8 @@ export const YonetimPaneli: React.FC = () => {
     useState<TopluSiparisYonlendirmeBilgisi | null>(null);
   const [kuryeYonlendirme, setKuryeYonlendirme] =
     useState<KuryeYonlendirmeBilgisi | null>(null);
+  const [musteriYonlendirme, setMusteriYonlendirme] =
+    useState<MusteriYonlendirmeBilgisi | null>(null);
   const { okunmamisSayisi: okunmamisBildirimSayisi } = usePatronBildirimleri();
   const [altMenuGorunur, setAltMenuGorunur] = useState(true);
   const [sayfaAsagidaMi, setSayfaAsagidaMi] = useState(false);
@@ -186,6 +190,12 @@ export const YonetimPaneli: React.FC = () => {
         anahtar: Date.now(),
       });
     }
+    if (sekme === 'musteriler' && hedef?.altSekme === 'yorumlar') {
+      setMusteriYonlendirme({
+        altSekme: 'yorum',
+        anahtar: Date.now(),
+      });
+    }
   };
 
   const menuElemanlari: { id: YonetimSekmesi; baslik: string; ikon: any; rozet?: string; sayi?: number }[] = [
@@ -220,7 +230,12 @@ export const YonetimPaneli: React.FC = () => {
     { id: 'komisyonlar', baslik: 'Komisyon Yönetimi', ikon: Percent },
     { id: 'ozet', baslik: 'Genel Özet & Raporlar', ikon: BarChart3 },
     { id: 'gel_al_subeleri', baslik: 'Şube & Gel-Al', ikon: MapPin },
-    { id: 'musteriler', baslik: 'Müşteri & Yorumlar', ikon: Users },
+    {
+      id: 'musteriler',
+      baslik: 'Müşteri & Yorumlar',
+      ikon: Users,
+      rozet: bekleyenYorumSayisi > 0 ? `${bekleyenYorumSayisi} Yorum` : undefined,
+    },
     { id: 'trafik_analiz', baslik: 'Canlı Ziyaretçi & Bot', ikon: Activity, rozet: 'Canlı' },
     { id: 'hukuki_delil', baslik: 'Hukuki Delil & Damga', ikon: FileCheck2, rozet: 'Salt-Okunur' },
     { id: 'sistem_bildirimleri', baslik: 'Sistem Bildirimleri & Duyurular', ikon: BellRing },
@@ -484,7 +499,9 @@ export const YonetimPaneli: React.FC = () => {
           {aktifSekme === 'komisyonlar' && <YonetimKomisyonlar />}
           {aktifSekme === 'ozet' && <YonetimOzetBirlesik />}
           {aktifSekme === 'gel_al_subeleri' && <YonetimGelAlSubeleri subeYonlendirme={subeYonlendirme} />}
-          {aktifSekme === 'musteriler' && <YonetimMusteriBirlesik />}
+          {aktifSekme === 'musteriler' && (
+            <YonetimMusteriBirlesik musteriYonlendirme={musteriYonlendirme} />
+          )}
           {aktifSekme === 'trafik_analiz' && <YonetimTrafikIzleme />}
           {aktifSekme === 'hukuki_delil' && <HukukVeZamanDamgasiMasasi />}
           {aktifSekme === 'sistem_bildirimleri' && <SistemBildirimleriMerkezi />}

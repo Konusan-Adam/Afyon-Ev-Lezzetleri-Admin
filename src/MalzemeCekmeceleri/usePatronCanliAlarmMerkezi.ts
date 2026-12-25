@@ -20,6 +20,7 @@ let ilkSiparisYuklendi = false;
 let ilkSubeYuklendi = false;
 let ilkTopluYuklendi = false;
 let ilkTopluPayYuklendi = false;
+let ilkDegerlendirmeYuklendi = false;
 
 export function usePatronCanliAlarmMerkezi() {
   const [sesAktifMi, setSesAktifMi] = useState<boolean>(sesMotoruCalisiyorMu());
@@ -258,6 +259,67 @@ export function usePatronCanliAlarmMerkezi() {
     return () => {
       aktif = false;
       durdurTopluPay();
+    };
+  }, []);
+
+  // 5. Canlı 'degerlendirmeler' dinleyicisi (Yeni Müşteri Değerlendirme & Yorum Bildirimleri)
+  useEffect(() => {
+    if (!canliFirebaseAktifMi()) return;
+
+    let aktif = true;
+
+    const durdurDegerlendirme = koleksiyonuCanliDinle<any>('degerlendirmeler', (liste) => {
+      if (!aktif || !Array.isArray(liste)) return;
+
+      if (!ilkDegerlendirmeYuklendi) {
+        alarmKimlikleriniTopluKaydet(
+          liste
+            .map((d) => String(d.id || d.kimlik || ''))
+            .filter(Boolean)
+            .map((id) => `degerlendirme:${id}`)
+        );
+        ilkDegerlendirmeYuklendi = true;
+        return;
+      }
+
+      liste.forEach((d) => {
+        const degId = String(d.id || d.kimlik || '');
+        if (!degId || !alarmKimliginiKaydet(`degerlendirme:${degId}`)) return;
+
+        const subeId = String(d.sube_id || '').trim();
+        const subeAdi = String(d.sube_adi || '').trim();
+        const subeMi = d.tur === 'sube' || subeId !== '';
+        const mutfakAdi = String(d.mutfak_adi || '').trim();
+        const hedefEtiket = subeMi ? (subeAdi ? ` [${subeAdi}]` : '') : (mutfakAdi ? ` [${mutfakAdi}]` : '');
+        const musteriAdi = String(d.musteri_adi || 'Afyonlu Misafir').trim();
+        const lezzetPuani = Number(d.lezzet_puani ?? d.puan ?? 0);
+        const kuryePuani = Number(d.kurye_puani ?? 0);
+        const hijyenPuani = Number(d.hijyen_puani ?? 0);
+        const siparisKodu = String(d.siparis_kodu || d.siparis_id || d.siparis_kimligi || '').trim();
+        const siparisEtiket = siparisKodu ? ` (#${siparisKodu})` : '';
+        const yorum = String(d.yorum_metni || d.yorum || '').trim();
+        const kisaYorum = yorum.length > 140 ? `${yorum.slice(0, 140)}...` : yorum;
+
+        const baslikTemel = subeMi ? 'Yeni Şube Değerlendirmesi' : 'Yeni Değerlendirme';
+        const baslik = lezzetPuani > 0 ? `${baslikTemel} (${lezzetPuani}/5) ⭐` : `${baslikTemel} ⭐`;
+        const puanParcalari: string[] = [];
+        if (lezzetPuani > 0) puanParcalari.push(`lezzet ${lezzetPuani}/5`);
+        if (kuryePuani > 0 && !subeMi) puanParcalari.push(`kurye ${kuryePuani}/5`);
+        if (hijyenPuani > 0 && subeMi) puanParcalari.push(`hijyen ${hijyenPuani}/5`);
+        const detay = kisaYorum
+          ? `${musteriAdi}${hedefEtiket}${siparisEtiket}: ${kisaYorum}`
+          : `${musteriAdi}${hedefEtiket}${siparisEtiket}${
+              puanParcalari.length > 0 ? ` ${puanParcalari.join(', ')}` : ''
+            } puan verdi.`;
+
+        patronZilSesiCal(baslik, detay);
+        masaustuBildirimGonder(baslik, detay, `degerlendirme-${degId}`);
+      });
+    });
+
+    return () => {
+      aktif = false;
+      durdurDegerlendirme();
     };
   }, []);
 

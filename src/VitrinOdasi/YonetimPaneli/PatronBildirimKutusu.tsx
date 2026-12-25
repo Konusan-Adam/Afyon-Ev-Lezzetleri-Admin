@@ -18,7 +18,8 @@ import {
   Megaphone,
   Music,
   AlertOctagon,
-  Layers
+  Layers,
+  Star
 } from 'lucide-react';
 import { 
   usePatronBildirimleri,
@@ -36,7 +37,8 @@ export interface BildirimYonlendirmeHedefi {
     | 'ev_mutfaklari'
     | 'mutfak_afisleri'
     | 'hakedisler_odemeler'
-    | 'coklu_menuler';
+    | 'coklu_menuler'
+    | 'yorumlar';
   subeId?: string;
   metinIpucu?: string;
 }
@@ -232,6 +234,24 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
         return;
       }
 
+      const degerlendirmeBildirimiMi =
+        b.tur === 'yeni_degerlendirme' ||
+        b.hedefSekme === 'musteriler_yorumlar' ||
+        b.hedefSekme === 'degerlendirmeler' ||
+        baslikKucuk.includes('değerlendirme') ||
+        baslikKucuk.includes('degerlendirme') ||
+        baslikKucuk.includes('yorum');
+
+      if (degerlendirmeBildirimiMi) {
+        onSekmeSec('musteriler', {
+          sekme: 'musteriler',
+          altSekme: 'yorumlar',
+          metinIpucu: b.ilgiliKimlik,
+        });
+        onKapat();
+        return;
+      }
+
       if (b.tur === 'yeni_siparis' || b.tur === 'iade_talebi' || b.tur === 'siparis_durumu' || b.tur === 'genel') {
         onSekmeSec('siparisler');
       } else if (b.tur === 'yeni_kurye') {
@@ -276,6 +296,7 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
       case 'iade_talebi': return <AlertTriangle className="w-4 h-4 text-rose-400" />;
       case 'hakedis_talebi': return <Wallet className="w-4 h-4 text-amber-400" />;
       case 'yeni_siparis': return <ShoppingBag className="w-4 h-4 text-orange-400" />;
+      case 'yeni_degerlendirme': return <Star className="w-4 h-4 text-amber-400" />;
       case 'eksik_belge': return <ShieldAlert className="w-4 h-4 text-rose-400" />;
       case 'siparis_durumu': return <RefreshCw className="w-4 h-4 text-blue-400" />;
       case 'genel': return <Clock className="w-4 h-4 text-blue-400" />;
