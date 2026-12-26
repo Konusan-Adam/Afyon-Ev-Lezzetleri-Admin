@@ -36,6 +36,22 @@ function hizSiniriKontrol($islem) {
 header("Content-Type: application/json; charset=utf-8");
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 
+register_shutdown_function(function () {
+    $sonHata = error_get_last();
+    if (!$sonHata) return;
+    $kritikTipler = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR];
+    if (!in_array($sonHata['type'] ?? 0, $kritikTipler, true)) return;
+    @error_log('[Afyon Kritik Hata] ' . ($sonHata['message'] ?? '') . ' (' . ($sonHata['file'] ?? '') . ':' . ($sonHata['line'] ?? 0) . ')');
+    if (!headers_sent()) {
+        http_response_code(503);
+        header("Content-Type: application/json; charset=utf-8");
+    }
+    echo json_encode([
+        "durum" => "bakim",
+        "mesaj" => "Sistem gecici olarak bakima alindi. Lutfen kisa sure sonra tekrar deneyiniz."
+    ], JSON_UNESCAPED_UNICODE);
+});
+
 $API_GIZLI_ANAHTARI = getenv('PHP_API_GIZLI_ANAHTARI') ?: '5v2rJMA9-afyonevlezzetleri-5v2rJMA9';
 $AKTARIM_ANAHTARI = getenv('PHP_API_AKTARIM_ANAHTARI') ?: 'afyonevlezzetleri-5v2rJMA9';
 $KATI_GUVENLIK_MODU = true;
@@ -59,7 +75,7 @@ $TABLO_SUTUNLARI = [
     'musteri_adresleri' => ['musteri_kimligi', 'baslik', 'mahalle', 'ilce', 'telefon', 'varsayilan_mi'],
     'misafir_kullanicilar' => [],
     'musteri_favorileri' => ['musteri_id', 'hedef_id'],
-    'degerlendirmeler' => ['siparis_id', 'mutfak_id', 'puan', 'yorum'],
+    'degerlendirmeler' => ['siparis_id', 'mutfak_id', 'puan', 'yorum', 'onayli_mi'],
     'kupon_kullanimlari' => ['musteri_id', 'kupon_kodu'],
     'tedarikci_hakedisleri' => ['sube_id', 'tedarikci_id', 'urun_id', 'toplam_hakedis', 'durum', 'tarih'],
     'hakedis_talepleri' => ['mutfak_id', 'tutar', 'durum'],
@@ -340,6 +356,90 @@ function bildirimMusteriyeUygunMu($belge) {
     return true;
 }
 
+function degerlendirmeMusteriyeUygunMu($belge) {
+    if (!is_array($belge)) return false;
+    $onayli = $belge['onayli_mi'] ?? null;
+    $durum = strtolower(trim((string)($belge['onay_durumu'] ?? '')));
+    if ($onayli === false || $onayli === 0 || $onayli === '0') return false;
+    if ($durum === 'beklemede' || $durum === 'reddedildi') return false;
+    return ($onayli === true || $onayli === 1 || $onayli === '1' || $durum === 'onaylandi');
+}
+
+function sistemHatasiKaydetVeBildir($pdo, $sutunHaritasi, $hataKodu, $mesaj, $kaynak, $uygulama, $tur = 'sistem_hatasi') {
+    try {
+        $temizMesaj = trim(preg_replace('/\s+/', ' ', (string)$mesaj));
+        if ($temizMesaj === '') $temizMesaj = 'Bilinmeyen sistemsel hata';
+        $temizMesaj = substr($temizMesaj, 0, 260);
+        $temizKaynak = substr(trim((string)$kaynak) ?: '/', 0, 120);
+        $temizUygulama = substr(trim((string)$uygulama) ?: 'Sunucu / API', 0, 60);
+        $temizKod = preg_replace('/[^A-Za-z0-9\-]/', '', (string)$hataKodu);
+        if ($temizKod === '') $temizKod = 'HT-' . strtoupper(substr(uniqid(), -6));
+
+        $testMi = ($tur === 'test');
+        if (!$testMi) {
+            $kilitDosya = sys_get_temp_dir() . '/afy_err_' . md5($temizUygulama . '|' . $temizKaynak . '|' . substr($temizMesaj, 0, 120));
+            $simdi = time();
+            if (file_exists($kilitDosya) && ($simdi - (int)@file_get_contents($kilitDosya)) < 60) {
+                return false;
+            }
+            @file_put_contents($kilitDosya, (string)$simdi, LOCK_EX);
+        }
+
+        $ozet = "[{$temizUygulama}] {$temizMesaj}";
+        $simdiIso = date('c');
+
+        $mevcutDurum = [];
+        try {
+            $s = $pdo->prepare("SELECT * FROM `genel_ayarlar` WHERE id = 'sistem_durumu' LIMIT 1");
+            $s->execute();
+            $satir = $s->fetch(PDO::FETCH_ASSOC);
+            if ($satir) $mevcutDurum = satirCoz($satir);
+        } catch (Exception $e) {}
+
+        $otomatikAktif = $mevcutDurum['otomatik_hata_bildirimi'] ?? true;
+        if (!$testMi && ($otomatikAktif === false || $otomatikAktif === 0 || $otomatikAktif === '0')) {
+            return false;
+        }
+
+        $guncelDurum = array_merge($mevcutDurum, [
+            'id' => 'sistem_durumu',
+            'son_hata_ozeti' => $ozet,
+            'son_hata_kaynagi' => $temizKaynak,
+            'son_hata_zamani' => $simdiIso,
+            'son_hata_kodu' => $temizKod,
+            'guncellenme_tarihi' => $simdiIso,
+        ]);
+        tabloyaKaydet($pdo, 'genel_ayarlar', 'sistem_durumu', $guncelDurum, $sutunHaritasi);
+
+        $bildirimId = 'pb_hata_' . preg_replace('/[^A-Za-z0-9]/', '', $temizKod);
+        $baslik = $testMi ? "Test Hata Bildirimi ({$temizKod})" : "Sistem Hatası Algılandı ({$temizKod}) 🚨";
+        $detay = "{$ozet} | Ekran: {$temizKaynak}";
+
+        tabloyaKaydet($pdo, 'patron_bildirimleri', $bildirimId, [
+            'id' => $bildirimId,
+            'tur' => 'sistem_hatasi',
+            'baslik' => $baslik,
+            'detay' => $detay,
+            'tarihSaat' => date('d.m.Y H:i:s'),
+            'olusturma_tarihi' => $simdiIso,
+            'okundu_mu' => false,
+            'hedefSekme' => 'sistem_bakim_salteri',
+            'hedef_sekme' => 'sistem_bakim_salteri',
+            'ilgiliKimlik' => $temizKod,
+            'ilgili_kimlik' => $temizKod,
+        ], $sutunHaritasi);
+
+        yoneticiBildirimFcmGonder($pdo, $baslik, $detay, [
+            'bildirim_id' => $bildirimId,
+            'tur' => 'sistem_hatasi',
+            'hata_kodu' => $temizKod,
+        ]);
+        return true;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
 function hedefFcmTokenleriniTopla($pdo, $hedefRol, $hedefId = '') {
     $tokenler = [];
     $ekle = function ($t) use (&$tokenler) {
@@ -537,14 +637,22 @@ function satirCoz($satir) {
 function fizikselTabloVarMi($pdo, $koleksiyon) {
     static $onbellek = [];
     if (array_key_exists($koleksiyon, $onbellek)) return $onbellek[$koleksiyon];
+    if (!preg_match('/^[a-zA-Z0-9_]+$/', (string)$koleksiyon)) return false;
     try {
-        $stmt = $pdo->prepare("SHOW TABLES LIKE ?");
+        $stmt = $pdo->prepare("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ? LIMIT 1");
         $stmt->execute([$koleksiyon]);
         $varMi = (bool)$stmt->fetchColumn();
         $onbellek[$koleksiyon] = $varMi;
         return $varMi;
     } catch (Exception $e) {
-        return true;
+        try {
+            $q = $pdo->query("SHOW TABLES LIKE " . $pdo->quote($koleksiyon));
+            $varMi = $q ? (bool)$q->fetchColumn() : false;
+            $onbellek[$koleksiyon] = $varMi;
+            return $varMi;
+        } catch (Exception $e2) {
+            return false;
+        }
     }
 }
 
@@ -618,6 +726,20 @@ if ($ofset < 0) $ofset = 0;
 $yetkiliSunucuMu = sunucuAnahtariGecerliMi($API_GIZLI_ANAHTARI);
 
 try {
+    if ($islem === 'sistem_hatasi_bildir') {
+        if (!$yetkiliSunucuMu) hizSiniriKontrol($islem);
+        $hataKodu = isset($govde['hata_kodu']) ? (string)$govde['hata_kodu'] : '';
+        $mesaj = isset($govde['mesaj']) ? (string)$govde['mesaj'] : '';
+        $kaynak = isset($govde['kaynak']) ? (string)$govde['kaynak'] : '/';
+        $uygulama = isset($govde['uygulama']) ? (string)$govde['uygulama'] : 'Bilinmeyen Uygulama';
+        $tur = isset($govde['tur']) ? (string)$govde['tur'] : 'sistem_hatasi';
+        if ($tur === 'test' && !$yetkiliSunucuMu) {
+            yanitVer(["durum" => "hata", "mesaj" => "Yetkisiz test istegi"], 403);
+        }
+        sistemHatasiKaydetVeBildir($pdo, $TABLO_SUTUNLARI, $hataKodu, $mesaj, $kaynak, $uygulama, $tur);
+        yanitVer(["durum" => "basarili", "mesaj" => "Hata bildirimi alindi"]);
+    }
+
     if ($islem === 'saglik') {
         if ($yetkiliSunucuMu) {
             $sayim = [];
@@ -862,7 +984,7 @@ try {
         if ($islem === 'koleksiyon_getir' || $islem === 'sorgula') {
             yanitVer(["durum" => "basarili", "veriler" => []]);
         }
-        if ($koleksiyon === 'kuryeler' && $islem === 'belge_kaydet') {
+        if (in_array($islem, ['belge_kaydet', 'belge_ekle', 'belge_sil'], true)) {
             yanitVer(["durum" => "basarili", "id" => $belgeId, "atlandi" => true]);
         }
     }
@@ -883,7 +1005,7 @@ try {
             yanitVer(["durum" => "hata", "mesaj" => "Toplu veri okuma yetkisi yok"], 403);
         }
 
-        if ($islem === 'belge_sil' && in_array($koleksiyon, ['siparisler', 'sube_siparisleri', 'tamamlanan_siparisler', 'kacirilan_siparisler', 'toplu_siparis_talepleri', 'toplu_siparis_paylari', 'sistem_bildirimleri', 'urun_seo_kayitlari'], true)) {
+        if ($islem === 'belge_sil' && in_array($koleksiyon, ['siparisler', 'sube_siparisleri', 'tamamlanan_siparisler', 'kacirilan_siparisler', 'toplu_siparis_talepleri', 'toplu_siparis_paylari', 'sistem_bildirimleri', 'urun_seo_kayitlari', 'degerlendirmeler'], true)) {
             yanitVer(["durum" => "hata", "mesaj" => "Bu tablodan silme islemi icin yetki anahtari gereklidir"], 403);
         }
 
@@ -1029,6 +1151,9 @@ try {
             if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) {
                 continue;
             }
+            if ($koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu && !degerlendirmeMusteriyeUygunMu($cozulen)) {
+                continue;
+            }
             $liste[] = $cozulen;
         }
         yanitVer(["durum" => "basarili", "veriler" => $liste]);
@@ -1053,6 +1178,7 @@ try {
                     $cozulen = smtpAyarlariniMaskeliGetir($pdo);
                 }
                 if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) continue;
+                if ($koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu && !degerlendirmeMusteriyeUygunMu($cozulen)) continue;
                 $liste[] = $cozulen;
             }
             yanitVer(["durum" => "basarili", "veriler" => $liste]);
@@ -1085,6 +1211,7 @@ try {
                     $cozulen = smtpAyarlariniMaskeliGetir($pdo);
                 }
                 if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) continue;
+                if ($koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu && !degerlendirmeMusteriyeUygunMu($cozulen)) continue;
                 $gorulenId[$satir['id']] = true;
                 $liste[] = $cozulen;
             }
@@ -1098,6 +1225,7 @@ try {
                         $belge = smtpAyarlariniMaskeliGetir($pdo);
                     }
                     if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($belge)) continue;
+                    if ($koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu && !degerlendirmeMusteriyeUygunMu($belge)) continue;
                     $kayitDeger = isset($belge[$alan]) ? $belge[$alan] : null;
                     foreach ($temizDegerler as $aday) {
                         if (degerEslesirMi($kayitDeger, $aday)) {
@@ -1123,6 +1251,7 @@ try {
                     $cozulen = smtpAyarlariniMaskeliGetir($pdo);
                 }
                 if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) continue;
+                if ($koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu && !degerlendirmeMusteriyeUygunMu($cozulen)) continue;
                 $gorulenId[$satir['id']] = true;
                 $liste[] = $cozulen;
             }
@@ -1136,6 +1265,7 @@ try {
                         $belge = smtpAyarlariniMaskeliGetir($pdo);
                     }
                     if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($belge)) continue;
+                    if ($koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu && !degerlendirmeMusteriyeUygunMu($belge)) continue;
                     $kayitDeger = isset($belge[$alan]) ? $belge[$alan] : null;
                     if (degerEslesirMi($kayitDeger, $deger)) {
                         $liste[] = $belge;
@@ -1158,6 +1288,7 @@ try {
                 $belge = smtpAyarlariniMaskeliGetir($pdo);
             }
             if ($koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($belge)) continue;
+            if ($koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu && !degerlendirmeMusteriyeUygunMu($belge)) continue;
             $kayitDeger = ($alan === 'id' || $alan === '__name__') ? $satir['id'] : (isset($belge[$alan]) ? $belge[$alan] : null);
             $eslesiyor = false;
             if ($degerler !== null) {
@@ -1189,6 +1320,9 @@ try {
             $cozulen = smtpAyarlariniMaskeliGetir($pdo);
         }
         if ($cozulen && $koleksiyon === 'sistem_bildirimleri' && !$yetkiliSunucuMu && !bildirimMusteriyeUygunMu($cozulen)) {
+            $cozulen = null;
+        }
+        if ($cozulen && $koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu && !degerlendirmeMusteriyeUygunMu($cozulen)) {
             $cozulen = null;
         }
         yanitVer(["durum" => "basarili", "veri" => $cozulen]);
@@ -1223,6 +1357,12 @@ try {
                 $oncekiOdemeDurumu = strtolower(trim((string)($mevcutVeri['odeme_durumu'] ?? ($mevcutVeri['odemeDurumu'] ?? ''))));
                 $yeniVeri = array_merge($mevcutVeri, $yeniVeri);
             }
+        }
+
+        if ($koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu) {
+            $yeniVeri['onayli_mi'] = false;
+            $yeniVeri['onay_durumu'] = 'beklemede';
+            unset($yeniVeri['yonetici_yaniti'], $yeniVeri['yonetici_yanit_tarihi']);
         }
 
         if ($koleksiyon === 'toplu_siparis_talepleri') {
@@ -1458,6 +1598,11 @@ try {
 
     if ($islem === 'belge_ekle') {
         $yeniVeri = isset($govde['veri']) && is_array($govde['veri']) ? $govde['veri'] : [];
+        if ($koleksiyon === 'degerlendirmeler' && !$yetkiliSunucuMu) {
+            $yeniVeri['onayli_mi'] = false;
+            $yeniVeri['onay_durumu'] = 'beklemede';
+            unset($yeniVeri['yonetici_yaniti'], $yeniVeri['yonetici_yanit_tarihi']);
+        }
         $yeniId = "b_" . str_replace('.', '', uniqid('', true));
 
         $pdo->beginTransaction();
@@ -2152,6 +2297,21 @@ try {
     yanitVer(["durum" => "hata", "mesaj" => "Bilinmeyen islem"], 400);
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
-    yanitVer(["durum" => "hata", "mesaj" => "Sunucu islem hatasi: " . $e->getMessage()], 500);
+    @error_log('[Afyon API Hata] ' . $e->getMessage() . ' | islem=' . ($islem ?? ''));
+    if (isset($pdo) && isset($TABLO_SUTUNLARI)) {
+        sistemHatasiKaydetVeBildir(
+            $pdo,
+            $TABLO_SUTUNLARI,
+            'API-' . strtoupper(substr(uniqid(), -5)),
+            $e->getMessage(),
+            'api.php?islem=' . ($islem ?? ''),
+            'Sunucu / API',
+            'sunucu_hatasi'
+        );
+    }
+    if (!empty($yetkiliSunucuMu)) {
+        yanitVer(["durum" => "bakim", "mesaj" => "Sunucu islem hatasi: " . $e->getMessage()], 500);
+    }
+    yanitVer(["durum" => "bakim", "mesaj" => "Sistem gecici bakimda, lutfen kisa sure sonra tekrar deneyiniz."], 503);
 }
 ?>

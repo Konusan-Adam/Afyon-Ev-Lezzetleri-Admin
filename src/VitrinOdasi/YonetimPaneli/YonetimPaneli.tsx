@@ -22,7 +22,8 @@ import {
   Activity,
   Layers,
   BellRing,
-  Globe
+  Globe,
+  CalendarCheck2
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { PatronBildirimKutusu, type BildirimYonlendirmeHedefi } from './PatronBildirimKutusu';
@@ -41,6 +42,7 @@ import {
   TopluSiparisYonetimi,
   type TopluSiparisYonlendirmeBilgisi,
 } from './TopluSiparis/TopluSiparisYonetimi';
+import { YemekAboneligiYonetimPaneli } from './YemekAboneligi/YemekAboneligiYonetimPaneli';
 import { YonetimKacirilanSiparisler } from './YonetimKacirilanSiparisler';
 import { YonetimKuryeBirlesik, type KuryeYonlendirmeBilgisi } from './YonetimKuryeBirlesik';
 import { YonetimMenuBirlesik, type MenuYonlendirmeBilgisi } from './YonetimMenuBirlesik';
@@ -49,7 +51,8 @@ import { YonetimKomisyonlar } from './YonetimKomisyonlar';
 import { YonetimOzetBirlesik } from './YonetimOzetBirlesik';
 import { YonetimGelAlSubeleri } from './YonetimGelAlSubeleri';
 import { YonetimMusteriBirlesik, type MusteriYonlendirmeBilgisi } from './YonetimMusteriBirlesik';
-import { YonetimSistemBirlesik } from './YonetimSistemBirlesik';
+import { YonetimSistemBirlesik, type SistemYonlendirmeBilgisi } from './YonetimSistemBirlesik';
+import { useCanliSistemDurumu } from '@/src/MalzemeCekmeceleri/HataSalteri/useCanliSistemDurumu';
 import { YonetimLezzetDanismani } from '../Bilesenler/YapayZekaDanismani/YonetimLezzetDanismani';
 import { HukukVeZamanDamgasiMasasi } from './HukukiDelilMerkezi/HukukVeZamanDamgasiMasasi';
 import { YonetimTrafikIzleme } from './TrafikIzleme/YonetimTrafikIzleme';
@@ -97,6 +100,9 @@ export const YonetimPaneli: React.FC = () => {
     useState<KuryeYonlendirmeBilgisi | null>(null);
   const [musteriYonlendirme, setMusteriYonlendirme] =
     useState<MusteriYonlendirmeBilgisi | null>(null);
+  const [sistemYonlendirme, setSistemYonlendirme] =
+    useState<SistemYonlendirmeBilgisi | null>(null);
+  const { ayar: sistemDurumu } = useCanliSistemDurumu();
   const { okunmamisSayisi: okunmamisBildirimSayisi } = usePatronBildirimleri();
   const [altMenuGorunur, setAltMenuGorunur] = useState(true);
   const [sayfaAsagidaMi, setSayfaAsagidaMi] = useState(false);
@@ -196,6 +202,12 @@ export const YonetimPaneli: React.FC = () => {
         anahtar: Date.now(),
       });
     }
+    if (sekme === 'sistem_ayarlari' && hedef?.altSekme) {
+      setSistemYonlendirme({
+        altSekme: hedef.altSekme as SistemYonlendirmeBilgisi['altSekme'],
+        anahtar: Date.now(),
+      });
+    }
   };
 
   const menuElemanlari: { id: YonetimSekmesi; baslik: string; ikon: any; rozet?: string; sayi?: number }[] = [
@@ -213,6 +225,7 @@ export const YonetimPaneli: React.FC = () => {
     },
     { id: 'siparisler', baslik: 'Sipariş & Ciro Takibi', ikon: ShoppingBag },
     { id: 'toplu_siparisler', baslik: 'Toplu Sipariş & İhale', ikon: Layers },
+    { id: 'yemek_aboneligi', baslik: 'Yemek Aboneliği', ikon: CalendarCheck2, rozet: 'Yeni' },
     {
       id: 'kacirilan_siparisler',
       baslik: 'Kaçırılan Siparişler',
@@ -250,6 +263,7 @@ export const YonetimPaneli: React.FC = () => {
       case 'mutfak_afisleri': return 'Mutfak Afişleri ve Tepe Vitrin Yönetimi';
       case 'siparisler': return 'Canlı Sipariş Sevk ve Ciro Takip Masası';
       case 'toplu_siparisler': return 'Toplu Sipariş İhale ve Mutfak Pay Dağıtım Merkezi';
+      case 'yemek_aboneligi': return 'Kişisel Yemek Aboneliği Kuralları ve Program Denetimi';
       case 'kacirilan_siparisler': return 'Test Aşamasında Kaçırılan Müşteri Siparişleri ve Sıcak Talepler';
       case 'kuryeler': return 'Kurye Operasyonları, Rota ve KM Fiyatlandırma';
       case 'yemekler': return 'Menü, Kategori ve Varyasyon Yönetimi';
@@ -480,6 +494,20 @@ export const YonetimPaneli: React.FC = () => {
 
         <main className="flex-1 p-3.5 sm:p-4 pb-24 lg:p-8">
           <ApkGuncellemeUyarisi />
+          {sistemDurumu.bakim_modu_aktif && (
+            <div className="mb-4 p-3 rounded-xl bg-rose-950/75 border border-rose-500/60 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-100 shadow-lg">
+              <span className="font-bold">
+                Bakım modu şu anda AÇIK. Müşteri vitrini ve bağlı paneller bakım ekranında; Patron paneli açık kalmaya devam ediyor.
+              </span>
+              <button
+                type="button"
+                onClick={() => bildirimSekmesineGit('sistem_ayarlari', { sekme: 'sistem_ayarlari', altSekme: 'bakim_salteri' as any })}
+                className="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-black cursor-pointer shrink-0"
+              >
+                Şalteri Yönet
+              </button>
+            </div>
+          )}
           {aktifSekme === 'mutfaklar' && (
             <YonetimMutfaklar
               mutfakYonlendirme={mutfakYonlendirme}
@@ -490,6 +518,7 @@ export const YonetimPaneli: React.FC = () => {
           {aktifSekme === 'mutfak_afisleri' && <YonetimMutfakAfisleri />}
           {aktifSekme === 'siparisler' && <YonetimSiparisBirlesik />}
           {aktifSekme === 'toplu_siparisler' && <TopluSiparisYonetimi yonlendirme={topluSiparisYonlendirme} />}
+          {aktifSekme === 'yemek_aboneligi' && <YemekAboneligiYonetimPaneli />}
           {aktifSekme === 'kacirilan_siparisler' && <YonetimKacirilanSiparisler />}
           {aktifSekme === 'kuryeler' && (
             <YonetimKuryeBirlesik kuryeYonlendirme={kuryeYonlendirme} />
@@ -511,7 +540,7 @@ export const YonetimPaneli: React.FC = () => {
               otopilotSonOzet={otopilotSonOzet}
             />
           )}
-          {aktifSekme === 'sistem_ayarlari' && <YonetimSistemBirlesik />}
+          {aktifSekme === 'sistem_ayarlari' && <YonetimSistemBirlesik yonlendirme={sistemYonlendirme} />}
           {aktifSekme === 'lezzet_danismani' && <YonetimLezzetDanismani />}
         </main>
       </div>

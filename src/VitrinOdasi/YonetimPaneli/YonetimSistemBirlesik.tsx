@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Database, ShieldCheck, LayoutTemplate, Megaphone, CreditCard, Wallet, Smartphone, KeyRound, Mail } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Database, ShieldCheck, LayoutTemplate, Megaphone, CreditCard, Wallet, Smartphone, KeyRound, Mail, Wrench } from 'lucide-react';
 import { YonetimYedeklemeMerkezi } from './YonetimYedeklemeMerkezi';
 import { SuperAdminHukukPaneli } from '../Bilesenler/HukukVeSozlesmeler/SuperAdminHukukPaneli';
 import { YonetimFooter } from './YonetimFooter';
@@ -9,9 +9,33 @@ import { YonetimOdemeSecenekleri } from './YonetimOdemeSecenekleri';
 import { MobilApkVeZilMerkezi } from '../Bilesenler/Android/MobilApkVeZilMerkezi';
 import { GuvenlikYonetimKarti } from './GuvenlikYonetimKarti';
 import { YonetimSmtpAyarlari } from './YonetimSmtpAyarlari';
+import { BakimVeHataSalteriKarti } from './SistemSalteri/BakimVeHataSalteriKarti';
 
-export const YonetimSistemBirlesik: React.FC = () => {
-  const [sekme, setSekme] = useState<'yedek' | 'guvenlik' | 'eposta' | 'odeme_secenekleri' | 'paytr' | 'reklam' | 'hukuk' | 'footer' | 'apk_zil'>('yedek');
+export type SistemAltSekme =
+  | 'yedek'
+  | 'bakim_salteri'
+  | 'guvenlik'
+  | 'eposta'
+  | 'odeme_secenekleri'
+  | 'paytr'
+  | 'reklam'
+  | 'hukuk'
+  | 'footer'
+  | 'apk_zil';
+
+export interface SistemYonlendirmeBilgisi {
+  altSekme?: SistemAltSekme;
+  anahtar: number;
+}
+
+export const YonetimSistemBirlesik: React.FC<{ yonlendirme?: SistemYonlendirmeBilgisi | null }> = ({ yonlendirme }) => {
+  const [sekme, setSekme] = useState<SistemAltSekme>('yedek');
+
+  useEffect(() => {
+    if (yonlendirme?.altSekme) {
+      setSekme(yonlendirme.altSekme);
+    }
+  }, [yonlendirme?.anahtar, yonlendirme?.altSekme]);
 
   return (
     <div className="space-y-4">
@@ -19,6 +43,10 @@ export const YonetimSistemBirlesik: React.FC = () => {
         <button type="button" onClick={() => setSekme('yedek')}
           className={`px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer ${sekme === 'yedek' ? 'bg-amber-500 text-purple-950 font-black' : 'text-gray-400 hover:text-white'}`}>
           <Database className="w-3.5 h-3.5" /><span>Veritabanı & Arşiv</span>
+        </button>
+        <button type="button" onClick={() => setSekme('bakim_salteri')}
+          className={`px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer ${sekme === 'bakim_salteri' ? 'bg-rose-500 text-white font-black' : 'text-rose-300 hover:text-white'}`}>
+          <Wrench className="w-3.5 h-3.5" /><span>Bakım & Hata Şalteri</span>
         </button>
         <button type="button" onClick={() => setSekme('guvenlik')}
           className={`px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer ${sekme === 'guvenlik' ? 'bg-amber-500 text-purple-950 font-black' : 'text-gray-400 hover:text-white'}`}>
@@ -54,6 +82,7 @@ export const YonetimSistemBirlesik: React.FC = () => {
         </button>
       </div>
       {sekme === 'yedek' && <YonetimYedeklemeMerkezi />}
+      {sekme === 'bakim_salteri' && <BakimVeHataSalteriKarti />}
       {sekme === 'guvenlik' && <GuvenlikYonetimKarti />}
       {sekme === 'eposta' && <YonetimSmtpAyarlari />}
       {sekme === 'apk_zil' && <MobilApkVeZilMerkezi />}

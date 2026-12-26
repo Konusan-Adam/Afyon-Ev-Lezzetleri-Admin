@@ -252,6 +252,21 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
         return;
       }
 
+      if (
+        b.tur === 'sistem_hatasi' ||
+        b.hedefSekme === 'sistem_bakim_salteri' ||
+        baslikKucuk.includes('sistem hatası') ||
+        baslikKucuk.includes('sistem hatasi')
+      ) {
+        onSekmeSec('sistem_ayarlari', {
+          sekme: 'sistem_ayarlari',
+          altSekme: 'bakim_salteri' as any,
+          metinIpucu: b.ilgiliKimlik,
+        });
+        onKapat();
+        return;
+      }
+
       if (b.tur === 'yeni_siparis' || b.tur === 'iade_talebi' || b.tur === 'siparis_durumu' || b.tur === 'genel') {
         onSekmeSec('siparisler');
       } else if (b.tur === 'yeni_kurye') {
@@ -297,6 +312,7 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
       case 'hakedis_talebi': return <Wallet className="w-4 h-4 text-amber-400" />;
       case 'yeni_siparis': return <ShoppingBag className="w-4 h-4 text-orange-400" />;
       case 'yeni_degerlendirme': return <Star className="w-4 h-4 text-amber-400" />;
+      case 'sistem_hatasi': return <AlertTriangle className="w-4 h-4 text-rose-500" />;
       case 'eksik_belge': return <ShieldAlert className="w-4 h-4 text-rose-400" />;
       case 'siparis_durumu': return <RefreshCw className="w-4 h-4 text-blue-400" />;
       case 'genel': return <Clock className="w-4 h-4 text-blue-400" />;
