@@ -74,7 +74,10 @@ export const BasvuruKarti: React.FC<BasvuruKartiProps> = ({ basvuru, onDetayAc }
 
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#230C2C] text-gray-300 border border-purple-900/40">
             <MapPin className="w-3 h-3 text-purple-400" />
-            <span>{basvuru.ilce} {basvuru.mahalle ? `(${basvuru.mahalle})` : ''}</span>
+            <span>
+              {basvuru.ilce || 'Afyonkarahisar'}
+              {basvuru.mahalle ? ` • ${basvuru.mahalle}` : ''}
+            </span>
           </span>
 
           {basvuru.uzmanlik_alani && (
@@ -85,11 +88,18 @@ export const BasvuruKarti: React.FC<BasvuruKartiProps> = ({ basvuru, onDetayAc }
           )}
         </div>
 
-        {/* Açıklama / Başvuru Notu Özeti */}
-        {(basvuru.aciklama || basvuru.notlar) && (
+        {/* Açıklama / Başvuru Notları Özeti */}
+        {basvuru.aciklama && (
           <p className="text-xs text-gray-300 line-clamp-2 italic bg-[#140618] p-2.5 rounded-xl border border-purple-950/60">
-            "{basvuru.aciklama || basvuru.notlar}"
+            "{basvuru.aciklama}"
           </p>
+        )}
+
+        {basvuru.notlar && basvuru.notlar !== basvuru.aciklama && (
+          <div className="text-xs text-sky-200 bg-sky-950/25 p-2.5 rounded-xl border border-sky-800/40">
+            <span className="text-[10px] font-bold text-sky-300 block mb-0.5">Notlar:</span>
+            <p className="line-clamp-2">{basvuru.notlar}</p>
+          </div>
         )}
 
         {/* Patron Notu Özeti */}

@@ -1,8 +1,14 @@
 import React from 'react';
-import { Power, Eye, EyeOff, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Power, Eye, EyeOff, RefreshCw, CheckCircle2, AlertTriangle, Palette } from 'lucide-react';
 import { useIsOrtagiBasvuruAyari } from '@/src/MalzemeCekmeceleri/IsOrtagiBasvurulari/useIsOrtagiBasvuruAyari';
 
-export const BasvuruVitrinAnahtari: React.FC = () => {
+interface BasvuruVitrinAnahtariProps {
+  onAyarlariAc?: () => void;
+}
+
+export const BasvuruVitrinAnahtari: React.FC<BasvuruVitrinAnahtariProps> = ({
+  onAyarlariAc,
+}) => {
   const { ayar, yukleniyor, kaydediliyor, hata, bildirim, durumDegistir, yenile } =
     useIsOrtagiBasvuruAyari();
 
@@ -52,6 +58,16 @@ export const BasvuruVitrinAnahtari: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onAyarlariAc && (
+              <button
+                type="button"
+                onClick={onAyarlariAc}
+                className="px-3.5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-black text-amber-300 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Palette className="w-3.5 h-3.5" />
+                <span>Afiş & Metin Ayarları</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void yenile()}

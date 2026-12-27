@@ -47,6 +47,9 @@ function basvuruNormalizeEt(ham: any, sira = 0): IsOrtagiBasvurusu {
   const ikametgahAdresi = String(ham?.ikametgah_adresi || '').trim() || undefined;
   const isyeriAdresi = String(ham?.isyeri_adresi || '').trim() || undefined;
   const basvuruNotlari = String(ham?.notlar || '').trim() || undefined;
+  const isletmeAdi =
+    String(ham?.isletme_adi || ham?.mutfak_adi || ham?.dukkan_adi || '').trim() || undefined;
+  const mahalle = String(ham?.mahalle || '').trim() || undefined;
   const mutfakTipi = String(ham?.mutfak_tipi || ham?.basvuru_turu || ham?.tur || 'Ev Mutfağı').trim();
   const basvuruTuru = String(ham?.basvuru_turu || ham?.tur || '').trim() || undefined;
 
@@ -55,11 +58,11 @@ function basvuruNormalizeEt(ham: any, sira = 0): IsOrtagiBasvurusu {
     id,
     basvuru_kodu: basvuruKodu,
     ad_soyad: String(ham?.ad_soyad || ham?.yetkili_adi || ham?.ad || 'İsimsiz Başvuru Sahibi').trim(),
-    isletme_adi: ham?.isletme_adi || ham?.mutfak_adi || ham?.dukkan_adi || undefined,
+    isletme_adi: isletmeAdi,
     telefon: String(ham?.telefon || ham?.tel || '').trim(),
     eposta: ham?.eposta || ham?.email || undefined,
     ilce: ham?.ilce || 'Afyonkarahisar / Merkez',
-    mahalle: ham?.mahalle || undefined,
+    mahalle,
     adres: ham?.adres || undefined,
     ikametgah_adresi: ikametgahAdresi,
     isyeri_adresi: isyeriAdresi,

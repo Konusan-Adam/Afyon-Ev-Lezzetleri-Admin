@@ -10,6 +10,7 @@ import {
   Users,
   Inbox,
   AlertCircle,
+  Palette,
 } from 'lucide-react';
 import { useIsOrtagiBasvurulari } from '@/src/MalzemeCekmeceleri/IsOrtagiBasvurulari/useIsOrtagiBasvurulari';
 import {
@@ -19,6 +20,7 @@ import {
 import { BasvuruKarti } from './BasvuruKarti';
 import { BasvuruDetayModali } from './BasvuruDetayModali';
 import { BasvuruVitrinAnahtari } from './BasvuruVitrinAnahtari';
+import { BasvuruAfisiAyarKarti } from './BasvuruAfisiAyarKarti';
 
 interface IsOrtagiBasvuruYonetimiProps {
   onBekleyenSayisiDegisti?: (sayi: number) => void;
@@ -43,6 +45,7 @@ export const IsOrtagiBasvuruYonetimi: React.FC<IsOrtagiBasvuruYonetimiProps> = (
   } = useIsOrtagiBasvurulari();
 
   const [seciliBasvuru, setSeciliBasvuru] = useState<IsOrtagiBasvurusu | null>(null);
+  const [altSekme, setAltSekme] = useState<'basvurular' | 'afis_ayarlari'>('basvurular');
 
   useEffect(() => {
     if (onBekleyenSayisiDegisti) {
@@ -81,19 +84,56 @@ export const IsOrtagiBasvuruYonetimi: React.FC<IsOrtagiBasvuruYonetimiProps> = (
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void basvurulariYenile()}
-          disabled={yukleniyor}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#200B29] hover:bg-[#2C0E38] border border-purple-800/50 text-gray-200 text-xs font-bold transition-all cursor-pointer self-start sm:self-auto shrink-0 active:scale-95 disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${yukleniyor ? 'animate-spin' : ''}`} />
-          <span>{yukleniyor ? 'Yenileniyor...' : 'Başvuruları Yenile'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#180A1F] border border-[#3E1646]">
+            <button
+              type="button"
+              onClick={() => setAltSekme('basvurular')}
+              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                altSekme === 'basvurular'
+                  ? 'bg-amber-500 text-purple-950 font-black shadow'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Gelen Başvurular</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAltSekme('afis_ayarlari')}
+              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                altSekme === 'afis_ayarlari'
+                  ? 'bg-amber-500 text-purple-950 font-black shadow'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              <Palette className="w-3.5 h-3.5" />
+              <span>Başvuru Afişi & Ayarları</span>
+            </button>
+          </div>
+
+          {altSekme === 'basvurular' && (
+            <button
+              type="button"
+              onClick={() => void basvurulariYenile()}
+              disabled={yukleniyor}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#200B29] hover:bg-[#2C0E38] border border-purple-800/50 text-gray-200 text-xs font-bold transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-amber-400 ${yukleniyor ? 'animate-spin' : ''}`}
+              />
+              <span>{yukleniyor ? 'Yenileniyor...' : 'Yenile'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Ana Vitrin Görünürlük Anahtarı (Açık / Kapalı) */}
-      <BasvuruVitrinAnahtari />
+      {altSekme === 'afis_ayarlari' ? (
+        <BasvuruAfisiAyarKarti />
+      ) : (
+        <>
+          {/* Ana Vitrin Görünürlük Anahtarı (Açık / Kapalı) */}
+          <BasvuruVitrinAnahtari onAyarlariAc={() => setAltSekme('afis_ayarlari')} />
 
       {/* İstatistik Özet Kartları */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -243,13 +283,17 @@ export const IsOrtagiBasvuruYonetimi: React.FC<IsOrtagiBasvuruYonetimiProps> = (
         </div>
       )}
 
-      {/* Detay & Durum Değiştir Modali */}
-      <BasvuruDetayModali
-        basvuru={seciliBasvuru}
-        onKapat={() => setSeciliBasvuru(null)}
-        onDurumGuncelle={durumGuncelle}
-        guncelleniyor={Boolean(guncelleniyorKodu && seciliBasvuru?.basvuru_kodu === guncelleniyorKodu)}
-      />
+          {/* Detay & Durum Değiştir Modali */}
+          <BasvuruDetayModali
+            basvuru={seciliBasvuru}
+            onKapat={() => setSeciliBasvuru(null)}
+            onDurumGuncelle={durumGuncelle}
+            guncelleniyor={Boolean(
+              guncelleniyorKodu && seciliBasvuru?.basvuru_kodu === guncelleniyorKodu
+            )}
+          />
+        </>
+      )}
     </div>
   );
 };

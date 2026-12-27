@@ -196,7 +196,8 @@ export const BasvuruDetayModali: React.FC<BasvuruDetayModaliProps> = ({
               <div>
                 <span className="text-[10px] text-purple-300/80 block">İlçe / Mahalle</span>
                 <span className="font-semibold text-white">
-                  {basvuru.ilce} {basvuru.mahalle ? `• ${basvuru.mahalle}` : ''}
+                  {basvuru.ilce || 'Belirtilmedi'}
+                  {basvuru.mahalle ? ` / ${basvuru.mahalle}` : ' • Mahalle belirtilmedi'}
                 </span>
               </div>
             </div>
@@ -272,7 +273,7 @@ export const BasvuruDetayModali: React.FC<BasvuruDetayModaliProps> = ({
                 </div>
               )}
 
-            {basvuru.aciklama && (
+            {basvuru.aciklama && basvuru.aciklama !== basvuru.notlar && (
               <div className="sm:col-span-2 p-3 rounded-xl bg-[#14061A] border border-purple-900/40 text-purple-100">
                 <span className="text-[10px] text-amber-400 font-bold block mb-1">
                   Başvuru Sahibi Açıklaması:
@@ -281,14 +282,14 @@ export const BasvuruDetayModali: React.FC<BasvuruDetayModaliProps> = ({
               </div>
             )}
 
-            {basvuru.notlar && basvuru.notlar !== basvuru.aciklama && (
-              <div className="sm:col-span-2 p-3 rounded-xl bg-[#14061A] border border-sky-900/50 text-sky-100">
-                <span className="text-[10px] text-sky-300 font-bold block mb-1">
-                  Başvuru Notları:
-                </span>
-                <p className="leading-relaxed whitespace-pre-wrap">{basvuru.notlar}</p>
-              </div>
-            )}
+            <div className="sm:col-span-2 p-3 rounded-xl bg-[#14061A] border border-sky-900/50 text-sky-100">
+              <span className="text-[10px] text-sky-300 font-bold block mb-1">
+                Başvuru Notları:
+              </span>
+              <p className="leading-relaxed whitespace-pre-wrap">
+                {basvuru.notlar || 'Başvuru sahibi tarafından ek not girilmedi.'}
+              </p>
+            </div>
           </div>
 
           {/* Patron Değerlendirme & Durum Güncelleme */}

@@ -23,7 +23,7 @@ export function useIsOrtagiBasvuruAyari() {
     const sonuc = await isOrtagiBasvuruAyariniGetirVeyaOlustur();
     setAyar(sonuc.ayar);
     if (sonuc.baglantiHatasi) {
-      setHata('Vitrin görünürlük ayarı sunucudan okunamadı.');
+      setHata('Başvuru afişi ve vitrin ayarları sunucudan okunamadı.');
     }
     setYukleniyor(false);
   }, []);
@@ -32,33 +32,65 @@ export function useIsOrtagiBasvuruAyari() {
     void ayariYukle();
   }, [ayariYukle]);
 
-  const durumDegistir = useCallback(
-    async (yeniAktifMi: boolean) => {
-      if (kaydediliyor || yukleniyor) return;
+  const tumAyarlariKaydet = useCallback(
+    async (yeniAyar: IsOrtagiBasvuruAyarlari, ozelBasariMesaji?: string) => {
+      if (kaydediliyor || yukleniyor) {
+        return { basarili: false, ayar };
+      }
       setKaydediliyor(true);
       setHata(null);
       setBildirim(null);
 
-      const sonuc = await isOrtagiBasvuruAyariniKaydet(yeniAktifMi);
+      const sonuc = await isOrtagiBasvuruAyariniKaydet(yeniAyar);
       setKaydediliyor(false);
 
       if (sonuc.basarili) {
         setAyar(sonuc.ayar);
         setBildirim({
           tur: 'basarili',
-          metin: yeniAktifMi
-            ? 'İş ortağı başvuru alanı ana vitrinde AÇILDI. Yeni başvurular kabul ediliyor.'
-            : 'İş ortağı başvuru alanı ana vitrinde KAPATILDI. Vitrinden gizlendi ve yeni başvuru alımı durduruldu.',
+          metin:
+            ozelBasariMesaji ||
+            'Başvuru afişi, form açıklaması ve paylaşım ayarları veritabanına kaydedildi.',
         });
       } else {
         setBildirim({
           tur: 'hata',
-          metin: 'Vitrin görünürlük ayarı veritabanına kaydedilemedi. Lütfen tekrar deneyin.',
+          metin:
+            sonuc.mesaj ||
+            'Başvuru ayarları veritabanına kaydedilemedi. Lütfen tekrar deneyin.',
         });
       }
+
+      return sonuc;
     },
-    [kaydediliyor, yukleniyor]
+    [ayar, kaydediliyor, yukleniyor]
   );
+
+  const durumDegistir = useCallback(
+    async (yeniAktifMi: boolean) => {
+      const guncelAyar: IsOrtagiBasvuruAyarlari = {
+        ...ayar,
+        aktif_mi: yeniAktifMi,
+      };
+      return tumAyarlariKaydet(
+        guncelAyar,
+        yeniAktifMi
+          ? 'İş ortağı başvuru alanı ana vitrinde AÇILDI. Yeni başvurular kabul ediliyor.'
+          : 'İş ortağı başvuru alanı ana vitrinde KAPATILDI. Vitrinden gizlendi ve yeni başvuru alımı durduruldu.'
+      );
+    },
+    [ayar, tumAyarlariKaydet]
+  );
+
+  const varsayilanaSifirla = useCallback(async () => {
+    const varsayilan: IsOrtagiBasvuruAyarlari = {
+      ...VARSAYILAN_IS_ORTAGI_AYARLARI,
+    };
+    return tumAyarlariKaydet(
+      varsayilan,
+      'Tüm afiş, form ve paylaşım metinleri varsayılan değerlere sıfırlandı ve kaydedildi.'
+    );
+  }, [tumAyarlariKaydet]);
 
   return {
     ayar,
@@ -67,6 +99,8 @@ export function useIsOrtagiBasvuruAyari() {
     hata,
     bildirim,
     durumDegistir,
+    tumAyarlariKaydet,
+    varsayilanaSifirla,
     yenile: ayariYukle,
   };
 }
