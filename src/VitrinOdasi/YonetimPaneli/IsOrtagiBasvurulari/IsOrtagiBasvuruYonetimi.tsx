@@ -18,6 +18,7 @@ import {
 } from '@/src/MalzemeCekmeceleri/IsOrtagiBasvurulari/isOrtagiBasvuruTipleri';
 import { BasvuruKarti } from './BasvuruKarti';
 import { BasvuruDetayModali } from './BasvuruDetayModali';
+import { BasvuruVitrinAnahtari } from './BasvuruVitrinAnahtari';
 
 interface IsOrtagiBasvuruYonetimiProps {
   onBekleyenSayisiDegisti?: (sayi: number) => void;
@@ -90,6 +91,9 @@ export const IsOrtagiBasvuruYonetimi: React.FC<IsOrtagiBasvuruYonetimiProps> = (
           <span>{yukleniyor ? 'Yenileniyor...' : 'Başvuruları Yenile'}</span>
         </button>
       </div>
+
+      {/* Ana Vitrin Görünürlük Anahtarı (Açık / Kapalı) */}
+      <BasvuruVitrinAnahtari />
 
       {/* İstatistik Özet Kartları */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">

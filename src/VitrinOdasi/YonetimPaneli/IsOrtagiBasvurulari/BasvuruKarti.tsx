@@ -85,10 +85,10 @@ export const BasvuruKarti: React.FC<BasvuruKartiProps> = ({ basvuru, onDetayAc }
           )}
         </div>
 
-        {/* Açıklama Özeti */}
-        {basvuru.aciklama && (
+        {/* Açıklama / Başvuru Notu Özeti */}
+        {(basvuru.aciklama || basvuru.notlar) && (
           <p className="text-xs text-gray-300 line-clamp-2 italic bg-[#140618] p-2.5 rounded-xl border border-purple-950/60">
-            "{basvuru.aciklama}"
+            "{basvuru.aciklama || basvuru.notlar}"
           </p>
         )}
 

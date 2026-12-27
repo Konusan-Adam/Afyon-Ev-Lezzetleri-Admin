@@ -27,11 +27,28 @@ function durumNormalizeEt(hamDurum: unknown): BasvuruDurumu {
   return 'bekliyor';
 }
 
+function uzmanlikMetniUret(ham: any): string | undefined {
+  const tekil = String(ham?.uzmanlik_alani || ham?.uzmanlik || ham?.brans || '').trim();
+  if (tekil) return tekil;
+  if (Array.isArray(ham?.uzmanlik_alanlari)) {
+    const dizi = ham.uzmanlik_alanlari.map((x: unknown) => String(x || '').trim()).filter(Boolean);
+    return dizi.length > 0 ? dizi.join(', ') : undefined;
+  }
+  const coklu = String(ham?.uzmanlik_alanlari || '').trim();
+  return coklu || undefined;
+}
+
 function basvuruNormalizeEt(ham: any, sira = 0): IsOrtagiBasvurusu {
   const id = String(ham?.id || ham?.basvuru_kodu || ham?.kod || `basvuru_${Date.now()}_${sira}`).trim();
   const basvuruKodu = String(
     ham?.basvuru_kodu || ham?.kod || ham?.id || `BAS-${id.slice(-6).toUpperCase()}`
   ).trim();
+
+  const ikametgahAdresi = String(ham?.ikametgah_adresi || '').trim() || undefined;
+  const isyeriAdresi = String(ham?.isyeri_adresi || '').trim() || undefined;
+  const basvuruNotlari = String(ham?.notlar || '').trim() || undefined;
+  const mutfakTipi = String(ham?.mutfak_tipi || ham?.basvuru_turu || ham?.tur || 'Ev Mutfağı').trim();
+  const basvuruTuru = String(ham?.basvuru_turu || ham?.tur || '').trim() || undefined;
 
   return {
     ...ham,
@@ -44,13 +61,18 @@ function basvuruNormalizeEt(ham: any, sira = 0): IsOrtagiBasvurusu {
     ilce: ham?.ilce || 'Afyonkarahisar / Merkez',
     mahalle: ham?.mahalle || undefined,
     adres: ham?.adres || undefined,
-    mutfak_tipi: ham?.mutfak_tipi || ham?.basvuru_turu || ham?.tur || 'Ev Mutfağı',
-    uzmanlik_alani: ham?.uzmanlik_alani || ham?.uzmanlik || ham?.brans || undefined,
+    ikametgah_adresi: ikametgahAdresi,
+    isyeri_adresi: isyeriAdresi,
+    mutfak_tipi: mutfakTipi,
+    basvuru_turu: basvuruTuru,
+    uzmanlik_alani: uzmanlikMetniUret(ham),
+    uzmanlik_alanlari: ham?.uzmanlik_alanlari || undefined,
     deneyim_yili: ham?.deneyim_yili || ham?.deneyim || undefined,
     aciklama: ham?.aciklama || ham?.not || ham?.mesaj || undefined,
+    notlar: basvuruNotlari,
     kapasite: ham?.kapasite || ham?.gunluk_kapasite || undefined,
     durum: durumNormalizeEt(ham?.durum),
-    admin_notu: ham?.admin_notu || ham?.yonetici_notu || ham?.notlar || undefined,
+    admin_notu: ham?.admin_notu || ham?.yonetici_notu || undefined,
     olusturma_tarihi: ham?.olusturma_tarihi || ham?.tarih || ham?.kayit_tarihi || new Date().toISOString(),
     guncellenme_tarihi: ham?.guncellenme_tarihi || undefined,
   };

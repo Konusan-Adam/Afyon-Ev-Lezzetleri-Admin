@@ -11,6 +11,8 @@ import {
   FileText,
   Mail,
   Award,
+  Home,
+  Building2,
 } from 'lucide-react';
 import {
   type IsOrtagiBasvurusu,
@@ -178,7 +180,14 @@ export const BasvuruDetayModali: React.FC<BasvuruDetayModaliProps> = ({
               <ChefHat className="w-4 h-4 text-amber-400 shrink-0" />
               <div>
                 <span className="text-[10px] text-purple-300/80 block">Mutfak & İş Tipi</span>
-                <span className="font-semibold text-white">{basvuru.mutfak_tipi || 'Ev Mutfağı'}</span>
+                <span className="font-semibold text-white">
+                  {basvuru.mutfak_tipi || basvuru.basvuru_turu || 'Ev Mutfağı'}
+                  {basvuru.basvuru_turu &&
+                  basvuru.mutfak_tipi &&
+                  basvuru.basvuru_turu !== basvuru.mutfak_tipi
+                    ? ` (${basvuru.basvuru_turu})`
+                    : ''}
+                </span>
               </div>
             </div>
 
@@ -203,24 +212,65 @@ export const BasvuruDetayModali: React.FC<BasvuruDetayModaliProps> = ({
             </div>
 
             {basvuru.uzmanlik_alani && (
-              <div className="sm:col-span-2 flex items-center gap-2.5 text-gray-300 pt-2 border-t border-[#34113B]">
-                <Award className="w-4 h-4 text-amber-400 shrink-0" />
-                <div>
-                  <span className="text-[10px] text-purple-300/80 block">Uzmanlık Alanı / Menü</span>
-                  <span className="font-semibold text-white">{basvuru.uzmanlik_alani}</span>
+              <div className="sm:col-span-2 flex items-start gap-2.5 text-gray-300 pt-2 border-t border-[#34113B]">
+                <Award className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <span className="text-[10px] text-purple-300/80 block">Uzmanlık Alanları / Menü</span>
+                  {Array.isArray(basvuru.uzmanlik_alanlari) && basvuru.uzmanlik_alanlari.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {basvuru.uzmanlik_alanlari.map((alan, idx) => (
+                        <span
+                          key={`${alan}_${idx}`}
+                          className="px-2 py-0.5 rounded-lg bg-[#14061A] border border-amber-500/30 text-amber-200 font-semibold text-[11px]"
+                        >
+                          {String(alan)}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="font-semibold text-white">{basvuru.uzmanlik_alani}</span>
+                  )}
                 </div>
               </div>
             )}
 
-            {basvuru.adres && (
+            {basvuru.ikametgah_adresi && (
               <div className="sm:col-span-2 flex items-start gap-2.5 text-gray-300 pt-2 border-t border-[#34113B]">
-                <MapPin className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
-                <div>
-                  <span className="text-[10px] text-purple-300/80 block">Açık Adres</span>
-                  <span className="text-gray-200">{basvuru.adres}</span>
+                <Home className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <span className="text-[10px] text-purple-300/80 block">İkametgah Adresi</span>
+                  <span className="text-gray-200 whitespace-pre-wrap break-words">
+                    {basvuru.ikametgah_adresi}
+                  </span>
                 </div>
               </div>
             )}
+
+            {basvuru.isyeri_adresi && (
+              <div className="sm:col-span-2 flex items-start gap-2.5 text-gray-300 pt-2 border-t border-[#34113B]">
+                <Building2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <span className="text-[10px] text-purple-300/80 block">İşyeri / Mutfak Adresi</span>
+                  <span className="text-gray-200 whitespace-pre-wrap break-words">
+                    {basvuru.isyeri_adresi}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {basvuru.adres &&
+              basvuru.adres !== basvuru.ikametgah_adresi &&
+              basvuru.adres !== basvuru.isyeri_adresi && (
+                <div className="sm:col-span-2 flex items-start gap-2.5 text-gray-300 pt-2 border-t border-[#34113B]">
+                  <MapPin className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-purple-300/80 block">Açık Adres</span>
+                    <span className="text-gray-200 whitespace-pre-wrap break-words">
+                      {basvuru.adres}
+                    </span>
+                  </div>
+                </div>
+              )}
 
             {basvuru.aciklama && (
               <div className="sm:col-span-2 p-3 rounded-xl bg-[#14061A] border border-purple-900/40 text-purple-100">
@@ -228,6 +278,15 @@ export const BasvuruDetayModali: React.FC<BasvuruDetayModaliProps> = ({
                   Başvuru Sahibi Açıklaması:
                 </span>
                 <p className="leading-relaxed whitespace-pre-wrap">{basvuru.aciklama}</p>
+              </div>
+            )}
+
+            {basvuru.notlar && basvuru.notlar !== basvuru.aciklama && (
+              <div className="sm:col-span-2 p-3 rounded-xl bg-[#14061A] border border-sky-900/50 text-sky-100">
+                <span className="text-[10px] text-sky-300 font-bold block mb-1">
+                  Başvuru Notları:
+                </span>
+                <p className="leading-relaxed whitespace-pre-wrap">{basvuru.notlar}</p>
               </div>
             )}
           </div>

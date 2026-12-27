@@ -12,10 +12,15 @@ export interface IsOrtagiBasvurusu {
   ilce?: string;
   mahalle?: string;
   adres?: string;
+  ikametgah_adresi?: string;
+  isyeri_adresi?: string;
   mutfak_tipi?: string;
+  basvuru_turu?: string;
   uzmanlik_alani?: string;
+  uzmanlik_alanlari?: string[] | string;
   deneyim_yili?: number | string;
   aciklama?: string;
+  notlar?: string;
   kapasite?: string;
   durum: BasvuruDurumu;
   admin_notu?: string;

@@ -97,6 +97,9 @@ export function useIsOrtagiBasvurulari(): UseIsOrtagiBasvurulariSonuc {
 
       // 2. Arama Metni Filtresi
       if (aramaKucuk) {
+        const uzmanlikDiziMetni = Array.isArray(b.uzmanlik_alanlari)
+          ? b.uzmanlik_alanlari.join(' ')
+          : b.uzmanlik_alanlari;
         const aramaHavuzu = [
           b.basvuru_kodu,
           b.ad_soyad,
@@ -106,7 +109,13 @@ export function useIsOrtagiBasvurulari(): UseIsOrtagiBasvurulariSonuc {
           b.ilce,
           b.mahalle,
           b.mutfak_tipi,
+          b.basvuru_turu,
           b.uzmanlik_alani,
+          uzmanlikDiziMetni,
+          b.ikametgah_adresi,
+          b.isyeri_adresi,
+          b.notlar,
+          b.aciklama,
           b.admin_notu,
         ]
           .filter(Boolean)

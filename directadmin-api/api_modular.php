@@ -76,6 +76,20 @@ try {
                     yanitVer(["durum" => "hata", "mesaj" => "Mevcut basvuru yalnizca yonetim panelinden guncellenebilir"], 403);
                 }
             }
+            if (fizikselTabloVarMi($pdo, 'genel_ayarlar')) {
+                $ayarStmt = $pdo->prepare("SELECT ek_veri FROM `genel_ayarlar` WHERE id = 'is_ortagi_basvuru_ayarlari' LIMIT 1");
+                $ayarStmt->execute();
+                $ayarSatir = $ayarStmt->fetch(PDO::FETCH_ASSOC);
+                if ($ayarSatir && !empty($ayarSatir['ek_veri'])) {
+                    $ayarVeri = json_decode((string)$ayarSatir['ek_veri'], true);
+                    if (is_array($ayarVeri) && array_key_exists('aktif_mi', $ayarVeri)) {
+                        $aktifDeger = $ayarVeri['aktif_mi'];
+                        if ($aktifDeger === false || $aktifDeger === 0 || $aktifDeger === '0' || $aktifDeger === 'false') {
+                            yanitVer(["durum" => "hata", "mesaj" => "Is ortagi ve mutfak basvurulari su anda kapalidir."], 403);
+                        }
+                    }
+                }
+            }
             $govde['veri']['durum'] = 'bekliyor';
             unset($govde['veri']['admin_notu'], $govde['veri']['yonetici_notu']);
         }
