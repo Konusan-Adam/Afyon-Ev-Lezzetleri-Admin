@@ -45,7 +45,6 @@ import {
 } from './TopluSiparis/TopluSiparisYonetimi';
 import { YemekAboneligiYonetimPaneli } from './YemekAboneligi/YemekAboneligiYonetimPaneli';
 import { IsOrtagiBasvuruYonetimi } from './IsOrtagiBasvurulari/IsOrtagiBasvuruYonetimi';
-import { isOrtagiBasvurulariniGetir } from '@/src/MalzemeCekmeceleri/IsOrtagiBasvurulari/isOrtagiBasvuruServisi';
 import { YonetimKacirilanSiparisler } from './YonetimKacirilanSiparisler';
 import { YonetimKuryeBirlesik, type KuryeYonlendirmeBilgisi } from './YonetimKuryeBirlesik';
 import { YonetimMenuBirlesik, type MenuYonlendirmeBilgisi } from './YonetimMenuBirlesik';
@@ -88,20 +87,12 @@ export const YonetimPaneli: React.FC = () => {
   const { yeniSayisi: yeniKacirilanSayisi } = useCanliKacirilanSiparisler();
   const bekleyenYorumSayisi = useBekleyenDegerlendirmeSayisi();
   const [bekleyenBasvuruSayisi, setBekleyenBasvuruSayisi] = useState<number>(0);
+  const { sesAktifMi, sesiEtkinlestir, bekleyenBasvuruSayisi: canliBekleyenBasvuruSayisi } =
+    usePatronCanliAlarmMerkezi();
 
   useEffect(() => {
-    let aktif = true;
-    void isOrtagiBasvurulariniGetir().then((sonuc) => {
-      if (!aktif || sonuc.hata) return;
-      const bekleyen = sonuc.basvurular.filter((b) => b.durum === 'bekliyor').length;
-      setBekleyenBasvuruSayisi(bekleyen);
-    });
-    return () => {
-      aktif = false;
-    };
-  }, []);
-
-  const { sesAktifMi, sesiEtkinlestir } = usePatronCanliAlarmMerkezi();
+    setBekleyenBasvuruSayisi(canliBekleyenBasvuruSayisi);
+  }, [canliBekleyenBasvuruSayisi]);
   const { otopilotDurumu, sonOzet: otopilotSonOzet } = useSeoOtopilot(true);
   useOtomatikYedekleme(true);
   useOtomatikHakedisIsleyici(true);

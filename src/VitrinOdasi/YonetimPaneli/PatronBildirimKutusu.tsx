@@ -19,7 +19,8 @@ import {
   Music,
   AlertOctagon,
   Layers,
-  Star
+  Star,
+  Handshake
 } from 'lucide-react';
 import { 
   usePatronBildirimleri,
@@ -188,6 +189,21 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
         return;
       }
 
+      const isOrtagiBasvuruBildirimiMi =
+        b.tur === 'yeni_is_ortagi_basvurusu' ||
+        b.hedefSekme === 'is_ortagi_basvurulari' ||
+        baslikKucuk.includes('iş ortağı') ||
+        baslikKucuk.includes('is ortagi');
+
+      if (isOrtagiBasvuruBildirimiMi) {
+        onSekmeSec('is_ortagi_basvurulari', {
+          sekme: 'is_ortagi_basvurulari',
+          metinIpucu: b.ilgiliKimlik,
+        });
+        onKapat();
+        return;
+      }
+
       const mutfakBelgeBildirimiMi =
         b.hedefSekme === 'mutfaklar' ||
         b.tur === 'yeni_mutfak' ||
@@ -306,6 +322,7 @@ export const PatronBildirimKutusu: React.FC<PatronBildirimKutusuProps> = ({
     switch (b.tur) {
       case 'yeni_musteri': return <Users className="w-4 h-4 text-sky-400" />;
       case 'yeni_mutfak': return <Store className="w-4 h-4 text-amber-400" />;
+      case 'yeni_is_ortagi_basvurusu': return <Handshake className="w-4 h-4 text-amber-400" />;
       case 'yeni_kurye': return <Bike className="w-4 h-4 text-emerald-400" />;
       case 'yeni_yemek': return <UtensilsCrossed className="w-4 h-4 text-purple-400" />;
       case 'iade_talebi': return <AlertTriangle className="w-4 h-4 text-rose-400" />;

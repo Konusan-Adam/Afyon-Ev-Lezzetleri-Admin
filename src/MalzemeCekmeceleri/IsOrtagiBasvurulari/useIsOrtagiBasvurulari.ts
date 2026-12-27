@@ -62,6 +62,13 @@ export function useIsOrtagiBasvurulari(): UseIsOrtagiBasvurulariSonuc {
 
   useEffect(() => {
     void basvurulariYukle();
+    const yeniBasvuruDinleyici = () => {
+      void basvurulariYukle();
+    };
+    window.addEventListener('afyon_yeni_is_ortagi_basvurusu', yeniBasvuruDinleyici);
+    return () => {
+      window.removeEventListener('afyon_yeni_is_ortagi_basvurusu', yeniBasvuruDinleyici);
+    };
   }, [basvurulariYukle]);
 
   const istatistikler = useMemo(() => {

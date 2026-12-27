@@ -33,6 +33,11 @@ Bu belge, **Afyon Ev Lezzetleri** projesinde görev alacak yapay zeka (AI) geli�
 * Arayüz (`src/`), uygulama mantığı veya Android paket içeriğini etkileyen her görev tamamlandıktan sonra kullanıcı ayrıca istemeden `package.json` sürüm numarası artırılacak ve `npm run build:apk` çalıştırılarak `public/` altındaki APK dosyası ve `apk-meta.json` otomatik güncellenecektir.
 * Sadece soru cevaplanan veya dokümantasyon/veritabanı okuma yapılan işlemlerde gereksiz yere APK derlenmeyecektir.
 
+### PHP API Tek Sahip Kuralı (Vitrin Projesi)
+* `api.php` ve `api_parcalari/` altındaki tüm PHP dosyalarının (`tablo_haritasi.php`, `yetki_ve_koleksiyon_kontrol.php`, `islemler/*`, `yardimcilar/*` dahil) **tek sahibi Vitrin projesidir.**
+* Admin paneli ajanı **hiçbir PHP API dosyasını düzenlemeyecek ve yeni PHP API dosyası üretmeyecektir.**
+* Admin tarafında yeni bir API uç noktası, tablo veya sütun gerektiğinde dosya yazmak yerine Abi'ye sadece **"Vitrin ajanına şu uç noktayı / alanı eklet"** şeklinde kısa ve net bir istek metni sunulacaktır.
+
 ---
 
 ## 🗂️ 2. Mimari Yapı ve Klasör Düzeni
