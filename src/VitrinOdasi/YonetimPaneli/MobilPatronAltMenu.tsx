@@ -4,6 +4,7 @@ import { Store, ShoppingBag, Bike, UtensilsCrossed, LayoutGrid } from 'lucide-re
 export type MobilAnaSekmeKimligi =
   | 'mutfaklar'
   | 'mutfak_afisleri'
+  | 'is_ortagi_basvurulari'
   | 'siparisler'
   | 'toplu_siparisler'
   | 'yemek_aboneligi'

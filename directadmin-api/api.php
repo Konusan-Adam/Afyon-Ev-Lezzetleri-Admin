@@ -76,7 +76,7 @@ $TABLO_SUTUNLARI = [
     'misafir_kullanicilar' => [],
     'musteri_favorileri' => ['musteri_id', 'hedef_id'],
     'degerlendirmeler' => ['siparis_id', 'mutfak_id', 'puan', 'yorum', 'onayli_mi'],
-    'kupon_kullanimlari' => ['musteri_id', 'kupon_kodu'],
+    'kupon_kullanimlari' => ['musteri_id', 'kupon_kodu', 'musteri_telefon', 'telefon', 'siparis_id', 'kullanim_tarihi'],
     'tedarikci_hakedisleri' => ['sube_id', 'tedarikci_id', 'urun_id', 'toplam_hakedis', 'durum', 'tarih'],
     'hakedis_talepleri' => ['mutfak_id', 'tutar', 'durum'],
     'hakedis_hareketleri' => ['mutfak_id', 'tutar'],
@@ -102,7 +102,8 @@ $TABLO_SUTUNLARI = [
     'sistem_bildirim_okumalari' => ['bildirim_id', 'kullanici_id', 'okunma_tarihi'],
     'urun_seo_kayitlari' => ['urun_id', 'mutfak_id', 'slug', 'seo_baslik', 'seo_aciklama', 'og_baslik', 'og_aciklama', 'og_gorsel', 'kanonik_url', 'anahtar_kelimeler', 'sss_json', 'aktif_mi', 'otomatik_durum', 'kilitli_mi', 'puan', 'son_bot_bildirim_tarihi'],
     'kuryeler' => ['ad_soyad', 'telefon', 'arac_tipi', 'plaka', 'ilce', 'onayli_mi', 'aktif_mi', 'musait_mi'],
-    'kurye_ayarlari' => []
+    'kurye_ayarlari' => [],
+    'is_ortagi_basvurulari' => ['basvuru_kodu', 'ad_soyad', 'isletme_adi', 'telefon', 'eposta', 'ilce', 'mahalle', 'mutfak_tipi', 'uzmanlik_alani', 'durum', 'admin_notu', 'olusturma_tarihi']
 ];
 
 $HASSAS_KOLEKSIYONLAR = [
@@ -115,7 +116,8 @@ $MUSTERI_YAZABILIR_KOLEKSIYONLAR = [
     'canli_trafik', 'sepet_elemanlari', 'ortak_sepetler', 'ortak_sepet_elemanlari',
     'ortak_sepet_katilimcilari', 'kacirilan_siparisler', 'siparisler', 'sube_siparisleri',
     'musteri_adresleri', 'misafir_kullanicilar', 'musteri_favorileri', 'degerlendirmeler',
-    'patron_bildirimleri', 'kupon_kullanimlari', 'toplu_siparis_talepleri', 'sistem_bildirim_okumalari'
+    'patron_bildirimleri', 'kupon_kullanimlari', 'toplu_siparis_talepleri', 'sistem_bildirim_okumalari',
+    'is_ortagi_basvurulari'
 ];
 
 function yanitVer($veri, $kod = 200) {
@@ -973,6 +975,18 @@ try {
         $koleksiyon = 'sistem_ayarlari';
     }
 
+    if (in_array($islem, ['is_ortagi_basvurulari_getir', 'is_ortagi_basvuru_durum_guncelle'], true) && $koleksiyon === '') {
+        $koleksiyon = 'is_ortagi_basvurulari';
+    }
+
+    if (in_array($islem, ['kupon_ayari_getir', 'kupon_ayari_kaydet', 'kupon_dogrula'], true) && $koleksiyon === '') {
+        $koleksiyon = 'genel_ayarlar';
+    }
+
+    if ($islem === 'kupon_kullan' && $koleksiyon === '') {
+        $koleksiyon = 'kupon_kullanimlari';
+    }
+
     if ($koleksiyon === 'kuryeler' && $KATI_GUVENLIK_MODU && !$yetkiliSunucuMu) {
         yanitVer(["durum" => "hata", "mesaj" => "Bu tabloya erisim icin yetki anahtari gereklidir"], 403);
     }
@@ -1000,12 +1014,16 @@ try {
             yanitVer(["durum" => "hata", "mesaj" => "Bu tabloya erisim icin yetki anahtari gereklidir"], 403);
         }
 
-        $topluOkumaYasakli = ['kullanicilar', 'musteri_adresleri', 'misafir_kullanicilar', 'siparisler', 'sube_siparisleri', 'tamamlanan_siparisler', 'kacirilan_siparisler', 'toplu_siparis_talepleri', 'toplu_siparis_paylari', 'sistem_bildirim_okumalari'];
+        $topluOkumaYasakli = ['kullanicilar', 'musteri_adresleri', 'misafir_kullanicilar', 'siparisler', 'sube_siparisleri', 'tamamlanan_siparisler', 'kacirilan_siparisler', 'toplu_siparis_talepleri', 'toplu_siparis_paylari', 'sistem_bildirim_okumalari', 'is_ortagi_basvurulari'];
         if ($islem === 'koleksiyon_getir' && in_array($koleksiyon, $topluOkumaYasakli, true)) {
             yanitVer(["durum" => "hata", "mesaj" => "Toplu veri okuma yetkisi yok"], 403);
         }
 
-        if ($islem === 'belge_sil' && in_array($koleksiyon, ['siparisler', 'sube_siparisleri', 'tamamlanan_siparisler', 'kacirilan_siparisler', 'toplu_siparis_talepleri', 'toplu_siparis_paylari', 'sistem_bildirimleri', 'urun_seo_kayitlari', 'degerlendirmeler'], true)) {
+        if ($koleksiyon === 'is_ortagi_basvurulari' && in_array($islem, ['sorgula', 'belge_getir', 'belge_sil'], true)) {
+            yanitVer(["durum" => "hata", "mesaj" => "Bu tabloya erisim icin yetki anahtari gereklidir"], 403);
+        }
+
+        if ($islem === 'belge_sil' && in_array($koleksiyon, ['siparisler', 'sube_siparisleri', 'tamamlanan_siparisler', 'kacirilan_siparisler', 'toplu_siparis_talepleri', 'toplu_siparis_paylari', 'sistem_bildirimleri', 'urun_seo_kayitlari', 'degerlendirmeler', 'is_ortagi_basvurulari'], true)) {
             yanitVer(["durum" => "hata", "mesaj" => "Bu tablodan silme islemi icin yetki anahtari gereklidir"], 403);
         }
 
@@ -1052,6 +1070,16 @@ try {
         if ($yazmaIslemiMi && !in_array($koleksiyon, $MUSTERI_YAZABILIR_KOLEKSIYONLAR, true)) {
             yanitVer(["durum" => "hata", "mesaj" => "Yetkisiz yazma istegi"], 403);
         }
+    }
+
+    if (in_array($islem, ['is_ortagi_basvurulari_getir', 'is_ortagi_basvuru_durum_guncelle'], true)) {
+        if (!defined('AFYON_API_GIRISI')) define('AFYON_API_GIRISI', true);
+        require __DIR__ . '/api_parcalari/islemler/is_ortagi_islemleri.php';
+    }
+
+    if (in_array($islem, ['kupon_ayari_getir', 'kupon_ayari_kaydet', 'kupon_dogrula', 'kupon_kullan'], true)) {
+        if (!defined('AFYON_API_GIRISI')) define('AFYON_API_GIRISI', true);
+        require __DIR__ . '/api_parcalari/islemler/kupon_islemleri.php';
     }
 
     if ($islem === 'smtp_ayarlari_getir') {
@@ -1363,6 +1391,15 @@ try {
             $yeniVeri['onayli_mi'] = false;
             $yeniVeri['onay_durumu'] = 'beklemede';
             unset($yeniVeri['yonetici_yaniti'], $yeniVeri['yonetici_yanit_tarihi']);
+        }
+
+        if ($koleksiyon === 'is_ortagi_basvurulari' && !$yetkiliSunucuMu) {
+            if (!empty($mevcutSatir)) {
+                $pdo->rollBack();
+                yanitVer(["durum" => "hata", "mesaj" => "Mevcut basvuru yalnizca yonetim panelinden guncellenebilir"], 403);
+            }
+            $yeniVeri['durum'] = 'bekliyor';
+            unset($yeniVeri['admin_notu'], $yeniVeri['yonetici_notu']);
         }
 
         if ($koleksiyon === 'toplu_siparis_talepleri') {

@@ -86,9 +86,6 @@ export const YonetimReklamBanner: React.FC = () => {
           onDegis={(yeni) => setMobilKampanyalar(yeni)}
         />
 
-        {/* 5. Sepet İndirim Kuponu Ayarı */}
-        <KuponAyarKarti />
-
         {/* Alt Kaydet Butonu */}
         <div className="flex justify-end pt-4">
           <button
@@ -97,10 +94,13 @@ export const YonetimReklamBanner: React.FC = () => {
             className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold text-sm shadow-lg shadow-orange-500/25 hover:from-amber-400 hover:to-orange-500 transition-all cursor-pointer disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>{kaydediliyor ? 'Canlıya Kaydediliyor...' : 'Tüm Değişiklikleri Canlıya Kaydet'}</span>
+            <span>{kaydediliyor ? 'Canlıya Kaydediliyor...' : 'Reklam ve Afişleri Canlıya Kaydet'}</span>
           </button>
         </div>
       </form>
+
+      {/* 5. Sepet İndirim Kuponu Ayarı (reklam formundan bağımsız kaydedilir) */}
+      <KuponAyarKarti />
     </div>
   );
 };
