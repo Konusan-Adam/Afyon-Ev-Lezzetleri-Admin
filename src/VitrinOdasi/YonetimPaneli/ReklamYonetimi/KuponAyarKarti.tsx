@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
+  Power,
 } from 'lucide-react';
 import { useAdminKuponu, type AdminKuponAyarTipi } from '@/src/MalzemeCekmeceleri/useAdminKuponu';
 
@@ -39,6 +40,16 @@ export const KuponAyarKarti: React.FC = () => {
     await kuponGuncelle(yerelKupon);
   };
 
+  const vitrinDurumunuDegistir = async () => {
+    if (kaydediliyor) return;
+    const guncel = { ...yerelKupon, aktif: !yerelKupon.aktif };
+    setYerelKupon(guncel);
+    const sonuc = await kuponGuncelle(guncel);
+    if (!sonuc.basarili) {
+      setYerelKupon(kupon);
+    }
+  };
+
   return (
     <div className="bg-[#1C0722] border border-purple-900/60 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-purple-900/40 pb-3">
@@ -47,24 +58,25 @@ export const KuponAyarKarti: React.FC = () => {
           <span>Vitrin Kupon ve Hoş Geldin Kampanyası</span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {degisiklikVarMi && (
             <span className="text-[11px] text-amber-300/90 font-semibold">
               Kaydedilmemiş değişiklik var
             </span>
           )}
-          <label className="text-xs text-purple-200 flex items-center gap-2 cursor-pointer font-bold select-none">
-            <input
-              type="checkbox"
-              checked={yerelKupon.aktif}
-              disabled={kaydediliyor}
-              onChange={(e) => alanGuncelle('aktif', e.target.checked)}
-              className="w-4 h-4 accent-amber-500 rounded cursor-pointer disabled:opacity-50"
-            />
-            <span className={yerelKupon.aktif ? 'text-emerald-400' : 'text-gray-400'}>
-              {yerelKupon.aktif ? 'Kampanya Aktif' : 'Kampanya Kapalı'}
-            </span>
-          </label>
+          <button
+            type="button"
+            disabled={kaydediliyor}
+            onClick={() => void vitrinDurumunuDegistir()}
+            className={`px-3 py-1.5 rounded-xl font-black text-xs flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 active:scale-95 ${
+              yerelKupon.aktif
+                ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                : 'bg-emerald-500 hover:bg-emerald-400 text-purple-950'
+            }`}
+          >
+            <Power className="w-3.5 h-3.5" />
+            <span>{yerelKupon.aktif ? 'Vitrinde Kapat (Gizle)' : 'Vitrinde Aç (Yayınla)'}</span>
+          </button>
         </div>
       </div>
 

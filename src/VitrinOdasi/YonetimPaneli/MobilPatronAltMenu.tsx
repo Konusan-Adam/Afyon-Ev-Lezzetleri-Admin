@@ -5,6 +5,7 @@ export type MobilAnaSekmeKimligi =
   | 'mutfaklar'
   | 'mutfak_afisleri'
   | 'is_ortagi_basvurulari'
+  | 'kupon_yonetimi'
   | 'siparisler'
   | 'toplu_siparisler'
   | 'yemek_aboneligi'

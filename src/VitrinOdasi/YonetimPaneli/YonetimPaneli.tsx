@@ -24,7 +24,8 @@ import {
   BellRing,
   Globe,
   CalendarCheck2,
-  Handshake
+  Handshake,
+  Ticket
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { PatronBildirimKutusu, type BildirimYonlendirmeHedefi } from './PatronBildirimKutusu';
@@ -45,6 +46,7 @@ import {
 } from './TopluSiparis/TopluSiparisYonetimi';
 import { YemekAboneligiYonetimPaneli } from './YemekAboneligi/YemekAboneligiYonetimPaneli';
 import { IsOrtagiBasvuruYonetimi } from './IsOrtagiBasvurulari/IsOrtagiBasvuruYonetimi';
+import { KuponYonetimPaneli } from './KuponYonetimi/KuponYonetimPaneli';
 import { YonetimKacirilanSiparisler } from './YonetimKacirilanSiparisler';
 import { YonetimKuryeBirlesik, type KuryeYonlendirmeBilgisi } from './YonetimKuryeBirlesik';
 import { YonetimMenuBirlesik, type MenuYonlendirmeBilgisi } from './YonetimMenuBirlesik';
@@ -87,12 +89,21 @@ export const YonetimPaneli: React.FC = () => {
   const { yeniSayisi: yeniKacirilanSayisi } = useCanliKacirilanSiparisler();
   const bekleyenYorumSayisi = useBekleyenDegerlendirmeSayisi();
   const [bekleyenBasvuruSayisi, setBekleyenBasvuruSayisi] = useState<number>(0);
-  const { sesAktifMi, sesiEtkinlestir, bekleyenBasvuruSayisi: canliBekleyenBasvuruSayisi } =
-    usePatronCanliAlarmMerkezi();
+  const [bekleyenKuponSayisi, setBekleyenKuponSayisi] = useState<number>(0);
+  const {
+    sesAktifMi,
+    sesiEtkinlestir,
+    bekleyenBasvuruSayisi: canliBekleyenBasvuruSayisi,
+    bekleyenKuponSayisi: canliBekleyenKuponSayisi,
+  } = usePatronCanliAlarmMerkezi();
 
   useEffect(() => {
     setBekleyenBasvuruSayisi(canliBekleyenBasvuruSayisi);
   }, [canliBekleyenBasvuruSayisi]);
+
+  useEffect(() => {
+    setBekleyenKuponSayisi(canliBekleyenKuponSayisi);
+  }, [canliBekleyenKuponSayisi]);
   const { otopilotDurumu, sonOzet: otopilotSonOzet } = useSeoOtopilot(true);
   useOtomatikYedekleme(true);
   useOtomatikHakedisIsleyici(true);
@@ -237,6 +248,12 @@ export const YonetimPaneli: React.FC = () => {
       ikon: Handshake,
       rozet: bekleyenBasvuruSayisi > 0 ? `${bekleyenBasvuruSayisi} Yeni` : undefined
     },
+    {
+      id: 'kupon_yonetimi',
+      baslik: 'Kupon Yönetimi',
+      ikon: Ticket,
+      rozet: bekleyenKuponSayisi > 0 ? `${bekleyenKuponSayisi} Onay` : undefined
+    },
     { id: 'siparisler', baslik: 'Sipariş & Ciro Takibi', ikon: ShoppingBag },
     { id: 'toplu_siparisler', baslik: 'Toplu Sipariş & İhale', ikon: Layers },
     { id: 'yemek_aboneligi', baslik: 'Yemek Aboneliği', ikon: CalendarCheck2, rozet: 'Yeni' },
@@ -276,6 +293,7 @@ export const YonetimPaneli: React.FC = () => {
       case 'mutfaklar': return 'Mutfak Yönetimi, Hakediş & Toplu Ödeme Merkezi';
       case 'mutfak_afisleri': return 'Mutfak Afişleri ve Tepe Vitrin Yönetimi';
       case 'is_ortagi_basvurulari': return 'Mutfak ve İş Ortağı Başvuru Yönetim Masası';
+      case 'kupon_yonetimi': return 'Mutfak Kuponları ve Vitrin İndirim Kampanyası';
       case 'siparisler': return 'Canlı Sipariş Sevk ve Ciro Takip Masası';
       case 'toplu_siparisler': return 'Toplu Sipariş İhale ve Mutfak Pay Dağıtım Merkezi';
       case 'yemek_aboneligi': return 'Kişisel Yemek Aboneliği Kuralları ve Program Denetimi';
@@ -533,6 +551,9 @@ export const YonetimPaneli: React.FC = () => {
           {aktifSekme === 'mutfak_afisleri' && <YonetimMutfakAfisleri />}
           {aktifSekme === 'is_ortagi_basvurulari' && (
             <IsOrtagiBasvuruYonetimi onBekleyenSayisiDegisti={setBekleyenBasvuruSayisi} />
+          )}
+          {aktifSekme === 'kupon_yonetimi' && (
+            <KuponYonetimPaneli onBekleyenSayisiDegisti={setBekleyenKuponSayisi} />
           )}
           {aktifSekme === 'siparisler' && <YonetimSiparisBirlesik />}
           {aktifSekme === 'toplu_siparisler' && <TopluSiparisYonetimi yonlendirme={topluSiparisYonlendirme} />}

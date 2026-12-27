@@ -14,6 +14,7 @@ export type PatronBildirimTuru =
   | 'yeni_musteri'
   | 'yeni_mutfak'
   | 'yeni_is_ortagi_basvurusu'
+  | 'yeni_mutfak_kuponu'
   | 'mutfak_afis_talebi'
   | 'yeni_kurye'
   | 'yeni_yemek'

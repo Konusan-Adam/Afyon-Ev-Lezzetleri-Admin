@@ -16,6 +16,7 @@ import {
   alarmKimlikleriniTopluKaydet,
 } from './Bildirim/kaliciBildirimHafizasi';
 import { useCanliIsOrtagiBasvuruAlarmi } from './IsOrtagiBasvurulari/useCanliIsOrtagiBasvuruAlarmi';
+import { useCanliMutfakKuponAlarmi } from './MutfakKuponlari/useCanliMutfakKuponAlarmi';
 
 let ilkSiparisYuklendi = false;
 let ilkSubeYuklendi = false;
@@ -26,6 +27,7 @@ let ilkDegerlendirmeYuklendi = false;
 export function usePatronCanliAlarmMerkezi() {
   const [sesAktifMi, setSesAktifMi] = useState<boolean>(sesMotoruCalisiyorMu());
   const { bekleyenSayisi: bekleyenBasvuruSayisi } = useCanliIsOrtagiBasvuruAlarmi();
+  const { bekleyenSayisi: bekleyenKuponSayisi } = useCanliMutfakKuponAlarmi();
 
   // Ses motoru durumunu periyodik ve etkileşimle takip et
   const sesDurumunuGuncelle = useCallback(() => {
@@ -335,5 +337,6 @@ export function usePatronCanliAlarmMerkezi() {
     sesAktifMi,
     sesiEtkinlestir,
     bekleyenBasvuruSayisi,
+    bekleyenKuponSayisi,
   };
 }
