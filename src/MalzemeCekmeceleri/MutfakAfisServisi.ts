@@ -15,6 +15,8 @@ export interface MutfakAfisFormVerisi {
   onayli_mi: boolean;
   butonMetni?: string;
   butonHedefi?: string;
+  butonUrl?: string;
+  yeniSekme?: boolean;
   gorselTipi?: 'arka_plan' | 'sag_taraf';
 }
 
@@ -80,6 +82,8 @@ export async function afisKaydetVeyaGuncelle(
     red_gerekcesi: '',
     butonMetni: form.butonMetni?.trim() || 'Mutfağı İncele',
     butonHedefi: form.butonHedefi || 'mutfak_detay',
+    butonUrl: form.butonUrl?.trim() || '',
+    yeniSekme: Boolean(form.yeniSekme),
     gorselTipi: form.gorselTipi || 'arka_plan',
     guncelleme_tarihi: new Date().toISOString(),
   };

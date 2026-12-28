@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { FooterAyar, FooterKolon, FooterBaglanti } from '../../MasaustuAltBilgi/footerVeritabani';
 import { Link as LinkIcon, Plus, Trash2, Globe, ExternalLink, Edit3, Check } from 'lucide-react';
 import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
+import {
+  BASVURU_SAYFA_URL,
+  CAN_DOSTLAR_SAYFA_URL,
+} from '../ReklamYonetimi/butonHedefleriYapisi';
 
 interface Props {
   ayar: FooterAyar;
@@ -235,6 +239,32 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
                               onChange={(e) => linkGuncelle(kolonIndex, linkIndex, { link: e.target.value })}
                               className="w-full bg-[#120614] border border-purple-900 rounded px-2 py-1 text-xs text-amber-300 font-mono"
                             />
+                            <div className="flex items-center gap-1.5 mt-1 text-[10px]">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  linkGuncelle(kolonIndex, linkIndex, {
+                                    link: BASVURU_SAYFA_URL,
+                                    kategoriSlug: '#',
+                                  })
+                                }
+                                className="px-1.5 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-amber-300 font-bold cursor-pointer"
+                              >
+                                /basvur
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  linkGuncelle(kolonIndex, linkIndex, {
+                                    link: CAN_DOSTLAR_SAYFA_URL,
+                                    kategoriSlug: '#',
+                                  })
+                                }
+                                className="px-1.5 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-emerald-300 font-bold cursor-pointer"
+                              >
+                                /can-dostlar
+                              </button>
+                            </div>
                           </div>
 
                           <div>
@@ -282,11 +312,41 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
                 />
                 <input
                   type="text"
-                  placeholder="Hedef URL (Örn: /kategori/bukme veya https://...)"
+                  placeholder="Hedef URL (Örn: /basvur veya https://...)"
                   value={linkAdresleri[kolon.id] || ''}
                   onChange={(e) => setLinkAdresleri({ ...linkAdresleri, [kolon.id]: e.target.value })}
                   className="bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono"
                 />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                <span className="text-gray-400">Hızlı hedef:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLinkAdresleri({ ...linkAdresleri, [kolon.id]: BASVURU_SAYFA_URL });
+                    setLinkKategorileri({ ...linkKategorileri, [kolon.id]: '#' });
+                    if (!linkBasliklari[kolon.id]?.trim()) {
+                      setLinkBasliklari({ ...linkBasliklari, [kolon.id]: 'İş Ortağı & Mutfak Başvurusu' });
+                    }
+                  }}
+                  className="px-2 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-amber-300 font-bold cursor-pointer"
+                >
+                  /basvur
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLinkAdresleri({ ...linkAdresleri, [kolon.id]: CAN_DOSTLAR_SAYFA_URL });
+                    setLinkKategorileri({ ...linkKategorileri, [kolon.id]: '#' });
+                    if (!linkBasliklari[kolon.id]?.trim()) {
+                      setLinkBasliklari({ ...linkBasliklari, [kolon.id]: 'Afyon Can Dostlar' });
+                    }
+                  }}
+                  className="px-2 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-emerald-300 font-bold cursor-pointer"
+                >
+                  /can-dostlar
+                </button>
               </div>
 
               <div className="flex flex-col sm:flex-row items-center gap-2 justify-between">

@@ -6,6 +6,7 @@ import type { MutfakAfisFormVerisi } from '@/src/MalzemeCekmeceleri/MutfakAfisSe
 import { RESMI_MUTFAK_LOGOSU } from '@/src/MalzemeCekmeceleri/Mutfak/resmiMutfakLogosu';
 import { gorselUrlGuvenliYap } from '@/src/MalzemeCekmeceleri/sunucuGorselYukleyici';
 import { GorselDosyaYukleyici } from '../ReklamYonetimi/GorselDosyaYukleyici';
+import { ButonHedefiSecici } from '../ReklamYonetimi/ButonHedefiSecici';
 
 interface AfisDuzenleEkleModaliProps {
   acikMi: boolean;
@@ -33,6 +34,8 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
   const [sira, setSira] = useState<number>(1);
   const [butonMetni, setButonMetni] = useState('Mutfağı İncele');
   const [butonHedefi, setButonHedefi] = useState('mutfak_detay');
+  const [butonUrl, setButonUrl] = useState('');
+  const [yeniSekme, setYeniSekme] = useState(false);
   const [gorselTipi, setGorselTipi] = useState<'arka_plan' | 'sag_taraf'>('arka_plan');
   const [yayinla, setYayinla] = useState(true);
   const [kaydediliyor, setKaydediliyor] = useState(false);
@@ -49,6 +52,8 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
       setSira(Number(duzenlenecekAfis.sira ?? varsayilanSira));
       setButonMetni(duzenlenecekAfis.butonMetni || 'Mutfağı İncele');
       setButonHedefi(duzenlenecekAfis.butonHedefi || 'mutfak_detay');
+      setButonUrl(duzenlenecekAfis.butonUrl || '');
+      setYeniSekme(Boolean(duzenlenecekAfis.yeniSekme));
       setGorselTipi(duzenlenecekAfis.gorselTipi || 'arka_plan');
       setYayinla(duzenlenecekAfis.onayli_mi === true && duzenlenecekAfis.aktif_mi === true);
     } else {
@@ -67,6 +72,8 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
       setSira(varsayilanSira);
       setButonMetni('Mutfağı İncele');
       setButonHedefi('mutfak_detay');
+      setButonUrl('');
+      setYeniSekme(false);
       setGorselTipi('arka_plan');
       setYayinla(true);
     }
@@ -106,6 +113,8 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
         aktif_mi: yayinla,
         butonMetni: butonMetni.trim() || 'Mutfağı İncele',
         butonHedefi,
+        butonUrl: butonUrl.trim(),
+        yeniSekme,
         gorselTipi,
       });
       onKapat();
@@ -248,7 +257,7 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="text-gray-300 font-semibold block mb-1">Buton Metni</label>
             <input
@@ -257,19 +266,6 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
               onChange={(e) => setButonMetni(e.target.value)}
               className="w-full bg-[#120614] border border-purple-800/80 rounded-xl px-3 py-2 text-white outline-none focus:border-amber-400"
             />
-          </div>
-          <div>
-            <label className="text-gray-300 font-semibold block mb-1">Tıklama Hedefi</label>
-            <select
-              value={butonHedefi}
-              onChange={(e) => setButonHedefi(e.target.value)}
-              className="w-full bg-[#120614] border border-purple-800/80 rounded-xl px-3 py-2 text-white outline-none focus:border-amber-400"
-            >
-              <option value="mutfak_detay">Seçili Mutfağın Vitrinini Aç</option>
-              <option value="mutfaklar">Yöresel Mutfaklar Listesine Kaydır</option>
-              <option value="kampanyalar">Kampanyalara Kaydır</option>
-              <option value="kayit">Giriş / Kayıt Penceresini Aç</option>
-            </select>
           </div>
           <div>
             <label className="text-gray-300 font-semibold block mb-1">Masaüstü Yerleşim</label>
@@ -281,6 +277,20 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
               <option value="arka_plan">Tam Arka Plan</option>
               <option value="sag_taraf">Sağ Taraf Ürün</option>
             </select>
+          </div>
+          <div className="sm:col-span-2">
+            <ButonHedefiSecici
+              butonHedefi={butonHedefi}
+              butonUrl={butonUrl}
+              yeniSekme={yeniSekme}
+              etiket="Tıklama Hedefi / Aksiyonu"
+              mutfakDetayDahil
+              onDegis={(deger) => {
+                setButonHedefi(deger.butonHedefi);
+                setButonUrl(deger.butonUrl);
+                setYeniSekme(deger.yeniSekme);
+              }}
+            />
           </div>
         </div>
 

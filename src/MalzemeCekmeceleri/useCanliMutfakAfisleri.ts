@@ -25,6 +25,8 @@ export interface MutfakAfisiKaydi {
   red_gerekcesi?: string;
   butonMetni?: string;
   butonHedefi?: string;
+  butonUrl?: string;
+  yeniSekme?: boolean;
   gorselTipi?: 'arka_plan' | 'sag_taraf';
   guncelleme_tarihi?: string;
 }

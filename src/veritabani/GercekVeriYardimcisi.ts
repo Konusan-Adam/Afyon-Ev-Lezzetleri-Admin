@@ -98,6 +98,8 @@ export interface TepeBantOgesi {
   aktif?: boolean;
   butonMetni?: string;
   butonHedefi?: string;
+  butonUrl?: string;
+  yeniSekme?: boolean;
   [key: string]: any;
 }
 
@@ -112,6 +114,8 @@ export interface KareReklamOgesi {
   rozet?: string;
   butonMetni?: string;
   butonHedefi?: string;
+  butonUrl?: string;
+  yeniSekme?: boolean;
   [key: string]: any;
 }
 
@@ -129,6 +133,8 @@ export interface AnaAfisOgesi {
   gorselTipi?: 'arka_plan' | 'sag_taraf';
   butonMetni?: string;
   butonHedefi?: string;
+  butonUrl?: string;
+  yeniSekme?: boolean;
   sira?: number;
   [key: string]: any;
 }

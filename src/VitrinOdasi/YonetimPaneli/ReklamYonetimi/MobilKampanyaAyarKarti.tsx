@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Smartphone, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { AnaAfisOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { GorselDosyaYukleyici } from './GorselDosyaYukleyici';
+import { ButonHedefiSecici } from './ButonHedefiSecici';
 
 interface MobilKampanyaAyarKartiProps {
   liste: AnaAfisOgesi[];
@@ -173,18 +174,13 @@ export const MobilKampanyaAyarKarti: React.FC<MobilKampanyaAyarKartiProps> = ({ 
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-bold text-gray-300 block">Buton Yönlendirme Hedefi</label>
-          <select
-            value={aktifOge.butonHedefi || 'kesfet'}
-            onChange={(e) => ogeyiGuncelle({ butonHedefi: e.target.value })}
-            className="w-full bg-[#130713] border border-purple-900/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-          >
-            <option value="kesfet">Sayfadaki Yemeklere / Mutfaklara Kaydır</option>
-            <option value="kampanyalar">Kampanyalar Sayfası</option>
-            <option value="kayit">Giriş / Kayıt Ekranı</option>
-          </select>
-        </div>
+        <ButonHedefiSecici
+          butonHedefi={aktifOge.butonHedefi}
+          butonUrl={aktifOge.butonUrl}
+          yeniSekme={Boolean(aktifOge.yeniSekme)}
+          etiket="Buton Hedefi / Aksiyonu"
+          onDegis={(deger) => ogeyiGuncelle(deger)}
+        />
       </div>
 
       {/* Şeffaf PNG Fotoğraf Yükleyici */}

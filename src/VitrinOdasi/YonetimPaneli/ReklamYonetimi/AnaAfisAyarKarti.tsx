@@ -3,6 +3,7 @@ import { Megaphone, Sparkles } from 'lucide-react';
 import { AnaAfisOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
 import { GorselDosyaYukleyici } from './GorselDosyaYukleyici';
 import { AfisCanliOnizleme } from './AfisCanliOnizleme';
+import { ButonHedefiSecici } from './ButonHedefiSecici';
 
 interface AnaAfisAyarKartiProps {
   liste: AnaAfisOgesi[];
@@ -155,17 +156,14 @@ export const AnaAfisAyarKarti: React.FC<AnaAfisAyarKartiProps> = ({ liste, onDeg
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-bold text-gray-300 block">Buton Aksiyonu</label>
-          <select
-            value={aktifOge.butonHedefi}
-            onChange={(e) => ogeyiGuncelle({ butonHedefi: e.target.value as any })}
-            className="w-full bg-[#130713] border border-purple-900/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-          >
-            <option value="kayit">Giriş & Üye Ol Penceresini Aç</option>
-            <option value="mutfaklar">Yöresel Mutfaklar Listesine Kaydır</option>
-            <option value="kampanyalar">Kampanyalara Yönlendir</option>
-          </select>
+        <div className="md:col-span-2">
+          <ButonHedefiSecici
+            butonHedefi={aktifOge.butonHedefi}
+            butonUrl={aktifOge.butonUrl}
+            yeniSekme={Boolean(aktifOge.yeniSekme)}
+            etiket="Buton Hedefi / Aksiyonu"
+            onDegis={(deger) => ogeyiGuncelle(deger)}
+          />
         </div>
       </div>
 

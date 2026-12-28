@@ -25,7 +25,8 @@ import {
   Globe,
   CalendarCheck2,
   Handshake,
-  Ticket
+  Ticket,
+  PawPrint
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { PatronBildirimKutusu, type BildirimYonlendirmeHedefi } from './PatronBildirimKutusu';
@@ -47,6 +48,8 @@ import {
 import { YemekAboneligiYonetimPaneli } from './YemekAboneligi/YemekAboneligiYonetimPaneli';
 import { IsOrtagiBasvuruYonetimi } from './IsOrtagiBasvurulari/IsOrtagiBasvuruYonetimi';
 import { KuponYonetimPaneli } from './KuponYonetimi/KuponYonetimPaneli';
+import { CanDostlarYonetimPaneli } from './CanDostlar/CanDostlarYonetimPaneli';
+import { canDostlarAdminListele } from '@/src/MalzemeCekmeceleri/CanDostlar/canDostlarServisi';
 import { YonetimKacirilanSiparisler } from './YonetimKacirilanSiparisler';
 import { YonetimKuryeBirlesik, type KuryeYonlendirmeBilgisi } from './YonetimKuryeBirlesik';
 import { YonetimMenuBirlesik, type MenuYonlendirmeBilgisi } from './YonetimMenuBirlesik';
@@ -90,6 +93,7 @@ export const YonetimPaneli: React.FC = () => {
   const bekleyenYorumSayisi = useBekleyenDegerlendirmeSayisi();
   const [bekleyenBasvuruSayisi, setBekleyenBasvuruSayisi] = useState<number>(0);
   const [bekleyenKuponSayisi, setBekleyenKuponSayisi] = useState<number>(0);
+  const [bekleyenCanDostlarSayisi, setBekleyenCanDostlarSayisi] = useState<number>(0);
   const {
     sesAktifMi,
     sesiEtkinlestir,
@@ -104,6 +108,22 @@ export const YonetimPaneli: React.FC = () => {
   useEffect(() => {
     setBekleyenKuponSayisi(canliBekleyenKuponSayisi);
   }, [canliBekleyenKuponSayisi]);
+
+  useEffect(() => {
+    let aktif = true;
+    void canDostlarAdminListele().then((sonuc) => {
+      if (!aktif || sonuc.hata) return;
+      const toplam =
+        sonuc.fonOzeti.bekleyen_tedavi +
+        sonuc.fonOzeti.bekleyen_kayip +
+        sonuc.fonOzeti.bekleyen_yorum +
+        sonuc.fonOzeti.bekleyen_guncelleme;
+      setBekleyenCanDostlarSayisi(toplam);
+    });
+    return () => {
+      aktif = false;
+    };
+  }, []);
   const { otopilotDurumu, sonOzet: otopilotSonOzet } = useSeoOtopilot(true);
   useOtomatikYedekleme(true);
   useOtomatikHakedisIsleyici(true);
@@ -254,6 +274,12 @@ export const YonetimPaneli: React.FC = () => {
       ikon: Ticket,
       rozet: bekleyenKuponSayisi > 0 ? `${bekleyenKuponSayisi} Onay` : undefined
     },
+    {
+      id: 'can_dostlar',
+      baslik: 'Can Dostlar',
+      ikon: PawPrint,
+      rozet: bekleyenCanDostlarSayisi > 0 ? `${bekleyenCanDostlarSayisi} Bekleyen` : undefined
+    },
     { id: 'siparisler', baslik: 'Sipariş & Ciro Takibi', ikon: ShoppingBag },
     { id: 'toplu_siparisler', baslik: 'Toplu Sipariş & İhale', ikon: Layers },
     { id: 'yemek_aboneligi', baslik: 'Yemek Aboneliği', ikon: CalendarCheck2, rozet: 'Yeni' },
@@ -294,6 +320,7 @@ export const YonetimPaneli: React.FC = () => {
       case 'mutfak_afisleri': return 'Mutfak Afişleri ve Tepe Vitrin Yönetimi';
       case 'is_ortagi_basvurulari': return 'Mutfak ve İş Ortağı Başvuru Yönetim Masası';
       case 'kupon_yonetimi': return 'Mutfak Kuponları ve Vitrin İndirim Kampanyası';
+      case 'can_dostlar': return 'Afyon Can Dostlar — %1 Tedavi Fonu, Kayıp İlanları & Yorumlar';
       case 'siparisler': return 'Canlı Sipariş Sevk ve Ciro Takip Masası';
       case 'toplu_siparisler': return 'Toplu Sipariş İhale ve Mutfak Pay Dağıtım Merkezi';
       case 'yemek_aboneligi': return 'Kişisel Yemek Aboneliği Kuralları ve Program Denetimi';
@@ -554,6 +581,9 @@ export const YonetimPaneli: React.FC = () => {
           )}
           {aktifSekme === 'kupon_yonetimi' && (
             <KuponYonetimPaneli onBekleyenSayisiDegisti={setBekleyenKuponSayisi} />
+          )}
+          {aktifSekme === 'can_dostlar' && (
+            <CanDostlarYonetimPaneli onBekleyenSayisiDegisti={setBekleyenCanDostlarSayisi} />
           )}
           {aktifSekme === 'siparisler' && <YonetimSiparisBirlesik />}
           {aktifSekme === 'toplu_siparisler' && <TopluSiparisYonetimi yonlendirme={topluSiparisYonlendirme} />}

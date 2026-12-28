@@ -1,3 +1,5 @@
+import { BASVURU_SAYFA_URL } from '../YonetimPaneli/ReklamYonetimi/butonHedefleriYapisi';
+
 export interface FooterAvantaj {
   id: string;
   baslik: string;
@@ -127,7 +129,7 @@ export const VARSAYILAN_FOOTER_AYARI: FooterAyar = {
     davetKutusuAktif: true,
     davetKutusuBaslik: 'Ev Aşçısı mısınız?',
     davetKutusuAltMetin: 'Dükkanınızı açın, kazanın.',
-    davetKutusuLinki: '#'
+    davetKutusuLinki: BASVURU_SAYFA_URL
   },
   iletisim: {
     baslik: 'İLETİŞİM & SİPARİŞ HATTI',
@@ -157,10 +159,17 @@ export function footerAyarBirlestir(ham?: Partial<FooterAyar> | null): FooterAya
   return {
     ...VARSAYILAN_FOOTER_AYARI,
     ...ham,
-    ozelHizmetler: {
-      ...VARSAYILAN_FOOTER_AYARI.ozelHizmetler,
-      ...(ham.ozelHizmetler || {})
-    },
+    ozelHizmetler: (() => {
+      const birlesik = {
+        ...VARSAYILAN_FOOTER_AYARI.ozelHizmetler,
+        ...(ham.ozelHizmetler || {}),
+      };
+      const hamDavetLinki = String(birlesik.davetKutusuLinki || '').trim();
+      if (!hamDavetLinki || hamDavetLinki === '#' || hamDavetLinki === '/asci-basvuru') {
+        birlesik.davetKutusuLinki = BASVURU_SAYFA_URL;
+      }
+      return birlesik;
+    })(),
     iletisim: {
       ...VARSAYILAN_FOOTER_AYARI.iletisim,
       ...(ham.iletisim || {})

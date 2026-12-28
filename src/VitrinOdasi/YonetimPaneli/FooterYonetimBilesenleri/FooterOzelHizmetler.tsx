@@ -1,6 +1,10 @@
 import React from 'react';
 import { FooterAyar } from '../../MasaustuAltBilgi/footerVeritabani';
-import { Sparkles, ChefHat } from 'lucide-react';
+import { Sparkles, ChefHat, ExternalLink } from 'lucide-react';
+import {
+  BASVURU_SAYFA_URL,
+  CAN_DOSTLAR_SAYFA_URL,
+} from '../ReklamYonetimi/butonHedefleriYapisi';
 
 interface Props {
   ayar: FooterAyar;
@@ -175,9 +179,39 @@ export const FooterOzelHizmetler: React.FC<Props> = ({ ayar, guncelle }) => {
             type="text"
             value={ozel.davetKutusuLinki || ''}
             onChange={(e) => guncelleOzel({ davetKutusuLinki: e.target.value })}
-            placeholder="Yönlendirme Linki (Örn: /asci-basvuru veya https://...)"
+            placeholder={`Yönlendirme Linki (${BASVURU_SAYFA_URL})`}
             className="w-full bg-[#1E0E22] border border-purple-900 rounded-lg px-2.5 py-1 text-[11px] text-amber-300 font-mono"
           />
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <div className="flex items-center gap-1.5">
+              <span className="text-gray-400">Hızlı seç:</span>
+              <button
+                type="button"
+                onClick={() => guncelleOzel({ davetKutusuLinki: BASVURU_SAYFA_URL })}
+                className="px-2 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-amber-300 font-bold cursor-pointer"
+              >
+                /basvur
+              </button>
+              <button
+                type="button"
+                onClick={() => guncelleOzel({ davetKutusuLinki: CAN_DOSTLAR_SAYFA_URL })}
+                className="px-2 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-emerald-300 font-bold cursor-pointer"
+              >
+                /can-dostlar
+              </button>
+            </div>
+            {ozel.davetKutusuLinki && ozel.davetKutusuLinki !== '#' && (
+              <a
+                href={ozel.davetKutusuLinki}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-amber-300 hover:underline font-bold"
+              >
+                <span>Test et</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
     </div>

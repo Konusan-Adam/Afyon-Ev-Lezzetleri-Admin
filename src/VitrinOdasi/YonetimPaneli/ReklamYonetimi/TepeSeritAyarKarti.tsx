@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChefHat, Sparkles } from 'lucide-react';
 import { TepeBantOgesi } from '@/src/veritabani/GercekVeriYardimcisi';
+import { ButonHedefiSecici } from './ButonHedefiSecici';
 
 interface TepeSeritAyarKartiProps {
   liste: TepeBantOgesi[];
@@ -103,18 +104,12 @@ export const TepeSeritAyarKarti: React.FC<TepeSeritAyarKartiProps> = ({ liste, o
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-bold text-gray-300 block">Buton Hedefi / Aksiyonu</label>
-          <select
-            value={aktifOge.butonHedefi}
-            onChange={(e) => ogeyiGuncelle({ butonHedefi: e.target.value as any })}
-            className="w-full bg-[#130713] border border-purple-900/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
-          >
-            <option value="mutfak_basvurusu">Yöresel Mutfak & Üretici Paneli / Başvuru</option>
-            <option value="kampanyalar">Kampanyalar Sayfası</option>
-            <option value="kayit">Giriş & Kayıt Ekranı</option>
-          </select>
-        </div>
+        <ButonHedefiSecici
+          butonHedefi={aktifOge.butonHedefi}
+          butonUrl={aktifOge.butonUrl}
+          yeniSekme={Boolean(aktifOge.yeniSekme)}
+          onDegis={(deger) => ogeyiGuncelle(deger)}
+        />
       </div>
     </div>
   );
