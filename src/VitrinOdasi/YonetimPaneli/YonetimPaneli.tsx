@@ -26,7 +26,8 @@ import {
   CalendarCheck2,
   Handshake,
   Ticket,
-  PawPrint
+  PawPrint,
+  Package
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { PatronBildirimKutusu, type BildirimYonlendirmeHedefi } from './PatronBildirimKutusu';
@@ -49,6 +50,7 @@ import { YemekAboneligiYonetimPaneli } from './YemekAboneligi/YemekAboneligiYone
 import { IsOrtagiBasvuruYonetimi } from './IsOrtagiBasvurulari/IsOrtagiBasvuruYonetimi';
 import { KuponYonetimPaneli } from './KuponYonetimi/KuponYonetimPaneli';
 import { CanDostlarYonetimPaneli } from './CanDostlar/CanDostlarYonetimPaneli';
+import { ToptanYonetimPaneli } from './ToptanKiler/ToptanYonetimPaneli';
 import { canDostlarAdminListele } from '@/src/MalzemeCekmeceleri/CanDostlar/canDostlarServisi';
 import { YonetimKacirilanSiparisler } from './YonetimKacirilanSiparisler';
 import { YonetimKuryeBirlesik, type KuryeYonlendirmeBilgisi } from './YonetimKuryeBirlesik';
@@ -280,6 +282,12 @@ export const YonetimPaneli: React.FC = () => {
       ikon: PawPrint,
       rozet: bekleyenCanDostlarSayisi > 0 ? `${bekleyenCanDostlarSayisi} Bekleyen` : undefined
     },
+    {
+      id: 'toptan_kiler',
+      baslik: 'Toptan Kiler',
+      ikon: Package,
+      rozet: 'Admin'
+    },
     { id: 'siparisler', baslik: 'Sipariş & Ciro Takibi', ikon: ShoppingBag },
     { id: 'toplu_siparisler', baslik: 'Toplu Sipariş & İhale', ikon: Layers },
     { id: 'yemek_aboneligi', baslik: 'Yemek Aboneliği', ikon: CalendarCheck2, rozet: 'Yeni' },
@@ -321,6 +329,7 @@ export const YonetimPaneli: React.FC = () => {
       case 'is_ortagi_basvurulari': return 'Mutfak ve İş Ortağı Başvuru Yönetim Masası';
       case 'kupon_yonetimi': return 'Mutfak Kuponları ve Vitrin İndirim Kampanyası';
       case 'can_dostlar': return 'Afyon Can Dostlar — %1 Tedavi Fonu, Kayıp İlanları & Yorumlar';
+      case 'toptan_kiler': return 'Toptan Kiler Yönetimi (/toptan) — Ürünler, Şerit & WhatsApp';
       case 'siparisler': return 'Canlı Sipariş Sevk ve Ciro Takip Masası';
       case 'toplu_siparisler': return 'Toplu Sipariş İhale ve Mutfak Pay Dağıtım Merkezi';
       case 'yemek_aboneligi': return 'Kişisel Yemek Aboneliği Kuralları ve Program Denetimi';
@@ -585,6 +594,7 @@ export const YonetimPaneli: React.FC = () => {
           {aktifSekme === 'can_dostlar' && (
             <CanDostlarYonetimPaneli onBekleyenSayisiDegisti={setBekleyenCanDostlarSayisi} />
           )}
+          {aktifSekme === 'toptan_kiler' && <ToptanYonetimPaneli />}
           {aktifSekme === 'siparisler' && <YonetimSiparisBirlesik />}
           {aktifSekme === 'toplu_siparisler' && <TopluSiparisYonetimi yonlendirme={topluSiparisYonlendirme} />}
           {aktifSekme === 'yemek_aboneligi' && <YemekAboneligiYonetimPaneli />}

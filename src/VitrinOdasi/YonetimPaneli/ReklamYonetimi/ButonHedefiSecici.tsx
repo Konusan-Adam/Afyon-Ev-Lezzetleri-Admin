@@ -3,6 +3,7 @@ import { ExternalLink, Link2 } from 'lucide-react';
 import {
   BASVURU_SAYFA_URL,
   CAN_DOSTLAR_SAYFA_URL,
+  TOPTAN_SAYFA_URL,
   VITRIN_BUTON_HEDEF_GRUPLARI,
   VITRIN_BUTON_HEDEF_SECENEKLERI,
   butonHedefiCoz,
@@ -38,7 +39,8 @@ export const ButonHedefiSecici: React.FC<ButonHedefiSeciciProps> = ({
   const urlGoster =
     cozulmus.hedef === 'ozel_url' ||
     cozulmus.hedef === 'mutfak_basvurusu' ||
-    cozulmus.hedef === 'can_dostlar';
+    cozulmus.hedef === 'can_dostlar' ||
+    cozulmus.hedef === 'toptan';
 
   const hedefDegisti = (yeniHedef: ButonHedefAnahtari) => {
     const tanim = butonHedefiSecenekGetir(yeniHedef);
@@ -121,6 +123,19 @@ export const ButonHedefiSecici: React.FC<ButonHedefiSeciciProps> = ({
                 className="px-2 py-0.5 rounded-lg bg-purple-950/70 hover:bg-purple-900 border border-purple-700/60 text-emerald-300 font-bold cursor-pointer"
               >
                 /can-dostlar
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onDegis({
+                    butonHedefi: 'toptan',
+                    butonUrl: TOPTAN_SAYFA_URL,
+                    yeniSekme: false,
+                  })
+                }
+                className="px-2 py-0.5 rounded-lg bg-purple-950/70 hover:bg-purple-900 border border-purple-700/60 text-sky-300 font-bold cursor-pointer"
+              >
+                /toptan
               </button>
             </div>
 

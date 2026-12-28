@@ -5,6 +5,7 @@ import { kategorileriGetir } from '@/src/MalzemeCekmeceleri/kategorileriGetir';
 import {
   BASVURU_SAYFA_URL,
   CAN_DOSTLAR_SAYFA_URL,
+  TOPTAN_SAYFA_URL,
 } from '../ReklamYonetimi/butonHedefleriYapisi';
 
 interface Props {
@@ -264,6 +265,18 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
                               >
                                 /can-dostlar
                               </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  linkGuncelle(kolonIndex, linkIndex, {
+                                    link: TOPTAN_SAYFA_URL,
+                                    kategoriSlug: '#',
+                                  })
+                                }
+                                className="px-1.5 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-sky-300 font-bold cursor-pointer"
+                              >
+                                /toptan
+                              </button>
                             </div>
                           </div>
 
@@ -346,6 +359,19 @@ export const FooterKolonVeLinkler: React.FC<Props> = ({ ayar, guncelle }) => {
                   className="px-2 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-emerald-300 font-bold cursor-pointer"
                 >
                   /can-dostlar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLinkAdresleri({ ...linkAdresleri, [kolon.id]: TOPTAN_SAYFA_URL });
+                    setLinkKategorileri({ ...linkKategorileri, [kolon.id]: '#' });
+                    if (!linkBasliklari[kolon.id]?.trim()) {
+                      setLinkBasliklari({ ...linkBasliklari, [kolon.id]: 'Toptan Kiler' });
+                    }
+                  }}
+                  className="px-2 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-sky-300 font-bold cursor-pointer"
+                >
+                  /toptan
                 </button>
               </div>
 

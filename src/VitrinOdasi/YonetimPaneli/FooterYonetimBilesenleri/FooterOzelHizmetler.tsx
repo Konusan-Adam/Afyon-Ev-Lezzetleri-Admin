@@ -4,6 +4,7 @@ import { Sparkles, ChefHat, ExternalLink } from 'lucide-react';
 import {
   BASVURU_SAYFA_URL,
   CAN_DOSTLAR_SAYFA_URL,
+  TOPTAN_SAYFA_URL,
 } from '../ReklamYonetimi/butonHedefleriYapisi';
 
 interface Props {
@@ -198,6 +199,13 @@ export const FooterOzelHizmetler: React.FC<Props> = ({ ayar, guncelle }) => {
                 className="px-2 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-emerald-300 font-bold cursor-pointer"
               >
                 /can-dostlar
+              </button>
+              <button
+                type="button"
+                onClick={() => guncelleOzel({ davetKutusuLinki: TOPTAN_SAYFA_URL })}
+                className="px-2 py-0.5 rounded bg-purple-950/80 hover:bg-purple-900 border border-purple-700/60 text-sky-300 font-bold cursor-pointer"
+              >
+                /toptan
               </button>
             </div>
             {ozel.davetKutusuLinki && ozel.davetKutusuLinki !== '#' && (

@@ -7,6 +7,7 @@ export type MobilAnaSekmeKimligi =
   | 'is_ortagi_basvurulari'
   | 'kupon_yonetimi'
   | 'can_dostlar'
+  | 'toptan_kiler'
   | 'siparisler'
   | 'toplu_siparisler'
   | 'yemek_aboneligi'

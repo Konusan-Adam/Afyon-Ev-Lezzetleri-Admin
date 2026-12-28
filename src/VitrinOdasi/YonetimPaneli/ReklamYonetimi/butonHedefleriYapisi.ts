@@ -6,6 +6,7 @@ export type ButonHedefAnahtari =
   | 'kampanyalar'
   | 'kayit'
   | 'can_dostlar'
+  | 'toptan'
   | 'ozel_url';
 
 export interface ButonHedefSecenegi {
@@ -19,6 +20,7 @@ export interface ButonHedefSecenegi {
 export const VITRIN_SITE_KOK_URL = 'https://afyonevlezzetleri.com.tr';
 export const BASVURU_SAYFA_URL = `${VITRIN_SITE_KOK_URL}/basvur`;
 export const CAN_DOSTLAR_SAYFA_URL = `${VITRIN_SITE_KOK_URL}/can-dostlar`;
+export const TOPTAN_SAYFA_URL = `${VITRIN_SITE_KOK_URL}/toptan`;
 
 export const VITRIN_BUTON_HEDEF_GRUPLARI: {
   id: ButonHedefSecenegi['grup'];
@@ -75,6 +77,13 @@ export const VITRIN_BUTON_HEDEF_SECENEKLERI: ButonHedefSecenegi[] = [
     aciklama: 'Doğrudan Can Dostlar dayanışma ve ilan sayfasını açar.',
   },
   {
+    deger: 'toptan',
+    etiket: 'Toptan Kiler (/toptan)',
+    grup: 'ozel',
+    varsayilanUrl: TOPTAN_SAYFA_URL,
+    aciklama: 'Doğrudan Toptan Kiler (Un, Yağ, Şeker, Bakliyat) sayfasını açar.',
+  },
+  {
     deger: 'ozel_url',
     etiket: 'Özel Bağlantı / URL Gir',
     grup: 'ozel',
@@ -111,6 +120,14 @@ export function butonHedefiCoz(
     temizHedef === 'can-dostlar'
   ) {
     return { hedef: 'can_dostlar', url: CAN_DOSTLAR_SAYFA_URL };
+  }
+
+  if (
+    temizHedef === TOPTAN_SAYFA_URL ||
+    temizHedef === '/toptan' ||
+    temizHedef === 'toptan'
+  ) {
+    return { hedef: 'toptan', url: TOPTAN_SAYFA_URL };
   }
 
   if (BILINEN_ANAHTARLAR.has(temizHedef)) {
