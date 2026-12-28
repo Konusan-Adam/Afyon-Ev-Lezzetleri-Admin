@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Megaphone, Save, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Megaphone, Save, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useCanliReklamAyarlari } from '@/src/MalzemeCekmeceleri/useCanliReklamAyarlari';
 import { ReklamAyarlari } from '@/src/veritabani/GercekVeriYardimcisi';
 import { AnaAfisAyarKarti } from './ReklamYonetimi/AnaAfisAyarKarti';
@@ -16,24 +16,44 @@ export const YonetimReklamBanner: React.FC = () => {
   const [ayarlar, setAyarlar] = useState<ReklamAyarlari>(canliAyarlar);
   const [mobilKampanyalar, setMobilKampanyalar] = useState(kampanyalar);
   const [kaydedildi, setKaydedildi] = useState<boolean>(false);
+  const [hataMesaji, setHataMesaji] = useState<string | null>(null);
   const [kaydediliyor, setKaydediliyor] = useState<boolean>(false);
+  const reklamDuzenlendiRef = useRef<boolean>(false);
+  const kampanyaDuzenlendiRef = useRef<boolean>(false);
 
   useEffect(() => {
-    if (canliAyarlar) setAyarlar(canliAyarlar);
-    if (kampanyalar) setMobilKampanyalar(kampanyalar);
-  }, [canliAyarlar, kampanyalar]);
+    if (canliAyarlar && !reklamDuzenlendiRef.current) setAyarlar(canliAyarlar);
+  }, [canliAyarlar]);
+
+  useEffect(() => {
+    if (kampanyalar && !kampanyaDuzenlendiRef.current) setMobilKampanyalar(kampanyalar);
+  }, [kampanyalar]);
 
   const kaydet = async (e: React.FormEvent) => {
     e.preventDefault();
     setKaydediliyor(true);
+    setHataMesaji(null);
+    setKaydedildi(false);
 
     const basarili1 = await reklamAyarlariniGuncelle(ayarlar);
     const basarili2 = await kampanyalariKaydet(mobilKampanyalar);
 
     setKaydediliyor(false);
     if (basarili1 && basarili2) {
+      reklamDuzenlendiRef.current = false;
+      kampanyaDuzenlendiRef.current = false;
       setKaydedildi(true);
       setTimeout(() => setKaydedildi(false), 3500);
+    } else if (!basarili1 && !basarili2) {
+      setHataMesaji('Reklam ayarları ve mobil kampanyalar sunucuya kaydedilemedi.');
+    } else if (!basarili1) {
+      reklamDuzenlendiRef.current = true;
+      kampanyaDuzenlendiRef.current = false;
+      setHataMesaji('Reklam/afiş ayarları kaydedilemedi (mobil kampanyalar kaydedildi).');
+    } else {
+      reklamDuzenlendiRef.current = false;
+      kampanyaDuzenlendiRef.current = true;
+      setHataMesaji('Mobil kampanyalar kaydedilemedi (reklam/afiş ayarları kaydedildi).');
     }
   };
 
@@ -58,6 +78,13 @@ export const YonetimReklamBanner: React.FC = () => {
         )}
       </div>
 
+      {hataMesaji && (
+        <div className="p-4 rounded-xl bg-rose-950/90 border border-rose-500/80 text-rose-200 text-xs font-bold flex items-center gap-2 shadow-xl">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <span>{hataMesaji}</span>
+        </div>
+      )}
+
       {/* 🚨 Canlı Test & Uyarı Kayan Yazı Şeridi (genel_ayarlar/sistem_uyari_bandi) */}
       <SistemUyariBandiAyarKarti />
 
@@ -65,25 +92,37 @@ export const YonetimReklamBanner: React.FC = () => {
         {/* 1. Tepe İnce Duyuru Şeridi (3 Slayt) */}
         <TepeSeritAyarKarti 
           liste={ayarlar.tepeBantListesi || []} 
-          onDegis={(yeni: any) => setAyarlar((eski: any) => ({ ...eski, tepeBantListesi: yeni }))} 
+          onDegis={(yeni: any) => {
+            reklamDuzenlendiRef.current = true;
+            setAyarlar((eski: any) => ({ ...eski, tepeBantListesi: yeni }));
+          }} 
         />
 
         {/* 2. Ana Vitrin Afişi (3 Slayt) */}
         <AnaAfisAyarKarti 
           liste={ayarlar.anaAfisListesi || []} 
-          onDegis={(yeni: any) => setAyarlar((eski: any) => ({ ...eski, anaAfisListesi: yeni }))} 
+          onDegis={(yeni: any) => {
+            reklamDuzenlendiRef.current = true;
+            setAyarlar((eski: any) => ({ ...eski, anaAfisListesi: yeni }));
+          }} 
         />
 
         {/* 3. Masaüstü Kare Reklam Kutusu (3 Slayt) */}
         <KareReklamAyarKarti 
           liste={ayarlar.kareReklamListesi || []} 
-          onDegis={(yeni: any) => setAyarlar((eski: any) => ({ ...eski, kareReklamListesi: yeni }))} 
+          onDegis={(yeni: any) => {
+            reklamDuzenlendiRef.current = true;
+            setAyarlar((eski: any) => ({ ...eski, kareReklamListesi: yeni }));
+          }} 
         />
 
         {/* 4. Mobil Kampanya Ayarları */}
         <MobilKampanyaAyarKarti
           liste={mobilKampanyalar}
-          onDegis={(yeni) => setMobilKampanyalar(yeni)}
+          onDegis={(yeni) => {
+            kampanyaDuzenlendiRef.current = true;
+            setMobilKampanyalar(yeni);
+          }}
         />
 
         {/* Alt Kaydet Butonu */}

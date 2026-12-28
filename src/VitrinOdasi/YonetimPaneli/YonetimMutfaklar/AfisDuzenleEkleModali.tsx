@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { X, Save, Store, Image as ImageIcon } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Save, Store, Image as ImageIcon, AlertTriangle } from 'lucide-react';
 import { Mutfak } from '@/src/veritabani/VeriTipleri';
 import type { MutfakAfisiKaydi } from '@/src/MalzemeCekmeceleri/useCanliMutfakAfisleri';
 import type { MutfakAfisFormVerisi } from '@/src/MalzemeCekmeceleri/MutfakAfisServisi';
@@ -14,7 +14,7 @@ interface AfisDuzenleEkleModaliProps {
   onayliMutfaklar: Mutfak[];
   varsayilanSira: number;
   onKapat: () => void;
-  onKaydet: (veri: MutfakAfisFormVerisi) => Promise<void>;
+  onKaydet: (veri: MutfakAfisFormVerisi) => Promise<boolean | void>;
 }
 
 export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
@@ -39,9 +39,23 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
   const [gorselTipi, setGorselTipi] = useState<'arka_plan' | 'sag_taraf'>('arka_plan');
   const [yayinla, setYayinla] = useState(true);
   const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [kayitHatasi, setKayitHatasi] = useState<string | null>(null);
+  const baslatilanOturumRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!acikMi) return;
+    if (!acikMi) {
+      baslatilanOturumRef.current = null;
+      setKayitHatasi(null);
+      return;
+    }
+
+    const oturumAnahtari = duzenlenecekAfis?.id ? `duzenle:${duzenlenecekAfis.id}` : 'yeni';
+    if (baslatilanOturumRef.current === oturumAnahtari) {
+      return;
+    }
+    baslatilanOturumRef.current = oturumAnahtari;
+    setKayitHatasi(null);
+
     if (duzenlenecekAfis) {
       setMutfakId(duzenlenecekAfis.mutfak_id || '');
       setMutfakAdi(duzenlenecekAfis.mutfak_adi || '');
@@ -99,8 +113,9 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
     e.preventDefault();
     if (!baslik.trim() || !mutfakId) return;
     setKaydediliyor(true);
+    setKayitHatasi(null);
     try {
-      await onKaydet({
+      const sonuc = await onKaydet({
         id: duzenlenecekAfis?.id,
         mutfak_id: mutfakId,
         mutfak_adi: mutfakAdi || 'Yöresel Mutfak',
@@ -117,17 +132,23 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
         yeniSekme,
         gorselTipi,
       });
+      if (sonuc === false) {
+        setKayitHatasi('Afiş sunucuya kaydedilemedi. Lütfen bağlantıyı kontrol edip tekrar deneyin.');
+        return;
+      }
       onKapat();
+    } catch {
+      setKayitHatasi('Afiş kaydı sırasında beklenmeyen bir hata oluştu.');
     } finally {
       setKaydediliyor(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 bg-black/85 backdrop-blur-sm overflow-y-auto">
       <form
         onSubmit={gonder}
-        className="bg-[#180A1F] border border-amber-500/40 rounded-3xl w-full max-w-2xl p-6 space-y-4 shadow-2xl text-xs my-8"
+        className="bg-[#180A1F] border border-amber-500/40 rounded-3xl w-full max-w-2xl p-6 space-y-4 shadow-2xl text-xs my-auto"
       >
         <div className="flex items-center justify-between border-b border-purple-950 pb-3">
           <div className="flex items-center gap-2.5">
@@ -325,6 +346,13 @@ export const AfisDuzenleEkleModali: React.FC<AfisDuzenleEkleModaliProps> = ({
               <span className="text-sm font-black text-white truncate">{baslik || 'Afiş Başlığı'}</span>
               <span className="text-[11px] text-purple-200 truncate">{mutfakAdi}</span>
             </div>
+          </div>
+        )}
+
+        {kayitHatasi && (
+          <div className="p-3 rounded-xl bg-rose-950/90 border border-rose-500/70 text-rose-200 text-xs font-bold flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{kayitHatasi}</span>
           </div>
         )}
 

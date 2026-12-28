@@ -41,10 +41,12 @@ export const useKampanyalar = () => {
 
   const kampanyalariKaydet = async (yeniListe: AnaAfisOgesi[]): Promise<boolean> => {
     try {
+      let tumuBasarili = true;
       for (const kampanya of yeniListe) {
-        await belgeKaydet('kampanyalar', kampanya.id, kampanya);
+        const sonuc = await belgeKaydet('kampanyalar', kampanya.id, kampanya);
+        if (!sonuc) tumuBasarili = false;
       }
-      return true;
+      return tumuBasarili;
     } catch (e) {
       console.error("Kampanya kaydetme hatası:", e);
       return false;

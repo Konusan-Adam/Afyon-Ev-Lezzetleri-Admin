@@ -131,8 +131,11 @@ export const YonetimMutfakAfisleri: React.FC = () => {
     await afisSil(afisId);
   };
 
-  const formKaydetIslemi = async (form: MutfakAfisFormVerisi) => {
-    const { kayit } = await afisKaydetVeyaGuncelle(form);
+  const formKaydetIslemi = async (form: MutfakAfisFormVerisi): Promise<boolean> => {
+    const { basarili, kayit } = await afisKaydetVeyaGuncelle(form);
+    if (!basarili) {
+      return false;
+    }
     setAfisler((onceki) => {
       const varMi = onceki.some((a) => a.id === kayit.id);
       const yeniListe = varMi
@@ -140,6 +143,7 @@ export const YonetimMutfakAfisleri: React.FC = () => {
         : [kayit, ...onceki];
       return afisleriSirala(yeniListe);
     });
+    return true;
   };
 
   const siraDegistirIslemi = async (afis: MutfakAfisiKaydi, yon: -1 | 1) => {

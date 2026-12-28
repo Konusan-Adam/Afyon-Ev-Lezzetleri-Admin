@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   FooterAyar, 
   VARSAYILAN_FOOTER_AYARI 
@@ -35,10 +35,18 @@ export const YonetimFooter: React.FC = () => {
   const [basariliMesaji, setBasariliMesaji] = useState<string | null>(null);
   const [hataMesaji, setHataMesaji] = useState<string | null>(null);
   const [aktifSekme, setAktifSekme] = useState<AltSekme>('tumu');
+  const duzenlendiRef = useRef<boolean>(false);
 
   useEffect(() => {
-    setAyar(canliAyar);
+    if (!duzenlendiRef.current) {
+      setAyar(canliAyar);
+    }
   }, [canliAyar]);
+
+  const ayarDegistir = (yeniAyar: FooterAyar) => {
+    duzenlendiRef.current = true;
+    setAyar(yeniAyar);
+  };
 
   const kaydet = async () => {
     if (kaydediliyor) return;
@@ -47,6 +55,7 @@ export const YonetimFooter: React.FC = () => {
     const basarili = await footerAyariniVeritabaninaKaydet(ayar);
     setKaydediliyor(false);
     if (basarili) {
+      duzenlendiRef.current = false;
       setBasariliMesaji('Footer ayarları MariaDB veritabanına kaydedildi ve canlı vitrine yansıtıldı!');
       setTimeout(() => setBasariliMesaji(null), 3500);
     } else {
@@ -62,6 +71,7 @@ export const YonetimFooter: React.FC = () => {
     const basarili = await footerAyariniVeritabaninaKaydet(VARSAYILAN_FOOTER_AYARI);
     setKaydediliyor(false);
     if (basarili) {
+      duzenlendiRef.current = false;
       setBasariliMesaji('Fabrika ayarlarına dönüldü ve MariaDB güncellendi.');
       setTimeout(() => setBasariliMesaji(null), 3000);
     } else {
@@ -242,31 +252,31 @@ export const YonetimFooter: React.FC = () => {
       {/* MODÜLER BÖLÜMLER */}
       <div className="space-y-6">
         {(aktifSekme === 'tumu' || aktifSekme === 'genel') && (
-          <FooterGenelBilgiler ayar={ayar} guncelle={setAyar} />
+          <FooterGenelBilgiler ayar={ayar} guncelle={ayarDegistir} />
         )}
 
         {(aktifSekme === 'tumu' || aktifSekme === 'rozetler') && (
-          <FooterAvantajRozetleri ayar={ayar} guncelle={setAyar} />
+          <FooterAvantajRozetleri ayar={ayar} guncelle={ayarDegistir} />
         )}
 
         {(aktifSekme === 'tumu' || aktifSekme === 'sosyal') && (
-          <FooterSosyalMedyaYonetimi ayar={ayar} guncelle={setAyar} />
+          <FooterSosyalMedyaYonetimi ayar={ayar} guncelle={ayarDegistir} />
         )}
 
         {(aktifSekme === 'tumu' || aktifSekme === 'kolonlar') && (
-          <FooterKolonVeLinkler ayar={ayar} guncelle={setAyar} />
+          <FooterKolonVeLinkler ayar={ayar} guncelle={ayarDegistir} />
         )}
 
         {(aktifSekme === 'tumu' || aktifSekme === 'ozel_hizmetler') && (
-          <FooterOzelHizmetler ayar={ayar} guncelle={setAyar} />
+          <FooterOzelHizmetler ayar={ayar} guncelle={ayarDegistir} />
         )}
 
         {(aktifSekme === 'tumu' || aktifSekme === 'iletisim') && (
-          <FooterIletisimVeDurum ayar={ayar} guncelle={setAyar} />
+          <FooterIletisimVeDurum ayar={ayar} guncelle={ayarDegistir} />
         )}
 
         {(aktifSekme === 'tumu' || aktifSekme === 'sozlesmeler') && (
-          <FooterSozlesmeLinkleri ayar={ayar} guncelle={setAyar} />
+          <FooterSozlesmeLinkleri ayar={ayar} guncelle={ayarDegistir} />
         )}
       </div>
 
