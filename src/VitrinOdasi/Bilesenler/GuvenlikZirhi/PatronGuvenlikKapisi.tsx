@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
+  Send,
 } from 'lucide-react';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { telefonMaskele } from '@/src/MalzemeCekmeceleri/Dogrulama/telefonDogrulayici';
@@ -14,6 +15,7 @@ import {
   yonetimDurumGetir,
   yonetimGirisDogrula,
   yonetimIlkKurulumYap,
+  yonetimOtpGonder,
 } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
 import {
   yonetimOturumGecerliMi,
@@ -44,6 +46,9 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
 
   const [sifreGorunur, setSifreGorunur] = useState(false);
   const [hataMesaji, setHataMesaji] = useState('');
+  const [otpBilgiMesaji, setOtpBilgiMesaji] = useState('');
+  const [otpGonderiliyor, setOtpGonderiliyor] = useState(false);
+  const [otpBeklemeSn, setOtpBeklemeSn] = useState(0);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [sifirlamaModu, setSifirlamaModu] = useState(false);
 
@@ -58,6 +63,33 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
   useEffect(() => {
     void durumuYukle();
   }, []);
+
+  useEffect(() => {
+    if (otpBeklemeSn <= 0) return;
+    const id = setInterval(() => {
+      setOtpBeklemeSn((kalan) => (kalan <= 1 ? 0 : kalan - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [otpBeklemeSn]);
+
+  const girisOtpGonder = async () => {
+    if (otpGonderiliyor || otpBeklemeSn > 0) return;
+    setHataMesaji('');
+    setOtpBilgiMesaji('');
+    setOtpGonderiliyor(true);
+    const sonuc = await yonetimOtpGonder(telefon, 'giris');
+    setOtpGonderiliyor(false);
+    if (!sonuc.basarili) {
+      setHataMesaji(sonuc.mesaj || 'OTP kodu gönderilemedi.');
+      return;
+    }
+    setOtpBeklemeSn(60);
+    setOtpBilgiMesaji(
+      sonuc.maskeliHedef
+        ? `Doğrulama kodu (${sonuc.maskeliHedef}) gönderildi.`
+        : sonuc.mesaj || 'Tek kullanımlık OTP kodu gönderildi.'
+    );
+  };
 
   const ilkKurulumuTamamla = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,8 +134,13 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
     }
 
     if (sonuc.otpGerekli && !sonuc.basarili) {
+      const zatenOtpAdiminda = otpAdimiAktif;
       setOtpAdimiAktif(true);
-      setHataMesaji(otpAdimiAktif ? sonuc.hata || 'Doğrulama kodu geçersiz.' : '');
+      if (zatenOtpAdiminda) {
+        setHataMesaji(sonuc.hata || 'Doğrulama kodu geçersiz.');
+      } else if (sonuc.maskeliTelefon) {
+        setOtpBilgiMesaji(`${sonuc.maskeliTelefon} hattı için doğrulama adımı aktif.`);
+      }
       return;
     }
 
@@ -273,11 +310,36 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
               </>
             ) : (
               <div className="space-y-3">
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
-                  {kurtarmaModu
-                    ? 'Tek kullanımlık acil durum kurtarma kodunuzu giriniz.'
-                    : 'Telefonunuzdaki Google Authenticator uygulamasında görünen 6 haneli kodu giriniz.'}
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs space-y-2">
+                  <div>
+                    {kurtarmaModu
+                      ? 'Tek kullanımlık acil durum kurtarma kodunuzu giriniz.'
+                      : 'Telefonunuza gelen veya Authenticator uygulamasındaki 6 haneli doğrulama kodunu giriniz.'}
+                  </div>
+                  {!kurtarmaModu && (
+                    <button
+                      type="button"
+                      onClick={() => void girisOtpGonder()}
+                      disabled={otpGonderiliyor || otpBeklemeSn > 0}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>
+                        {otpGonderiliyor
+                          ? 'Gönderiliyor...'
+                          : otpBeklemeSn > 0
+                          ? `Tekrar Gönder (${otpBeklemeSn}s)`
+                          : 'OTP Kodu Gönder'}
+                      </span>
+                    </button>
+                  )}
                 </div>
+
+                {otpBilgiMesaji && (
+                  <div className="px-3 py-2 rounded-xl bg-emerald-950/60 border border-emerald-700/70 text-emerald-200 text-[11px]">
+                    {otpBilgiMesaji}
+                  </div>
+                )}
 
                 {!kurtarmaModu ? (
                   <input
@@ -316,6 +378,7 @@ export const PatronGuvenlikKapisi: React.FC<PatronGuvenlikKapisiProps> = ({
                       setOtpAdimiAktif(false);
                       setTotpKodu('');
                       setKurtarmaKodu('');
+                      setOtpBilgiMesaji('');
                       setHataMesaji('');
                     }}
                     className="text-gray-400 hover:text-white cursor-pointer"

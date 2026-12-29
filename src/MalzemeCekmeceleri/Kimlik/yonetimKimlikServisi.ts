@@ -31,6 +31,12 @@ import {
   apkYerelOturumuTemizle,
   tuzDamgasiUret,
 } from './apkOturumKasasi';
+import {
+  phpYonetimGirisDogrula,
+  phpYonetimOtpDogrula,
+  phpYonetimOtpGonder,
+  phpYonetimSifreGuncelle,
+} from './yonetimPhpKimlikServisi';
 
 export interface YonetimDurumSonucu {
   basarili: boolean;
@@ -38,6 +44,7 @@ export interface YonetimDurumSonucu {
   totpAktifMi: boolean;
   kritikIslemOtpZorunlu: boolean;
   maskeliTelefon: string;
+  phpYonetimliMi?: boolean;
   baglantiHatasi?: boolean;
 }
 
@@ -45,8 +52,21 @@ export interface YonetimGirisSonucu {
   basarili: boolean;
   kullanici?: Kullanici;
   otpGerekli?: boolean;
+  otpKanali?: string;
+  maskeliTelefon?: string;
   ilkKurulumGerekli?: boolean;
   hata?: string;
+}
+
+function kayitliYoneticiTelefonuAl(): string {
+  try {
+    const ham = localStorage.getItem('afyon_oturum_kullanici');
+    if (!ham) return '';
+    const parsed = JSON.parse(ham) as { telefon?: string };
+    return parsed?.telefon ? telefonuOnBirHaneliyeCevir(parsed.telefon) : '';
+  } catch {
+    return '';
+  }
 }
 
 export const YETKISIZ_GIRIS_MESAJI = 'Yetkisiz giriş denemesi.';
@@ -229,6 +249,8 @@ export async function yonetimGirisDogrula(
           return {
             basarili: false,
             otpGerekli: true,
+            otpKanali: veri.otpKanali ? String(veri.otpKanali) : undefined,
+            maskeliTelefon: veri.maskeliTelefon ? String(veri.maskeliTelefon) : undefined,
             hata: veri.mesaj || '6 haneli doğrulama kodunu giriniz.',
           };
         }
@@ -246,8 +268,59 @@ export async function yonetimGirisDogrula(
         return { basarili: true, kullanici: veri.kullanici };
       }
     } catch {
-      // APK veya uzak istemci duvarinda MySQL kasasiyla dogrula
+      // APK veya uzak istemci duvarinda PHP / MySQL kasasiyla dogrula
     }
+  }
+
+  const phpGiris = await phpYonetimGirisDogrula(telefon, girilenSifre, secenek);
+  if (phpGiris.ucTanimli) {
+    if (phpGiris.ilkKurulumGerekli) {
+      return { basarili: false, ilkKurulumGerekli: true, hata: phpGiris.hata };
+    }
+    if (phpGiris.otpGerekli && !phpGiris.basarili) {
+      const aktifKod = (secenek?.totpKodu || secenek?.kurtarmaKodu || '').trim();
+      if (aktifKod) {
+        const otpSonuc = await phpYonetimOtpDogrula({
+          telefon,
+          kod: aktifKod,
+          amac: 'giris',
+        });
+        if (otpSonuc.ucTanimli && otpSonuc.basarili && otpSonuc.kullanici) {
+          yonetimOturumunuAyarla({
+            jeton: otpSonuc.jeton,
+            istemciOnayli: true,
+            totpAktifMi: Boolean(otpSonuc.totpAktifMi ?? true),
+            kritikIslemOtpZorunlu: Boolean(otpSonuc.kritikIslemOtpZorunlu),
+          });
+          return { basarili: true, kullanici: otpSonuc.kullanici };
+        }
+        return {
+          basarili: false,
+          otpGerekli: true,
+          otpKanali: phpGiris.otpKanali,
+          maskeliTelefon: phpGiris.maskeliHedef,
+          hata: otpSonuc.hata || phpGiris.hata || 'Doğrulama (OTP) kodu geçersiz.',
+        };
+      }
+      return {
+        basarili: false,
+        otpGerekli: true,
+        otpKanali: phpGiris.otpKanali,
+        maskeliTelefon: phpGiris.maskeliHedef,
+        hata: phpGiris.hata,
+      };
+    }
+    if (!phpGiris.basarili || !phpGiris.kullanici) {
+      return { basarili: false, hata: phpGiris.hata || YETKISIZ_GIRIS_MESAJI };
+    }
+
+    yonetimOturumunuAyarla({
+      jeton: phpGiris.jeton,
+      istemciOnayli: true,
+      totpAktifMi: Boolean(phpGiris.totpAktifMi),
+      kritikIslemOtpZorunlu: Boolean(phpGiris.kritikIslemOtpZorunlu),
+    });
+    return { basarili: true, kullanici: phpGiris.kullanici };
   }
 
   const kasaGiris = await kasaGirisDogrula(telefon, girilenSifre, secenek);
@@ -267,6 +340,59 @@ export async function yonetimGirisDogrula(
     kritikIslemOtpZorunlu: Boolean(kasaGiris.kritikIslemOtpZorunlu),
   });
   return { basarili: true, kullanici: kasaGiris.kullanici };
+}
+
+export async function yonetimOtpGonder(
+  telefon: string,
+  amac: 'giris' | 'sifre_guncelle' | 'kritik_islem' = 'giris'
+): Promise<{
+  basarili: boolean;
+  maskeliHedef?: string;
+  gecerlilikSaniye?: number;
+  mesaj?: string;
+}> {
+  const adayTel = telefon.trim() || kayitliYoneticiTelefonuAl();
+  const dogrulama = telefonGecerliMi(adayTel);
+  if (!dogrulama.gecerli) {
+    return { basarili: false, mesaj: dogrulama.hata || 'Geçerli bir telefon numarası giriniz.' };
+  }
+  const temizTel = telefonuOnBirHaneliyeCevir(adayTel);
+
+  if (sunucuApiKullanilabilirMi()) {
+    try {
+      const yanit = await fetch(apiUrlOlustur('/api/yonetim/otp/gonder'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify({ telefon: temizTel, amac }),
+      });
+      const veri = await jsonYanitOku(yanit);
+      if (veri && veri.basarili) {
+        return {
+          basarili: true,
+          maskeliHedef: veri.maskeliHedef ? String(veri.maskeliHedef) : undefined,
+          gecerlilikSaniye: Number(veri.gecerlilikSaniye || 0) || undefined,
+          mesaj: String(veri.mesaj || 'Doğrulama kodu gönderildi.'),
+        };
+      }
+      if (veri && yanit.status !== 503) {
+        return { basarili: false, mesaj: String(veri.mesaj || 'OTP gönderilemedi.') };
+      }
+    } catch {
+      // Dogrudan PHP API'ye dus
+    }
+  }
+
+  const phpOtp = await phpYonetimOtpGonder(temizTel, amac);
+  return {
+    basarili: phpOtp.basarili,
+    maskeliHedef: phpOtp.maskeliHedef,
+    gecerlilikSaniye: phpOtp.gecerlilikSaniye,
+    mesaj: phpOtp.basarili ? 'Doğrulama kodu gönderildi.' : phpOtp.hata || 'OTP gönderilemedi.',
+  };
 }
 
 export async function yonetimSifreSifirla(param: {
@@ -313,6 +439,13 @@ export async function yonetimSifreSifirla(param: {
     } catch {
       // MySQL kasa yedegine dus
     }
+  }
+
+  const phpSifre = await phpYonetimSifreGuncelle(param);
+  if (phpSifre.ucTanimli) {
+    return phpSifre.basarili
+      ? { basarili: true }
+      : { basarili: false, hata: phpSifre.hata || 'Şifre güncellenemedi.' };
   }
 
   return kasaSifreSifirla(param);
@@ -441,6 +574,20 @@ export async function yonetimKritikOtpDogrula(kod: string): Promise<{
     } catch {}
   }
 
+  const aktifTelefon = kayitliYoneticiTelefonuAl();
+  if (aktifTelefon) {
+    const phpOtp = await phpYonetimOtpDogrula({
+      telefon: aktifTelefon,
+      kod,
+      amac: 'kritik_islem',
+    });
+    if (phpOtp.ucTanimli) {
+      return phpOtp.basarili || phpOtp.otpAtlandi
+        ? { basarili: true, otpAtlandi: Boolean(phpOtp.otpAtlandi) }
+        : { basarili: false, hata: phpOtp.hata || 'OTP veya kurtarma kodu hatalı.' };
+    }
+  }
+
   return kasaKritikOtpDogrula(kod);
 }
 
@@ -506,7 +653,12 @@ export async function yonetimOturumuGeriYukle(): Promise<YonetimGirisSonucu> {
             await apkYerelOturumuTemizle();
             return { basarili: false };
           }
-          if (kasaDogrulama.gecerli && kasaDogrulama.sifreDamgasi) {
+          const phpModDamgasi = await tuzDamgasiUret('php_yonetim_v1');
+          if (
+            kasaDogrulama.gecerli &&
+            kasaDogrulama.sifreDamgasi &&
+            kasaDogrulama.sifreDamgasi !== phpModDamgasi
+          ) {
             const guncelDamga = await tuzDamgasiUret(kasa.sifreTuzu);
             if (guncelDamga !== kasaDogrulama.sifreDamgasi) {
               await apkYerelOturumuTemizle();

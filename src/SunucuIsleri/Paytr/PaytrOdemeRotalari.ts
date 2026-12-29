@@ -18,6 +18,7 @@ import {
   siparisOdemeDurumunuGuncelle,
 } from './PaytrSiparisSenkronYardimcisi';
 import { paytrKaydiGetir, paytrKaydiKaliciSakla } from './PaytrVeritabaniDeposu';
+import { yonetimYetkisiGerekli } from '../Guvenlik/YonetimOturumDogrulayici';
 
 const router = Router();
 
@@ -118,7 +119,7 @@ router.post('/paytr/token', async (req, res) => {
   }
 });
 
-router.post('/paytr/demo-sonuc', async (req, res) => {
+router.post('/paytr/demo-sonuc', yonetimYetkisiGerekli, async (req, res) => {
   const ayar = paytrAyarlariniOku();
   if (paytrAnahtarlariTamMi(ayar) || paytrCanliPosAktifMi(ayar)) {
     return res.status(403).json({ basarili: false, mesaj: 'PayTR anahtarları aktifken demo sonuç işlenemez.' });

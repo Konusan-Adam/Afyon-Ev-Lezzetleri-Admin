@@ -136,284 +136,281 @@ service cloud.firestore {
         (!('sonEtkilesimler' in d.keys()) || (d.sonEtkilesimler is list && d.sonEtkilesimler.size() <= 25 && (d.sonEtkilesimler.size() == 0 || (d.sonEtkilesimler[0] is string && d.sonEtkilesimler[0].size() <= 220))));
     }
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     // 2. Bağlantı Sağlık Kontrolü
     match /test/{docId} {
-      allow get: if isValidId(docId);
-      allow list: if true;
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if isSignedIn();
     }
 
     // 3. Menü, Kategoriler ve Mutfak Vitrini
     match /kategoriler/{kategoriId} {
       allow get: if isValidId(kategoriId);
       allow list: if true;
-      allow create, update: if isValidId(kategoriId) && incoming().keys().size() <= 20;
-      allow delete: if isValidId(kategoriId);
+      allow create, update: if isSignedIn() && isValidId(kategoriId) && incoming().keys().size() <= 20;
+      allow delete: if isSignedIn() && isValidId(kategoriId);
     }
 
     match /alt_kategoriler/{altKategoriId} {
       allow get: if isValidId(altKategoriId);
       allow list: if true;
-      allow create, update: if isValidId(altKategoriId) && incoming().keys().size() <= 20;
-      allow delete: if isValidId(altKategoriId);
+      allow create, update: if isSignedIn() && isValidId(altKategoriId) && incoming().keys().size() <= 20;
+      allow delete: if isSignedIn() && isValidId(altKategoriId);
     }
 
     match /mutfaklar/{mutfakId} {
       allow get: if isValidId(mutfakId);
       allow list: if true;
-      allow create, update: if isValidId(mutfakId) && incoming().keys().size() <= 60;
-      allow delete: if isValidId(mutfakId);
+      allow create, update: if isSignedIn() && isValidId(mutfakId) && incoming().keys().size() <= 60;
+      allow delete: if isSignedIn() && isValidId(mutfakId);
     }
 
     match /yemekler/{yemekId} {
       allow get: if isValidId(yemekId);
       allow list: if true;
-      allow create, update: if isValidId(yemekId) && incoming().fiyat is number && incoming().fiyat > 0 && incoming().fiyat <= 500000;
-      allow delete: if isValidId(yemekId);
+      allow create, update: if isSignedIn() && isValidId(yemekId) && incoming().fiyat is number && incoming().fiyat > 0 && incoming().fiyat <= 500000;
+      allow delete: if isSignedIn() && isValidId(yemekId);
     }
 
     match /varyasyon_sablonlari/{sablonId} {
       allow get: if isValidId(sablonId);
       allow list: if true;
-      allow create, update: if isValidId(sablonId) && isValidVaryasyonSablonu(incoming());
-      allow delete: if isValidId(sablonId);
+      allow create, update: if isSignedIn() && isValidId(sablonId) && isValidVaryasyonSablonu(incoming());
+      allow delete: if isSignedIn() && isValidId(sablonId);
     }
 
     // 4. Canlı ve Tamamlanan Siparişler
     match /siparisler/{siparisId} {
-      allow get: if isValidId(siparisId);
-      allow list: if true;
-      allow create, update: if isValidId(siparisId) && isValidSiparis(incoming());
+      allow get: if isSignedIn() && isValidId(siparisId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(siparisId) && isValidSiparis(incoming());
       allow delete: if false;
     }
 
     match /tamamlanan_siparisler/{siparisId} {
-      allow get: if isValidId(siparisId);
-      allow list: if true;
-      allow create, update: if isValidId(siparisId) && isValidSiparis(incoming());
+      allow get: if isSignedIn() && isValidId(siparisId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(siparisId) && isValidSiparis(incoming());
       allow delete: if false;
     }
 
     // 5. Kullanıcı Hesapları (İstemciden Yönetici Rolü Oluşturma/Değiştirme Engelli)
     match /kullanicilar/{kullaniciId} {
-      allow get: if isValidId(kullaniciId);
-      allow list: if true;
-      allow create: if isValidId(kullaniciId) && isValidKullanici(incoming());
-      allow update: if isValidId(kullaniciId) &&
+      allow get: if isSignedIn() && isValidId(kullaniciId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(kullaniciId) && isValidKullanici(incoming());
+      allow update: if isSignedIn() && isValidId(kullaniciId) &&
         isValidKullanici(incoming()) &&
         (!('rol' in existing().keys()) || !isYoneticiRolu(existing().rol));
-      allow delete: if isValidId(kullaniciId) &&
+      allow delete: if isSignedIn() && isValidId(kullaniciId) &&
         (!('rol' in existing().keys()) || !isYoneticiRolu(existing().rol));
     }
 
     match /misafir_kullanicilar/{misafirId} {
-      allow get: if isValidId(misafirId);
-      allow list: if true;
-      allow create, update: if isValidId(misafirId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(misafirId);
+      allow get: if isSignedIn() && isValidId(misafirId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(misafirId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(misafirId);
     }
 
     match /musteri_adresleri/{adresId} {
-      allow get: if isValidId(adresId);
-      allow list: if true;
-      allow create, update: if isValidId(adresId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(adresId);
+      allow get: if isSignedIn() && isValidId(adresId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(adresId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(adresId);
     }
 
     // 6. Sepet ve Grup Siparişi
     match /sepet_elemanlari/{sepetId} {
-      allow get: if isValidId(sepetId);
-      allow list: if true;
-      allow create, update: if isValidId(sepetId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(sepetId);
+      allow get: if isSignedIn() && isValidId(sepetId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(sepetId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(sepetId);
     }
 
     match /ortak_sepetler/{sepetId} {
-      allow get: if isValidId(sepetId);
-      allow list: if true;
-      allow create, update: if isValidId(sepetId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(sepetId);
+      allow get: if isSignedIn() && isValidId(sepetId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(sepetId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(sepetId);
     }
 
     match /ortak_sepet_elemanlari/{elemanId} {
-      allow get: if isValidId(elemanId);
-      allow list: if true;
-      allow create, update: if isValidId(elemanId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(elemanId);
+      allow get: if isSignedIn() && isValidId(elemanId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(elemanId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(elemanId);
     }
 
     match /ortak_sepet_katilimcilari/{katilimciId} {
-      allow get: if isValidId(katilimciId);
-      allow list: if true;
-      allow create, update: if isValidId(katilimciId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(katilimciId);
+      allow get: if isSignedIn() && isValidId(katilimciId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(katilimciId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(katilimciId);
     }
 
     // 7. Kurye Canlı GPS Konumları
     match /kurye_konumlari/{konumId} {
-      allow get: if isValidId(konumId);
-      allow list: if true;
-      allow create, update: if isValidId(konumId) &&
+      allow get: if isSignedIn() && isValidId(konumId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(konumId) &&
         incoming().enlem is number && incoming().enlem >= -90 && incoming().enlem <= 90 &&
         incoming().boylam is number && incoming().boylam >= -180 && incoming().boylam <= 180;
-      allow delete: if isValidId(konumId);
+      allow delete: if isSignedIn() && isValidId(konumId);
     }
 
     // 8. Müşteri Değerlendirmeleri ve Puanlama
     match /degerlendirmeler/{degerlendirmeId} {
       allow get: if isValidId(degerlendirmeId);
       allow list: if true;
-      allow create, update: if isValidId(degerlendirmeId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(degerlendirmeId);
+      allow create, update: if isSignedIn() && isValidId(degerlendirmeId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(degerlendirmeId);
     }
 
     // 9. Sistem ve Reklam Ayarları
     match /genel_ayarlar/{ayarId} {
       allow get: if isValidId(ayarId);
-      allow list: if true;
-      allow create, update: if isValidId(ayarId) && incoming().keys().size() <= 40;
-      allow delete: if isValidId(ayarId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(ayarId) && incoming().keys().size() <= 40;
+      allow delete: if isSignedIn() && isValidId(ayarId);
     }
 
     match /reklam_ayarlari/{reklamId} {
       allow get: if isValidId(reklamId);
       allow list: if true;
-      allow create, update: if isValidId(reklamId) && incoming().keys().size() <= 35;
-      allow delete: if isValidId(reklamId);
+      allow create, update: if isSignedIn() && isValidId(reklamId) && incoming().keys().size() <= 35;
+      allow delete: if isSignedIn() && isValidId(reklamId);
     }
 
     match /ayarlar/{ayarId} {
-      allow get: if isValidId(ayarId);
-      allow list: if true;
-      allow create, update: if isValidId(ayarId) && incoming().keys().size() <= 35;
-      allow delete: if isValidId(ayarId);
+      allow get: if isSignedIn() && isValidId(ayarId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(ayarId) && incoming().keys().size() <= 35;
+      allow delete: if isSignedIn() && isValidId(ayarId);
     }
 
     match /sistem_ayarlari/{ayarId} {
-      allow get: if isValidId(ayarId);
-      allow list: if true;
-      allow create, update: if isValidId(ayarId) && incoming().keys().size() <= 35;
-      allow delete: if isValidId(ayarId);
+      allow get: if isSignedIn() && isValidId(ayarId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(ayarId) && incoming().keys().size() <= 35;
+      allow delete: if isSignedIn() && isValidId(ayarId);
     }
 
     // 10. Kampanyalar ve Gel-Al Şubeleri
     match /kampanyalar/{kampanyaId} {
       allow get: if isValidId(kampanyaId);
       allow list: if true;
-      allow create, update: if isValidId(kampanyaId) && incoming().keys().size() <= 30;
-      allow delete: if isValidId(kampanyaId);
+      allow create, update: if isSignedIn() && isValidId(kampanyaId) && incoming().keys().size() <= 30;
+      allow delete: if isSignedIn() && isValidId(kampanyaId);
     }
 
     match /gel_al_subeleri/{subeId} {
       allow get: if isValidId(subeId);
       allow list: if true;
-      allow create, update: if isValidId(subeId) && incoming().keys().size() <= 45;
-      allow delete: if isValidId(subeId);
+      allow create, update: if isSignedIn() && isValidId(subeId) && incoming().keys().size() <= 45;
+      allow delete: if isSignedIn() && isValidId(subeId);
     }
 
     match /sube_stoklari/{stokId} {
       allow get: if isValidId(stokId);
       allow list: if true;
-      allow create, update: if isValidId(stokId) && incoming().keys().size() <= 35;
-      allow delete: if isValidId(stokId);
+      allow create, update: if isSignedIn() && isValidId(stokId) && incoming().keys().size() <= 35;
+      allow delete: if isSignedIn() && isValidId(stokId);
     }
 
     match /sube_siparisleri/{siparisId} {
-      allow get: if isValidId(siparisId);
-      allow list: if true;
-      allow create, update: if isValidId(siparisId) && isValidSiparis(incoming());
-      allow delete: if isValidId(siparisId);
+      allow get: if isSignedIn() && isValidId(siparisId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(siparisId) && isValidSiparis(incoming());
+      allow delete: if isSignedIn() && isValidId(siparisId);
     }
 
     // 11. Hukuki Onaylar (Yalnızca Eklenebilir), Sözleşmeler, Faturalar ve Bildirimler
     match /sozlesmeler/{sozlesmeId} {
       allow get: if isValidId(sozlesmeId);
-      allow list: if true;
-      allow create, update: if isValidId(sozlesmeId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(sozlesmeId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(sozlesmeId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(sozlesmeId);
     }
 
     match /hukuki_onay_loglari/{logId} {
-      allow get: if isValidId(logId);
-      allow list: if true;
-      allow create: if isValidId(logId) && isValidHukukiOnayLog(incoming());
+      allow get: if isSignedIn() && isValidId(logId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(logId) && isValidHukukiOnayLog(incoming());
       allow update, delete: if false;
     }
 
     match /faturalar/{faturaId} {
-      allow get: if isValidId(faturaId);
-      allow list: if true;
-      allow create, update: if isValidId(faturaId) && incoming().keys().size() <= 45;
-      allow delete: if isValidId(faturaId);
+      allow get: if isSignedIn() && isValidId(faturaId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(faturaId) && incoming().keys().size() <= 45;
+      allow delete: if isSignedIn() && isValidId(faturaId);
     }
 
     match /hakedis_talepleri/{talepId} {
-      allow get: if isValidId(talepId);
-      allow list: if true;
-      allow create, update: if isValidId(talepId) && incoming().keys().size() <= 35;
-      allow delete: if isValidId(talepId);
+      allow get: if isSignedIn() && isValidId(talepId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(talepId) && incoming().keys().size() <= 35;
+      allow delete: if isSignedIn() && isValidId(talepId);
     }
 
     match /hakedis_hareketleri/{hareketId} {
-      allow get: if isValidId(hareketId);
-      allow list: if true;
-      allow create, update: if isValidId(hareketId) && isValidHakedisHareketi(incoming());
-      allow delete: if isValidId(hareketId);
+      allow get: if isSignedIn() && isValidId(hareketId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(hareketId) && isValidHakedisHareketi(incoming());
+      allow delete: if isSignedIn() && isValidId(hareketId);
     }
 
     match /mutfak_afisleri/{afisId} {
       allow get: if isValidId(afisId);
       allow list: if true;
-      allow create, update: if isValidId(afisId) && isValidMutfakAfis(incoming());
-      allow delete: if isValidId(afisId);
+      allow create, update: if isSignedIn() && isValidId(afisId) && isValidMutfakAfis(incoming());
+      allow delete: if isSignedIn() && isValidId(afisId);
     }
 
     match /coklu_menuler/{menuId} {
       allow get: if isValidId(menuId);
       allow list: if true;
-      allow create, update: if isValidId(menuId) && isValidCokluMenu(incoming());
-      allow delete: if isValidId(menuId);
+      allow create, update: if isSignedIn() && isValidId(menuId) && isValidCokluMenu(incoming());
+      allow delete: if isSignedIn() && isValidId(menuId);
     }
 
     match /patron_bildirimleri/{bildirimId} {
-      allow get: if isValidId(bildirimId);
-      allow list: if true;
-      allow create, update: if isValidId(bildirimId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(bildirimId);
+      allow get: if isSignedIn() && isValidId(bildirimId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(bildirimId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(bildirimId);
     }
 
     match /komisyon_ayarlari/{komisyonId} {
-      allow get: if isValidId(komisyonId);
-      allow list: if true;
-      allow create, update: if isValidId(komisyonId) && incoming().keys().size() <= 25;
-      allow delete: if isValidId(komisyonId);
+      allow get: if isSignedIn() && isValidId(komisyonId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(komisyonId) && incoming().keys().size() <= 25;
+      allow delete: if isSignedIn() && isValidId(komisyonId);
     }
 
     // 12. Kaçırılan Siparişler
     match /kacirilan_siparisler/{kacirilanId} {
-      allow get: if isValidId(kacirilanId);
-      allow list: if true;
-      allow create, update: if isValidId(kacirilanId) && incoming().keys().size() <= 35;
-      allow delete: if isValidId(kacirilanId);
+      allow get: if isSignedIn() && isValidId(kacirilanId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(kacirilanId) && incoming().keys().size() <= 35;
+      allow delete: if isSignedIn() && isValidId(kacirilanId);
     }
 
-    // 13. Kalıcı Süper Admin Güvenlik Kasası (Kriptolu Özet - Silinemez)
+    // 13. Kalıcı Süper Admin Güvenlik Kasası (MariaDB'ye taşındı, doğrudan istemci erişimi kapalı)
     match /yonetim_guvenlik_kasasi/{kasaId} {
-      allow get: if isValidId(kasaId) && kasaId == 'super_admin';
-      allow list: if false;
-      allow create: if isValidId(kasaId) && kasaId == 'super_admin' && isValidYonetimKasasi(incoming());
-      allow update: if isValidId(kasaId) && kasaId == 'super_admin' &&
-        isValidYonetimKasasi(incoming()) &&
-        incoming().telefon == existing().telefon &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['sifreTuzu', 'sifreOzeti', 'totpAktifMi', 'totpGizliSifreli', 'bekleyenTotpSifreli', 'kritikIslemOtpZorunlu', 'kurtarmaKodlariHash', 'guncellemeTarihi']);
-      allow delete: if false;
+      allow read, write: if false;
     }
 
     // 14. Paylaşımlı Canlı Ziyaretçi, Müşteri & Bot Trafiği
     match /canli_trafik/{oturumId} {
-      allow get: if isValidId(oturumId);
-      allow list: if true;
-      allow create, update: if isValidId(oturumId) && isValidCanliTrafik(incoming());
-      allow delete: if isValidId(oturumId);
+      allow get: if isSignedIn() && isValidId(oturumId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && isValidId(oturumId) && isValidCanliTrafik(incoming());
+      allow delete: if isSignedIn() && isValidId(oturumId);
     }
   }
 }

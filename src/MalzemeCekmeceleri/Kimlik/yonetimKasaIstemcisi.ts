@@ -268,8 +268,18 @@ function profilUret(telefon: string) {
 }
 
 export async function kasaDurumGetir() {
-  const { kasa, baglantiHatasi } = await kasaDetayliOku();
+  const { kasa, baglantiHatasi, httpDurumu } = await kasaDetayliOku();
   if (baglantiHatasi) {
+    if (httpDurumu === 401 || httpDurumu === 403) {
+      return {
+        basarili: true,
+        ilkKurulumGerekli: false,
+        totpAktifMi: false,
+        kritikIslemOtpZorunlu: false,
+        maskeliTelefon: '',
+        phpYonetimliMi: true,
+      };
+    }
     return {
       basarili: false,
       ilkKurulumGerekli: false,

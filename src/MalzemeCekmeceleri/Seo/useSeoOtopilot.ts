@@ -218,6 +218,7 @@ export function useSeoOtopilot(aktifMi = true) {
 
   const turuTetikle = useCallback(async () => {
     if (!aktifMi || calisiyorRef.current) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     if (Date.now() - sonHataZamanRef.current < HATA_BEKLEME_MS) return;
 
     calisiyorRef.current = true;
@@ -245,7 +246,7 @@ export function useSeoOtopilot(aktifMi = true) {
     if (!aktifMi) return;
     const ilkGecikme = setTimeout(() => {
       void turuTetikle();
-    }, 4500);
+    }, 6500);
     const aralik = setInterval(() => {
       void turuTetikle();
     }, KUYRUK_TARAMA_ARALIGI_MS);

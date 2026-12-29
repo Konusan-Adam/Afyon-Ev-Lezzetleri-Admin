@@ -6,6 +6,8 @@
  * uploads/yemekler/ ve uploads/kategoriler/ klasör mimarisini tam destekler.
  */
 
+import { yetkiliFetch } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
+
 export type GorselKlasorTipi = 'yemekler' | 'kategoriler' | 'afisler' | 'mutfaklar' | 'belgeler';
 
 export interface YuklemeSonucu {
@@ -169,7 +171,6 @@ export async function sunucuyaGorselYukle(
   // 2. YÖNTEM: Yerel Express Köprüsü (/api/gorsel-yukle) (Geliştirme ortamı için)
   if (base64Verisi) {
     try {
-      const { yetkiliFetch } = await import('@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi');
       const kopruYaniti = await yetkiliFetch('/api/gorsel-yukle', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

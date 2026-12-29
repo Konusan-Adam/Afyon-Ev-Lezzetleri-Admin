@@ -20,8 +20,9 @@ export function useCanliIsOrtagiBasvuruAlarmi() {
     let aktif = true;
     let istekSuruyor = false;
 
-    const kontrolEt = async () => {
+    const kontrolEt = async (zorla = false) => {
       if (!aktif || istekSuruyor) return;
+      if (!zorla && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       istekSuruyor = true;
       try {
         const sonuc = await isOrtagiBasvurulariniGetir();
@@ -70,14 +71,27 @@ export function useCanliIsOrtagiBasvuruAlarmi() {
       }
     };
 
-    void kontrolEt();
+    const gorunurOldugunda = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void kontrolEt(false);
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', gorunurOldugunda);
+    }
+
+    void kontrolEt(true);
     const zamanlayici = setInterval(() => {
-      void kontrolEt();
+      void kontrolEt(false);
     }, YOKLAMA_ARALIGI_MS);
 
     return () => {
       aktif = false;
       clearInterval(zamanlayici);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', gorunurOldugunda);
+      }
     };
   }, []);
 

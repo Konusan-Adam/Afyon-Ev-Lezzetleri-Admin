@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Phone, Lock, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Phone, Lock, AlertCircle, CheckCircle2, KeyRound, Send } from 'lucide-react';
 import { telefonMaskele } from '@/src/MalzemeCekmeceleri/Dogrulama/telefonDogrulayici';
-import { yonetimSifreSifirla } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
+import { yonetimOtpGonder, yonetimSifreSifirla } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
 
 interface YonetimSifreSifirlamaFormuProps {
   totpAktifMi: boolean;
@@ -16,9 +16,43 @@ export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProp
   const [mevcutSifre, setMevcutSifre] = useState('');
   const [totpVeyaKurtarmaKodu, setTotpVeyaKurtarmaKodu] = useState('');
   const [yeniSifre, setYeniSifre] = useState('');
+  const [otpIleDogrula, setOtpIleDogrula] = useState<boolean>(totpAktifMi);
   const [hataMesaji, setHataMesaji] = useState('');
   const [basariMesaji, setBasariMesaji] = useState('');
   const [yukleniyor, setYukleniyor] = useState(false);
+  const [otpGonderiliyor, setOtpGonderiliyor] = useState(false);
+  const [otpBeklemeSn, setOtpBeklemeSn] = useState(0);
+
+  useEffect(() => {
+    if (totpAktifMi) setOtpIleDogrula(true);
+  }, [totpAktifMi]);
+
+  useEffect(() => {
+    if (otpBeklemeSn <= 0) return;
+    const id = setInterval(() => {
+      setOtpBeklemeSn((kalan) => (kalan <= 1 ? 0 : kalan - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [otpBeklemeSn]);
+
+  const kodGonder = async () => {
+    if (otpGonderiliyor || otpBeklemeSn > 0) return;
+    setHataMesaji('');
+    setBasariMesaji('');
+    setOtpGonderiliyor(true);
+    const sonuc = await yonetimOtpGonder(telefon, 'sifre_guncelle');
+    setOtpGonderiliyor(false);
+    if (!sonuc.basarili) {
+      setHataMesaji(sonuc.mesaj || 'OTP kodu gönderilemedi.');
+      return;
+    }
+    setOtpBeklemeSn(60);
+    setBasariMesaji(
+      sonuc.maskeliHedef
+        ? `Doğrulama kodu (${sonuc.maskeliHedef}) gönderildi.`
+        : sonuc.mesaj || 'Doğrulama kodu gönderildi.'
+    );
+  };
 
   const gonder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,9 +66,9 @@ export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProp
     const sonuc = await yonetimSifreSifirla({
       telefon,
       yeniSifre,
-      mevcutSifre: totpAktifMi ? undefined : mevcutSifre,
-      totpKodu: totpAktifMi && altiHaneliMi ? temizKod : undefined,
-      kurtarmaKodu: totpAktifMi && !altiHaneliMi ? temizKod : undefined,
+      mevcutSifre: otpIleDogrula ? undefined : mevcutSifre,
+      totpKodu: otpIleDogrula && altiHaneliMi ? temizKod : undefined,
+      kurtarmaKodu: otpIleDogrula && !altiHaneliMi ? temizKod : undefined,
     });
 
     setYukleniyor(false);
@@ -50,10 +84,23 @@ export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProp
 
   return (
     <form onSubmit={gonder} className="space-y-4">
-      <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] font-bold text-center">
-        {totpAktifMi
-          ? 'Authenticator (OTP) ile Şifre Sıfırlama'
-          : 'Mevcut Şifre ile Şifre Güncelleme'}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] font-bold">
+        <span>
+          {otpIleDogrula
+            ? 'OTP / Kurtarma Kodu ile Şifre Sıfırlama'
+            : 'Mevcut Şifre ile Şifre Güncelleme'}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setHataMesaji('');
+            setBasariMesaji('');
+            setOtpIleDogrula((v) => !v);
+          }}
+          className="text-amber-200 underline hover:text-white cursor-pointer shrink-0"
+        >
+          {otpIleDogrula ? 'Mevcut Şifre Kullan' : 'OTP Kodu Kullan'}
+        </button>
       </div>
 
       <div>
@@ -72,11 +119,28 @@ export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProp
         </div>
       </div>
 
-      {totpAktifMi ? (
+      {otpIleDogrula ? (
         <div>
-          <label className="block text-xs font-bold text-gray-300 mb-1.5">
-            6 Haneli OTP veya Kurtarma Kodu
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-xs font-bold text-gray-300">
+              6 Haneli OTP veya Kurtarma Kodu
+            </label>
+            <button
+              type="button"
+              onClick={() => void kodGonder()}
+              disabled={otpGonderiliyor || otpBeklemeSn > 0 || !telefon.trim()}
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 hover:text-amber-200 cursor-pointer disabled:opacity-40"
+            >
+              <Send className="w-3 h-3" />
+              <span>
+                {otpGonderiliyor
+                  ? 'Gönderiliyor...'
+                  : otpBeklemeSn > 0
+                  ? `Tekrar Gönder (${otpBeklemeSn}s)`
+                  : 'OTP Kodu Gönder'}
+              </span>
+            </button>
+          </div>
           <div className="relative">
             <KeyRound className="w-4 h-4 text-purple-400 absolute left-3 top-3" />
             <input
@@ -154,3 +218,4 @@ export const YonetimSifreSifirlamaFormu: React.FC<YonetimSifreSifirlamaFormuProp
     </form>
   );
 };
+

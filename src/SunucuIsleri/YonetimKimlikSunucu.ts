@@ -24,11 +24,18 @@ import {
   kasadakiSifreyiGuncelle,
   kasayiKaydet,
   kurtarmaKodunuTuket,
+  phpYonetimliKasaEsitle,
   sifreKarsilastir,
   telefonuMaskele,
   telefonuStandartlastir,
   yeniKurtarmaKodlariAta,
 } from './Guvenlik/YonetimKasaDeposu';
+import {
+  vitrinPhpYonetimGirisDogrula,
+  vitrinPhpYonetimOtpDogrula,
+  vitrinPhpYonetimOtpGonder,
+  vitrinPhpYonetimSifreGuncelle,
+} from './Guvenlik/VitrinYonetimPhpKopru';
 import { gercekIpAdresiniAl } from './ZamanDamgasi/ZamanDamgasiServisi';
 
 const router = Router();
@@ -194,24 +201,138 @@ router.post('/yonetim/giris', async (req, res) => {
     });
   }
 
+  const telefon = telefonuStandartlastir(req.body?.telefon || '');
+  const sifre = String(req.body?.sifre || '').trim();
+  const totpKodu = String(req.body?.totpKodu || '').trim();
+  const kurtarmaKodu = String(req.body?.kurtarmaKodu || '').trim();
+  const aktifKod = totpKodu || kurtarmaKodu;
+
+  if (!telefon || !sifre) {
+    return res.status(400).json({
+      basarili: false,
+      mesaj: 'Telefon numarası ve şifre zorunludur.',
+    });
+  }
+
+  const phpYanit = await vitrinPhpYonetimGirisDogrula({
+    telefon,
+    sifre,
+    kod: aktifKod,
+    kurtarmaKodu,
+  });
+
+  if (phpYanit.ucTanimli) {
+    if (phpYanit.ilkKurulumGerekli) {
+      return res.status(409).json({
+        basarili: false,
+        ilkKurulumGerekli: true,
+        mesaj: phpYanit.mesaj || 'Önce ilk Süper Admin hesabını oluşturunuz.',
+      });
+    }
+
+    if (phpYanit.otpGerekli && !phpYanit.basarili) {
+      if (aktifKod) {
+        const otpYanit = await vitrinPhpYonetimOtpDogrula({ telefon, kod: aktifKod, amac: 'giris' });
+        if (otpYanit.ucTanimli && otpYanit.basarili) {
+          denemeyiSifirla(anahtar);
+          const esitKasa = phpYonetimliKasaEsitle({
+            telefon,
+            sifre,
+            totpAktifMi: Boolean(otpYanit.totpAktifMi ?? true),
+            kritikIslemOtpZorunlu: Boolean(otpYanit.kritikIslemOtpZorunlu),
+          });
+          const jeton = yonetimJetonuOlustur({
+            telefon: esitKasa.telefon,
+            rol: 'super_admin',
+            totpDogrulandiMi: true,
+          });
+          oturumCereziAyarla(res, jeton);
+          return res.json({
+            basarili: true,
+            jeton,
+            kullanici: phpYanit.kullanici || otpYanit.kullanici || yoneticiProfilNesnesi(esitKasa.telefon),
+            totpAktifMi: esitKasa.totpAktifMi,
+            kritikIslemOtpZorunlu: esitKasa.kritikIslemOtpZorunlu,
+          });
+        }
+        hataliDenemeEkle(anahtar);
+        return res.status(401).json({
+          basarili: false,
+          otpGerekli: true,
+          mesaj: otpYanit.mesaj || phpYanit.mesaj || 'Doğrulama (OTP) veya kurtarma kodu geçersiz.',
+        });
+      }
+
+      return res.json({
+        basarili: false,
+        otpGerekli: true,
+        otpKanali: phpYanit.otpKanali,
+        maskeliTelefon: phpYanit.maskeliHedef,
+        mesaj: phpYanit.mesaj || 'Doğrulama kodunu giriniz.',
+      });
+    }
+
+    if (!phpYanit.basarili) {
+      hataliDenemeEkle(anahtar);
+      return res.status(401).json({
+        basarili: false,
+        mesaj: phpYanit.mesaj || 'Telefon numarası veya yönetici şifresi hatalı.',
+      });
+    }
+
+    const yerelKasa = await aktifYonetimKasasiniEsitle();
+    let otpDogrulandi = Boolean(aktifKod);
+    if (yerelKasa?.totpAktifMi && !phpYanit.totpAktifMi) {
+      if (!totpKodu && !kurtarmaKodu) {
+        return res.json({
+          basarili: false,
+          otpGerekli: true,
+          mesaj: 'Authenticator uygulamasındaki 6 haneli doğrulama kodunu giriniz.',
+        });
+      }
+      const gizli = gizliMetniCoz(yerelKasa.totpGizliSifreli, yerelKasa);
+      const totpGecerli = totpKodu ? totpKoduDogrula(gizli, totpKodu) : false;
+      const kurtarmaGecerli = kurtarmaKodu ? kurtarmaKodunuTuket(yerelKasa, kurtarmaKodu) : false;
+      if (!totpGecerli && !kurtarmaGecerli) {
+        hataliDenemeEkle(anahtar);
+        return res.status(401).json({
+          basarili: false,
+          otpGerekli: true,
+          mesaj: 'Doğrulama (OTP) veya kurtarma kodu geçersiz.',
+        });
+      }
+      otpDogrulandi = true;
+    }
+
+    denemeyiSifirla(anahtar);
+    const esitKasa = phpYonetimliKasaEsitle({
+      telefon,
+      sifre,
+      totpAktifMi: phpYanit.totpAktifMi ?? yerelKasa?.totpAktifMi ?? false,
+      kritikIslemOtpZorunlu: phpYanit.kritikIslemOtpZorunlu ?? yerelKasa?.kritikIslemOtpZorunlu ?? false,
+    });
+    const jeton = yonetimJetonuOlustur({
+      telefon: esitKasa.telefon,
+      rol: 'super_admin',
+      totpDogrulandiMi: otpDogrulandi,
+    });
+    oturumCereziAyarla(res, jeton);
+
+    return res.json({
+      basarili: true,
+      jeton,
+      kullanici: phpYanit.kullanici || yoneticiProfilNesnesi(esitKasa.telefon),
+      totpAktifMi: esitKasa.totpAktifMi,
+      kritikIslemOtpZorunlu: esitKasa.kritikIslemOtpZorunlu,
+    });
+  }
+
   await aktifYonetimKasasiniEsitle();
   if (ilkKurulumGerekliMi()) {
     return res.status(409).json({
       basarili: false,
       ilkKurulumGerekli: true,
       mesaj: 'Önce ilk Süper Admin hesabını oluşturunuz.',
-    });
-  }
-
-  const telefon = telefonuStandartlastir(req.body?.telefon || '');
-  const sifre = String(req.body?.sifre || '').trim();
-  const totpKodu = String(req.body?.totpKodu || '').trim();
-  const kurtarmaKodu = String(req.body?.kurtarmaKodu || '').trim();
-
-  if (!telefon || !sifre) {
-    return res.status(400).json({
-      basarili: false,
-      mesaj: 'Telefon numarası ve şifre zorunludur.',
     });
   }
 
@@ -266,6 +387,47 @@ router.post('/yonetim/giris', async (req, res) => {
   });
 });
 
+router.post('/yonetim/otp/gonder', async (req, res) => {
+  const anahtar = denemeAnahtari(req, 'otp-gonder');
+  const kalanSaniye = kilitKontrolEt(anahtar);
+  if (kalanSaniye > 0) {
+    return res.status(429).json({
+      basarili: false,
+      mesaj: `Çok fazla OTP talebi gönderildi. Lütfen ${kalanSaniye} saniye sonra tekrar deneyiniz.`,
+    });
+  }
+
+  const oturumTel = istekJetonunuCikar(req).jeton
+    ? yonetimJetonuDogrula(istekJetonunuCikar(req).jeton)?.telefon || ''
+    : '';
+  const telefon = telefonuStandartlastir(req.body?.telefon || oturumTel);
+  const amacRaw = String(req.body?.amac || 'giris');
+  const amac = (amacRaw === 'sifre_guncelle' || amacRaw === 'kritik_islem' ? amacRaw : 'giris');
+
+  if (!/^05\d{9}$/.test(telefon)) {
+    return res.status(400).json({
+      basarili: false,
+      mesaj: 'OTP göndermek için geçerli bir 11 haneli telefon numarası gereklidir.',
+    });
+  }
+
+  hataliDenemeEkle(anahtar);
+  const sonuc = await vitrinPhpYonetimOtpGonder({ telefon, amac });
+  if (!sonuc.ucTanimli || !sonuc.basarili) {
+    return res.status(sonuc.ucTanimli ? 400 : 503).json({
+      basarili: false,
+      mesaj: sonuc.mesaj || 'OTP kodu gönderilemedi.',
+    });
+  }
+
+  return res.json({
+    basarili: true,
+    maskeliHedef: sonuc.maskeliHedef,
+    gecerlilikSaniye: sonuc.gecerlilikSaniye,
+    mesaj: sonuc.mesaj || 'Doğrulama kodu gönderildi.',
+  });
+});
+
 router.post('/yonetim/sifre-sifirla', async (req, res) => {
   const anahtar = denemeAnahtari(req, 'sifirla');
   const kalanSaniye = kilitKontrolEt(anahtar);
@@ -281,11 +443,36 @@ router.post('/yonetim/sifre-sifirla', async (req, res) => {
   const mevcutSifre = String(req.body?.mevcutSifre || '').trim();
   const totpKodu = String(req.body?.totpKodu || '').trim();
   const kurtarmaKodu = String(req.body?.kurtarmaKodu || '').trim();
+  const aktifKod = totpKodu || kurtarmaKodu;
 
   if (yeniSifre.length < 8) {
     return res.status(400).json({
       basarili: false,
       mesaj: 'Yeni şifre güvenlik için en az 8 karakter olmalıdır.',
+    });
+  }
+
+  const phpSifreYanit = await vitrinPhpYonetimSifreGuncelle({
+    telefon,
+    yeniSifre,
+    mevcutSifre,
+    kod: aktifKod,
+    kurtarmaKodu,
+  });
+
+  if (phpSifreYanit.ucTanimli) {
+    if (!phpSifreYanit.basarili) {
+      hataliDenemeEkle(anahtar);
+      return res.status(401).json({
+        basarili: false,
+        mesaj: phpSifreYanit.mesaj || 'Şifre sıfırlama doğrulanamadı.',
+      });
+    }
+    phpYonetimliKasaEsitle({ telefon, sifre: yeniSifre });
+    denemeyiSifirla(anahtar);
+    return res.json({
+      basarili: true,
+      mesaj: phpSifreYanit.mesaj || 'Süper Admin şifresi güvenli şekilde güncellendi.',
     });
   }
 
@@ -394,7 +581,7 @@ router.post('/yonetim/totp/onayla', yonetimYetkisiGerekli, async (req, res) => {
   });
 });
 
-router.post('/yonetim/totp/dogrula', yonetimYetkisiGerekli, async (req, res) => {
+async function kritikOtpDogrulaIsleyici(req: Request, res: any) {
   const anahtar = denemeAnahtari(req, 'kritik-otp');
   const kalanSaniye = kilitKontrolEt(anahtar);
   if (kalanSaniye > 0) {
@@ -404,12 +591,39 @@ router.post('/yonetim/totp/dogrula', yonetimYetkisiGerekli, async (req, res) => 
     });
   }
 
+  const kod = String(req.body?.kod || '').trim();
   const kasa = await aktifYonetimKasasiniEsitle();
+  const oturumTel = (req as any).yonetimOturumu?.telefon || kasa?.telefon || '';
+
+  if (oturumTel) {
+    const phpOtpYanit = await vitrinPhpYonetimOtpDogrula({
+      telefon: oturumTel,
+      kod,
+      amac: 'kritik_islem',
+    });
+    if (phpOtpYanit.ucTanimli) {
+      if (phpOtpYanit.basarili || phpOtpYanit.otpAtlandi) {
+        denemeyiSifirla(anahtar);
+        return res.json({
+          basarili: true,
+          otpAtlandi: Boolean(phpOtpYanit.otpAtlandi),
+          mesaj: phpOtpYanit.mesaj || 'Kritik işlem OTP doğrulaması onaylandı.',
+        });
+      }
+      if (!kasa?.totpAktifMi) {
+        hataliDenemeEkle(anahtar);
+        return res.status(401).json({
+          basarili: false,
+          mesaj: phpOtpYanit.mesaj || 'OTP veya kurtarma kodu hatalı.',
+        });
+      }
+    }
+  }
+
   if (!kasa || !kasa.totpAktifMi) {
     return res.json({ basarili: true, otpAtlandi: true });
   }
 
-  const kod = String(req.body?.kod || '').trim();
   const gizli = gizliMetniCoz(kasa.totpGizliSifreli, kasa);
   const gecerli = totpKoduDogrula(gizli, kod) || kurtarmaKodunuTuket(kasa, kod);
 
@@ -423,7 +637,10 @@ router.post('/yonetim/totp/dogrula', yonetimYetkisiGerekli, async (req, res) => 
     basarili: true,
     mesaj: 'Kritik işlem OTP doğrulaması onaylandı.',
   });
-});
+}
+
+router.post('/yonetim/totp/dogrula', yonetimYetkisiGerekli, kritikOtpDogrulaIsleyici);
+router.post('/yonetim/otp/dogrula', yonetimYetkisiGerekli, kritikOtpDogrulaIsleyici);
 
 router.post('/yonetim/totp/ayar', yonetimYetkisiGerekli, async (req, res) => {
   const kasa = await aktifYonetimKasasiniEsitle();

@@ -1,5 +1,6 @@
 import { belgeGetir, belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
 import { mariaDbKoleksiyonGetirDetayli, mariaDbTopluAktar } from '@/src/veritabani/MariaDbServisi';
+import { yetkiliFetch } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 
 export interface YedeklemeAyarlari {
   hedefUrl: string;
@@ -355,7 +356,6 @@ export const bulutaYedekGonder = async (
     );
   };
 
-  const { yetkiliFetch } = await import('@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi');
   const temizApiKey = apiKey?.trim() || '';
   let dogrudanHata: string | null = null;
 

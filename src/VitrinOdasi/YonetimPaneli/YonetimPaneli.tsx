@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import {
   BarChart3,
   Store,
@@ -39,34 +39,14 @@ import { useCanliMutfakAfisleri } from '@/src/MalzemeCekmeceleri/useCanliMutfakA
 import { useCanliCokluMenuler } from '@/src/MalzemeCekmeceleri/useCanliCokluMenuler';
 import { useCanliKacirilanSiparisler } from '@/src/MalzemeCekmeceleri/useCanliKacirilanSiparisler';
 import { useBekleyenDegerlendirmeSayisi } from '@/src/MalzemeCekmeceleri/Degerlendirme/useBekleyenDegerlendirmeSayisi';
-import { YonetimMutfaklar, type MutfakYonlendirmeBilgisi } from './YonetimMutfaklar';
-import { YonetimMutfakAfisleri } from './YonetimMutfaklar/YonetimMutfakAfisleri';
-import { YonetimSiparisBirlesik } from './YonetimSiparisBirlesik';
-import {
-  TopluSiparisYonetimi,
-  type TopluSiparisYonlendirmeBilgisi,
-} from './TopluSiparis/TopluSiparisYonetimi';
-import { YemekAboneligiYonetimPaneli } from './YemekAboneligi/YemekAboneligiYonetimPaneli';
-import { IsOrtagiBasvuruYonetimi } from './IsOrtagiBasvurulari/IsOrtagiBasvuruYonetimi';
-import { KuponYonetimPaneli } from './KuponYonetimi/KuponYonetimPaneli';
-import { CanDostlarYonetimPaneli } from './CanDostlar/CanDostlarYonetimPaneli';
-import { ToptanYonetimPaneli } from './ToptanKiler/ToptanYonetimPaneli';
+import type { MutfakYonlendirmeBilgisi } from './YonetimMutfaklar';
+import type { TopluSiparisYonlendirmeBilgisi } from './TopluSiparis/TopluSiparisYonetimi';
 import { canDostlarAdminListele } from '@/src/MalzemeCekmeceleri/CanDostlar/canDostlarServisi';
-import { YonetimKacirilanSiparisler } from './YonetimKacirilanSiparisler';
-import { YonetimKuryeBirlesik, type KuryeYonlendirmeBilgisi } from './YonetimKuryeBirlesik';
-import { YonetimMenuBirlesik, type MenuYonlendirmeBilgisi } from './YonetimMenuBirlesik';
-import { FaturaMerkezi } from './FaturaYonetimi/FaturaMerkezi';
-import { YonetimKomisyonlar } from './YonetimKomisyonlar';
-import { YonetimOzetBirlesik } from './YonetimOzetBirlesik';
-import { YonetimGelAlSubeleri } from './YonetimGelAlSubeleri';
-import { YonetimMusteriBirlesik, type MusteriYonlendirmeBilgisi } from './YonetimMusteriBirlesik';
-import { YonetimSistemBirlesik, type SistemYonlendirmeBilgisi } from './YonetimSistemBirlesik';
+import type { KuryeYonlendirmeBilgisi } from './YonetimKuryeBirlesik';
+import type { MenuYonlendirmeBilgisi } from './YonetimMenuBirlesik';
+import type { MusteriYonlendirmeBilgisi } from './YonetimMusteriBirlesik';
+import type { SistemYonlendirmeBilgisi } from './YonetimSistemBirlesik';
 import { useCanliSistemDurumu } from '@/src/MalzemeCekmeceleri/HataSalteri/useCanliSistemDurumu';
-import { YonetimLezzetDanismani } from '../Bilesenler/YapayZekaDanismani/YonetimLezzetDanismani';
-import { HukukVeZamanDamgasiMasasi } from './HukukiDelilMerkezi/HukukVeZamanDamgasiMasasi';
-import { YonetimTrafikIzleme } from './TrafikIzleme/YonetimTrafikIzleme';
-import { SistemBildirimleriMerkezi } from './SistemBildirimleri/SistemBildirimleriMerkezi';
-import { SeoMerkezi } from './SeoMerkezi/SeoMerkezi';
 import { MobilPatronAltMenu, type MobilAnaSekmeKimligi } from './MobilPatronAltMenu';
 import { ApkGuncellemeUyarisi } from '../Bilesenler/Android/ApkGuncellemeUyarisi';
 import { uygulamaSurumuGetir } from '@/src/MalzemeCekmeceleri/Android/AndroidKopruServisi';
@@ -75,6 +55,30 @@ import { useSeoOtopilot } from '@/src/MalzemeCekmeceleri/Seo/useSeoOtopilot';
 import { useOtomatikYedekleme } from '@/src/MalzemeCekmeceleri/useOtomatikYedekleme';
 import { useOtomatikHakedisIsleyici } from '@/src/MalzemeCekmeceleri/Finans/useOtomatikHakedisIsleyici';
 import paketBilgisi from '@/package.json';
+
+const YonetimMutfaklar = React.lazy(() => import('./YonetimMutfaklar').then((m) => ({ default: m.YonetimMutfaklar })));
+const YonetimMutfakAfisleri = React.lazy(() => import('./YonetimMutfaklar/YonetimMutfakAfisleri').then((m) => ({ default: m.YonetimMutfakAfisleri })));
+const IsOrtagiBasvuruYonetimi = React.lazy(() => import('./IsOrtagiBasvurulari/IsOrtagiBasvuruYonetimi').then((m) => ({ default: m.IsOrtagiBasvuruYonetimi })));
+const KuponYonetimPaneli = React.lazy(() => import('./KuponYonetimi/KuponYonetimPaneli').then((m) => ({ default: m.KuponYonetimPaneli })));
+const CanDostlarYonetimPaneli = React.lazy(() => import('./CanDostlar/CanDostlarYonetimPaneli').then((m) => ({ default: m.CanDostlarYonetimPaneli })));
+const ToptanYonetimPaneli = React.lazy(() => import('./ToptanKiler/ToptanYonetimPaneli').then((m) => ({ default: m.ToptanYonetimPaneli })));
+const YonetimSiparisBirlesik = React.lazy(() => import('./YonetimSiparisBirlesik').then((m) => ({ default: m.YonetimSiparisBirlesik })));
+const TopluSiparisYonetimi = React.lazy(() => import('./TopluSiparis/TopluSiparisYonetimi').then((m) => ({ default: m.TopluSiparisYonetimi })));
+const YemekAboneligiYonetimPaneli = React.lazy(() => import('./YemekAboneligi/YemekAboneligiYonetimPaneli').then((m) => ({ default: m.YemekAboneligiYonetimPaneli })));
+const YonetimKacirilanSiparisler = React.lazy(() => import('./YonetimKacirilanSiparisler').then((m) => ({ default: m.YonetimKacirilanSiparisler })));
+const YonetimKuryeBirlesik = React.lazy(() => import('./YonetimKuryeBirlesik').then((m) => ({ default: m.YonetimKuryeBirlesik })));
+const YonetimMenuBirlesik = React.lazy(() => import('./YonetimMenuBirlesik').then((m) => ({ default: m.YonetimMenuBirlesik })));
+const FaturaMerkezi = React.lazy(() => import('./FaturaYonetimi/FaturaMerkezi').then((m) => ({ default: m.FaturaMerkezi })));
+const YonetimKomisyonlar = React.lazy(() => import('./YonetimKomisyonlar').then((m) => ({ default: m.YonetimKomisyonlar })));
+const YonetimOzetBirlesik = React.lazy(() => import('./YonetimOzetBirlesik').then((m) => ({ default: m.YonetimOzetBirlesik })));
+const YonetimGelAlSubeleri = React.lazy(() => import('./YonetimGelAlSubeleri').then((m) => ({ default: m.YonetimGelAlSubeleri })));
+const YonetimMusteriBirlesik = React.lazy(() => import('./YonetimMusteriBirlesik').then((m) => ({ default: m.YonetimMusteriBirlesik })));
+const YonetimTrafikIzleme = React.lazy(() => import('./TrafikIzleme/YonetimTrafikIzleme').then((m) => ({ default: m.YonetimTrafikIzleme })));
+const HukukVeZamanDamgasiMasasi = React.lazy(() => import('./HukukiDelilMerkezi/HukukVeZamanDamgasiMasasi').then((m) => ({ default: m.HukukVeZamanDamgasiMasasi })));
+const SistemBildirimleriMerkezi = React.lazy(() => import('./SistemBildirimleri/SistemBildirimleriMerkezi').then((m) => ({ default: m.SistemBildirimleriMerkezi })));
+const SeoMerkezi = React.lazy(() => import('./SeoMerkezi/SeoMerkezi').then((m) => ({ default: m.SeoMerkezi })));
+const YonetimSistemBirlesik = React.lazy(() => import('./YonetimSistemBirlesik').then((m) => ({ default: m.YonetimSistemBirlesik })));
+const YonetimLezzetDanismani = React.lazy(() => import('../Bilesenler/YapayZekaDanismani/YonetimLezzetDanismani').then((m) => ({ default: m.YonetimLezzetDanismani })));
 
 type YonetimSekmesi = MobilAnaSekmeKimligi;
 
@@ -113,17 +117,23 @@ export const YonetimPaneli: React.FC = () => {
 
   useEffect(() => {
     let aktif = true;
-    void canDostlarAdminListele().then((sonuc) => {
-      if (!aktif || sonuc.hata) return;
-      const toplam =
-        sonuc.fonOzeti.bekleyen_tedavi +
-        sonuc.fonOzeti.bekleyen_kayip +
-        sonuc.fonOzeti.bekleyen_yorum +
-        sonuc.fonOzeti.bekleyen_guncelleme;
-      setBekleyenCanDostlarSayisi(toplam);
-    });
+    const canDostlarYenile = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void canDostlarAdminListele().then((sonuc) => {
+        if (!aktif || sonuc.hata) return;
+        const toplam =
+          sonuc.fonOzeti.bekleyen_tedavi +
+          sonuc.fonOzeti.bekleyen_kayip +
+          sonuc.fonOzeti.bekleyen_yorum +
+          sonuc.fonOzeti.bekleyen_guncelleme;
+        setBekleyenCanDostlarSayisi(toplam);
+      });
+    };
+    canDostlarYenile();
+    const aralik = setInterval(canDostlarYenile, 60_000);
     return () => {
       aktif = false;
+      clearInterval(aralik);
     };
   }, []);
   const { otopilotDurumu, sonOzet: otopilotSonOzet } = useSeoOtopilot(true);
@@ -577,50 +587,59 @@ export const YonetimPaneli: React.FC = () => {
               </button>
             </div>
           )}
-          {aktifSekme === 'mutfaklar' && (
-            <YonetimMutfaklar
-              mutfakYonlendirme={mutfakYonlendirme}
-              mobilBarlarGorunur={altMenuGorunur || mobilMenuAcik}
-              sayfaAsagidaMi={sayfaAsagidaMi}
-            />
-          )}
-          {aktifSekme === 'mutfak_afisleri' && <YonetimMutfakAfisleri />}
-          {aktifSekme === 'is_ortagi_basvurulari' && (
-            <IsOrtagiBasvuruYonetimi onBekleyenSayisiDegisti={setBekleyenBasvuruSayisi} />
-          )}
-          {aktifSekme === 'kupon_yonetimi' && (
-            <KuponYonetimPaneli onBekleyenSayisiDegisti={setBekleyenKuponSayisi} />
-          )}
-          {aktifSekme === 'can_dostlar' && (
-            <CanDostlarYonetimPaneli onBekleyenSayisiDegisti={setBekleyenCanDostlarSayisi} />
-          )}
-          {aktifSekme === 'toptan_kiler' && <ToptanYonetimPaneli />}
-          {aktifSekme === 'siparisler' && <YonetimSiparisBirlesik />}
-          {aktifSekme === 'toplu_siparisler' && <TopluSiparisYonetimi yonlendirme={topluSiparisYonlendirme} />}
-          {aktifSekme === 'yemek_aboneligi' && <YemekAboneligiYonetimPaneli />}
-          {aktifSekme === 'kacirilan_siparisler' && <YonetimKacirilanSiparisler />}
-          {aktifSekme === 'kuryeler' && (
-            <YonetimKuryeBirlesik kuryeYonlendirme={kuryeYonlendirme} />
-          )}
-          {aktifSekme === 'yemekler' && <YonetimMenuBirlesik menuYonlendirme={menuYonlendirme} />}
-          {aktifSekme === 'fatura' && <FaturaMerkezi />}
-          {aktifSekme === 'komisyonlar' && <YonetimKomisyonlar />}
-          {aktifSekme === 'ozet' && <YonetimOzetBirlesik />}
-          {aktifSekme === 'gel_al_subeleri' && <YonetimGelAlSubeleri subeYonlendirme={subeYonlendirme} />}
-          {aktifSekme === 'musteriler' && (
-            <YonetimMusteriBirlesik musteriYonlendirme={musteriYonlendirme} />
-          )}
-          {aktifSekme === 'trafik_analiz' && <YonetimTrafikIzleme />}
-          {aktifSekme === 'hukuki_delil' && <HukukVeZamanDamgasiMasasi />}
-          {aktifSekme === 'sistem_bildirimleri' && <SistemBildirimleriMerkezi />}
-          {aktifSekme === 'seo_merkezi' && (
-            <SeoMerkezi
-              otopilotDurumu={otopilotDurumu}
-              otopilotSonOzet={otopilotSonOzet}
-            />
-          )}
-          {aktifSekme === 'sistem_ayarlari' && <YonetimSistemBirlesik yonlendirme={sistemYonlendirme} />}
-          {aktifSekme === 'lezzet_danismani' && <YonetimLezzetDanismani />}
+          <Suspense
+            fallback={
+              <div className="py-16 flex flex-col items-center justify-center gap-3 text-purple-200/80">
+                <div className="w-7 h-7 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                <span className="text-xs font-semibold">Modül yükleniyor...</span>
+              </div>
+            }
+          >
+            {aktifSekme === 'mutfaklar' && (
+              <YonetimMutfaklar
+                mutfakYonlendirme={mutfakYonlendirme}
+                mobilBarlarGorunur={altMenuGorunur || mobilMenuAcik}
+                sayfaAsagidaMi={sayfaAsagidaMi}
+              />
+            )}
+            {aktifSekme === 'mutfak_afisleri' && <YonetimMutfakAfisleri />}
+            {aktifSekme === 'is_ortagi_basvurulari' && (
+              <IsOrtagiBasvuruYonetimi onBekleyenSayisiDegisti={setBekleyenBasvuruSayisi} />
+            )}
+            {aktifSekme === 'kupon_yonetimi' && (
+              <KuponYonetimPaneli onBekleyenSayisiDegisti={setBekleyenKuponSayisi} />
+            )}
+            {aktifSekme === 'can_dostlar' && (
+              <CanDostlarYonetimPaneli onBekleyenSayisiDegisti={setBekleyenCanDostlarSayisi} />
+            )}
+            {aktifSekme === 'toptan_kiler' && <ToptanYonetimPaneli />}
+            {aktifSekme === 'siparisler' && <YonetimSiparisBirlesik />}
+            {aktifSekme === 'toplu_siparisler' && <TopluSiparisYonetimi yonlendirme={topluSiparisYonlendirme} />}
+            {aktifSekme === 'yemek_aboneligi' && <YemekAboneligiYonetimPaneli />}
+            {aktifSekme === 'kacirilan_siparisler' && <YonetimKacirilanSiparisler />}
+            {aktifSekme === 'kuryeler' && (
+              <YonetimKuryeBirlesik kuryeYonlendirme={kuryeYonlendirme} />
+            )}
+            {aktifSekme === 'yemekler' && <YonetimMenuBirlesik menuYonlendirme={menuYonlendirme} />}
+            {aktifSekme === 'fatura' && <FaturaMerkezi />}
+            {aktifSekme === 'komisyonlar' && <YonetimKomisyonlar />}
+            {aktifSekme === 'ozet' && <YonetimOzetBirlesik />}
+            {aktifSekme === 'gel_al_subeleri' && <YonetimGelAlSubeleri subeYonlendirme={subeYonlendirme} />}
+            {aktifSekme === 'musteriler' && (
+              <YonetimMusteriBirlesik musteriYonlendirme={musteriYonlendirme} />
+            )}
+            {aktifSekme === 'trafik_analiz' && <YonetimTrafikIzleme />}
+            {aktifSekme === 'hukuki_delil' && <HukukVeZamanDamgasiMasasi />}
+            {aktifSekme === 'sistem_bildirimleri' && <SistemBildirimleriMerkezi />}
+            {aktifSekme === 'seo_merkezi' && (
+              <SeoMerkezi
+                otopilotDurumu={otopilotDurumu}
+                otopilotSonOzet={otopilotSonOzet}
+              />
+            )}
+            {aktifSekme === 'sistem_ayarlari' && <YonetimSistemBirlesik yonlendirme={sistemYonlendirme} />}
+            {aktifSekme === 'lezzet_danismani' && <YonetimLezzetDanismani />}
+          </Suspense>
         </main>
       </div>
 

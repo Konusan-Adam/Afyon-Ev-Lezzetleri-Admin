@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
-import { ShieldCheck, KeyRound, AlertCircle, X } from 'lucide-react';
-import { yonetimKritikOtpDogrula } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, KeyRound, AlertCircle, X, Send } from 'lucide-react';
+import {
+  yonetimKritikOtpDogrula,
+  yonetimOtpGonder,
+} from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
 
 interface OtpDogrulamaModaliProps {
   acikMi: boolean;
@@ -19,18 +22,49 @@ export const OtpDogrulamaModali: React.FC<OtpDogrulamaModaliProps> = ({
 }) => {
   const [kod, setKod] = useState('');
   const [hata, setHata] = useState('');
+  const [bilgi, setBilgi] = useState('');
   const [isleniyor, setIsleniyor] = useState(false);
+  const [gonderiliyor, setGonderiliyor] = useState(false);
+  const [beklemeSn, setBeklemeSn] = useState(0);
+
+  useEffect(() => {
+    if (beklemeSn <= 0) return;
+    const id = setInterval(() => {
+      setBeklemeSn((kalan) => (kalan <= 1 ? 0 : kalan - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [beklemeSn]);
 
   if (!acikMi) return null;
+
+  const kodGonder = async () => {
+    if (gonderiliyor || beklemeSn > 0) return;
+    setHata('');
+    setBilgi('');
+    setGonderiliyor(true);
+    const sonuc = await yonetimOtpGonder('', 'kritik_islem');
+    setGonderiliyor(false);
+    if (!sonuc.basarili) {
+      setHata(sonuc.mesaj || 'OTP kodu gönderilemedi.');
+      return;
+    }
+    setBeklemeSn(60);
+    setBilgi(
+      sonuc.maskeliHedef
+        ? `Doğrulama kodu (${sonuc.maskeliHedef}) gönderildi.`
+        : sonuc.mesaj || 'Doğrulama kodu gönderildi.'
+    );
+  };
 
   const dogrulaVeCalistir = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!kod.trim()) {
-      setHata('Lütfen Authenticator 6 haneli kodunu veya kurtarma kodunu giriniz.');
+      setHata('Lütfen Authenticator veya OTP doğrulama kodunu giriniz.');
       return;
     }
 
     setHata('');
+    setBilgi('');
     setIsleniyor(true);
     const sonuc = await yonetimKritikOtpDogrula(kod);
     if (!sonuc.basarili) {
@@ -61,6 +95,7 @@ export const OtpDogrulamaModali: React.FC<OtpDogrulamaModaliProps> = ({
             onClick={() => {
               setKod('');
               setHata('');
+              setBilgi('');
               onKapat();
             }}
             className="text-gray-400 hover:text-white cursor-pointer"
@@ -73,9 +108,26 @@ export const OtpDogrulamaModali: React.FC<OtpDogrulamaModaliProps> = ({
 
         <form onSubmit={dogrulaVeCalistir} className="space-y-3">
           <div>
-            <label className="block text-[11px] font-bold text-gray-300 mb-1.5">
-              Authenticator OTP veya Tek Kullanımlık Kurtarma Kodu
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-[11px] font-bold text-gray-300">
+                Authenticator OTP veya Kurtarma Kodu
+              </label>
+              <button
+                type="button"
+                onClick={() => void kodGonder()}
+                disabled={gonderiliyor || beklemeSn > 0}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 hover:text-amber-200 cursor-pointer disabled:opacity-40"
+              >
+                <Send className="w-3 h-3" />
+                <span>
+                  {gonderiliyor
+                    ? 'Gönderiliyor...'
+                    : beklemeSn > 0
+                    ? `Tekrar Gönder (${beklemeSn}s)`
+                    : 'OTP Gönder'}
+                </span>
+              </button>
+            </div>
             <div className="relative">
               <KeyRound className="w-4 h-4 text-amber-400 absolute left-3 top-2.5" />
               <input
@@ -92,6 +144,12 @@ export const OtpDogrulamaModali: React.FC<OtpDogrulamaModaliProps> = ({
             </div>
           </div>
 
+          {bilgi && (
+            <div className="px-3 py-2 rounded-xl bg-emerald-950/70 border border-emerald-700 text-emerald-200 text-xs">
+              {bilgi}
+            </div>
+          )}
+
           {hata && (
             <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-xs">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -105,6 +163,7 @@ export const OtpDogrulamaModali: React.FC<OtpDogrulamaModaliProps> = ({
               onClick={() => {
                 setKod('');
                 setHata('');
+                setBilgi('');
                 onKapat();
               }}
               className="px-4 py-2 rounded-xl bg-purple-950 text-gray-300 font-bold cursor-pointer"
@@ -124,3 +183,4 @@ export const OtpDogrulamaModali: React.FC<OtpDogrulamaModaliProps> = ({
     </div>
   );
 };
+

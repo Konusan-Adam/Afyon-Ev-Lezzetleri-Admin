@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { kurtarmaKoduOzetle, kurtarmaKodlariUret } from './TotpDogrulamaYardimcisi';
 import { sunucuOturumAnahtariAl } from './YonetimOturumDogrulayici';
+import { phpSunucuGizliAnahtariAl, vitrinMariaDbApiUrlAl } from './VitrinYonetimPhpKopru';
 
 const KASA_DIZINI = path.resolve('.guvenlik');
 const KASA_DOSYA_YOLU = path.join(KASA_DIZINI, 'yonetim_kasasi.json');
@@ -21,7 +22,6 @@ export interface KasaVerisi {
   guncellemeTarihi: string;
 }
 
-const MARIADB_API_URL = 'https://api.afyonevlezzetleri.com.tr/api.php';
 const KASA_KOLEKSIYON = 'yonetim_guvenlik_kasasi';
 const KASA_BELGE_ID = 'super_admin';
 const KASA_TOHUM_PROJE_KIMLIGI = 'tfy-smart-fishing-511521';
@@ -30,18 +30,13 @@ let bellekKasasi: KasaVerisi | null = null;
 let sonRemoteEsitlemeZamani = 0;
 const REMOTE_ESITLEME_ARALIGI_MS = 60_000;
 
-const PHP_API_GIZLI_ANAHTARI =
-  process.env.PHP_API_GIZLI_ANAHTARI ||
-  process.env.VITE_PHP_API_GIZLI_ANAHTARI ||
-  '5v2rJMA9';
-
 export async function mariaDbKasasiniYukle(): Promise<KasaVerisi | null> {
   try {
-    const url = `${MARIADB_API_URL}?islem=belge_getir&koleksiyon=${encodeURIComponent(KASA_KOLEKSIYON)}&belge_id=${encodeURIComponent(KASA_BELGE_ID)}`;
+    const url = `${vitrinMariaDbApiUrlAl()}?islem=belge_getir&koleksiyon=${encodeURIComponent(KASA_KOLEKSIYON)}&belge_id=${encodeURIComponent(KASA_BELGE_ID)}`;
     const yanit = await fetch(url, {
       method: 'GET',
       headers: {
-        'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
+        'X-Api-Key': phpSunucuGizliAnahtariAl(),
       },
       signal: AbortSignal.timeout(3000),
     });
@@ -95,11 +90,11 @@ export async function mariaDbKasasiniKaydet(veri: KasaVerisi): Promise<void> {
       temizVeri.bekleyenTotpSifreli = veri.bekleyenTotpSifreli;
     }
 
-    await fetch(`${MARIADB_API_URL}?islem=belge_kaydet`, {
+    await fetch(`${vitrinMariaDbApiUrlAl()}?islem=belge_kaydet`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Api-Key': PHP_API_GIZLI_ANAHTARI,
+        'X-Api-Key': phpSunucuGizliAnahtariAl(),
       },
       signal: AbortSignal.timeout(4000),
       body: JSON.stringify({
@@ -355,4 +350,29 @@ export function yeniKurtarmaKodlariAta(kasa: KasaVerisi): { kasa: KasaVerisi; du
   };
   kasayiKaydet(guncel);
   return { kasa: guncel, duzKodlar };
+}
+
+export function phpYonetimliKasaEsitle(param: {
+  telefon: string;
+  sifre?: string;
+  totpAktifMi?: boolean;
+  kritikIslemOtpZorunlu?: boolean;
+}): KasaVerisi {
+  const temizTel = telefonuStandartlastir(param.telefon);
+  const mevcut = aktifYonetimKasasiniGetir();
+  const yeniOzet = param.sifre ? sifreOzetle(param.sifre) : null;
+  const guncel: KasaVerisi = {
+    id: KASA_BELGE_ID,
+    telefon: temizTel || mevcut?.telefon || '',
+    sifreTuzu: yeniOzet?.tuz || mevcut?.sifreTuzu || crypto.randomBytes(16).toString('hex'),
+    sifreOzeti: yeniOzet?.ozet || mevcut?.sifreOzeti || 'php_yonetimli',
+    totpAktifMi: param.totpAktifMi ?? mevcut?.totpAktifMi ?? false,
+    totpGizliSifreli: mevcut?.totpGizliSifreli,
+    bekleyenTotpSifreli: mevcut?.bekleyenTotpSifreli,
+    kritikIslemOtpZorunlu: param.kritikIslemOtpZorunlu ?? mevcut?.kritikIslemOtpZorunlu ?? false,
+    kurtarmaKodlariHash: mevcut?.kurtarmaKodlariHash || [],
+    guncellemeTarihi: new Date().toISOString(),
+  };
+  kasayiYerelKaydet(guncel);
+  return guncel;
 }

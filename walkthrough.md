@@ -13,6 +13,10 @@
 | Cross-Customer Guest Order Leak | `src/MalzemeCekmeceleri/useMusteriSiparisleri.ts` | 37 | When filtering orders for a specific customer ID/phone, `|| misafirMi` leaked every guest order to that customer view. | Medium | Fixed | Restricted filtering strictly to matching `musteri_id` or normalized `musteri_telefon`. |
 | Unprotected Critical Admin Actions | `src/VitrinOdasi/YonetimPaneli/HakedisYonetimi/HakedisYonetimMerkezi.tsx`, `src/VitrinOdasi/YonetimPaneli/YonetimYedeklemeMerkezi.tsx` | 1 | Financial payouts and full-database JSON restores executed without step-up verification or OTP protection. | High | Fixed | Integrated `OtpDogrulamaModali` enforcing valid management OTP verification before payout execution or database restore, and skipped privileged admin records on client backup restore. |
 | Missing Persistence & Static Dashboard Cards | `src/VitrinOdasi/YonetimPaneli/YonetimMusteriler.tsx`, `src/MalzemeCekmeceleri/UrunSecenekleri/SecenekSablonDeposu.ts`, `src/VitrinOdasi/YonetimPaneli/YonetimOzeti.tsx`, `src/VitrinOdasi/YonetimPaneli/YonetimSiparisler.tsx` | 49 | Customer CRUD only updated local state, variation templates saved only to `localStorage`, dashboard pending approvals were hardcoded fake cards, and status/courier updates missed `tamamlanan_siparisler`. | Medium | Fixed | Added real-time Firestore listeners (`koleksiyonuCanliDinle`), persisted all mutations with visible error rollback, tracked `_kaynakKoleksiyonlar` for orders, and replaced browser `prompt`/`confirm` dialogs with React modals. |
+| Exposed Legacy PHP Snapshots & Literal Secrets | `public/assets/aistudio/`, `.env.example` | 19 | Legacy PHP source files containing secret literals were stored under `public/assets/aistudio/`, copied into live web/APK builds, and `.env.example` contained literal key defaults. | High | Fixed | Moved the single used logo asset to `public/resmi-mutfak-logosu.jpg`, deleted unused legacy snapshots from `public/assets/aistudio/`, and cleared literal secrets in `.env.example`. |
+| Unauthenticated Timestamp, Demo Payment & Unbounded Traffic Ingest | `src/SunucuIsleri/ZamanDamgasiSunucu.ts`, `src/SunucuIsleri/Paytr/PaytrOdemeRotalari.ts`, `src/SunucuIsleri/TrafikIzlemeSunucu.ts` | 10 | Timestamp routes and PayTR demo completion accepted unauthenticated requests, and `/api/trafik/bildir` allowed unbounded session flooding from a single IP. | High | Fixed | Added `yonetimYetkisiGerekli` plus IP rate limiting on timestamp routes, protected `/paytr/demo-sonuc` with admin auth, and added per-IP request and session caps on `/trafik/bildir`. |
+| Android Backup Exposure & Open Legacy Firestore Collections | `android/app/src/main/AndroidManifest.xml`, `firestore.rules` | 26 | Android `allowBackup` was enabled and legacy Firestore rules permitted unauthenticated writes/deletes and client access to `yonetim_guvenlik_kasasi`. | Medium | Fixed | Disabled Android ADB backup (`android:allowBackup="false"`), locked `yonetim_guvenlik_kasasi`, and required `request.auth != null` on legacy Firestore mutations. |
+| Shared Client API Key & Vite Vault Encryption Key | `src/veritabani/MariaDbServisi.ts`, `android/app/src/main/java/com/afyonevlezzetleri/admin/DinleyiciServisi.java`, `YonetimKasaDeposu.ts` | 164 | A shared PHP API key exists in client/APK code for Vitrin MariaDB sync, and TOTP vault v2 key derivation uses shared project fields. | Medium | Needs Follow-Up | `.env.example` was cleared; rotating the shared key requires coordinated rollout across the Vitrin PHP API and Admin clients. |
 
 ### Safeguards Verified
 | Area | File | How It's Protected |
@@ -88,3 +92,26 @@ Removed the `|| misafirMi` fallback in `filtreleSiparisler` so only orders match
 
 #### Conclusion
 **Fix Verified** - Customer order views only display orders belonging to that customer.
+
+### Unauthenticated Timestamp, Demo Payment & Traffic Flood Protection
+#### Summary
+| Field | Value |
+|---|---|
+| Issue Type | Missing Authentication & Rate Limiting |
+| Impact | High |
+| Affected File | `src/SunucuIsleri/ZamanDamgasiSunucu.ts:43`, `src/SunucuIsleri/Paytr/PaytrOdemeRotalari.ts:121`, `src/SunucuIsleri/TrafikIzlemeSunucu.ts:75` |
+| Test Scenario | Unauthenticated `POST /api/zaman-damgasi/damgala`, unauthenticated `POST /api/paytr/demo-sonuc` with `{ merchantOid, basarili: true }`, and >15 distinct `oturumId` traffic flood requests from one IP. |
+
+#### How It Was Fixed
+Added `yonetimYetkisiGerekli` and sliding-window per-IP rate limiters to `/api/zaman-damgasi/*`, added `yonetimYetkisiGerekli` to `/api/paytr/demo-sonuc`, and added per-IP request and session caps to `POST /api/trafik/bildir`.
+
+#### Step-by-Step Trace
+| Step | What Happens in the Code | Outcome |
+|---|---|---|
+| 1 | Unauthenticated `POST /api/zaman-damgasi/damgala` or `/api/paytr/demo-sonuc` arrives | `yonetimYetkisiGerekli` rejects request with HTTP 401 |
+| 2 | Single IP sends >45 requests/min or >15 unique session IDs to `/api/trafik/bildir` | `trafikBildirimSiniriAsildiMi` returns `true` -> HTTP 429 |
+| 3 | Final result | **Handled Safely** |
+
+#### Conclusion
+**Fix Verified** - Protected timestamping and demo payment completion require an authenticated admin session, and traffic telemetry resists single-IP flooding.
+

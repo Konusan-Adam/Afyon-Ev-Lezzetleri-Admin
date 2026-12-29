@@ -5,7 +5,7 @@ import {
 } from '@/src/veritabani/MariaDbServisi';
 import { sha256MetinOzetiHesapla } from './hukukiDelilCiktiServisi';
 import { DamgaDurumu, HukukiIslemTuru, HukukiOnayLogu } from './tipler';
-import { apiUrlOlustur } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
+import { yetkiliFetch } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
 import { turkiyeTarihSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 const YEREL_LOGLAR_ANAHTARI = 'afyon_hukuki_onay_loglari_v2';
@@ -171,7 +171,7 @@ export async function hukukiDelilDamgalaVeKaydet(
   // 2. Yedek: Yerel Node zaman damgası servisi (PHP ulaşılamadıysa)
   if (!sunucuImzasi && typeof fetch !== 'undefined') {
     try {
-      const yanit = await fetch(apiUrlOlustur('/api/zaman-damgasi/damgala'), {
+      const yanit = await yetkiliFetch('/api/zaman-damgasi/damgala', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -283,7 +283,7 @@ export async function sunucudaZamanDamgasiDogrula(
 
   const nodeIstegi: Promise<SunucuDogrulamaSonucu | null> =
     log.tsaTokenBase64 || !log.sunucuImzasi
-      ? fetch(apiUrlOlustur('/api/zaman-damgasi/dogrula'), {
+      ? yetkiliFetch('/api/zaman-damgasi/dogrula', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -302,7 +302,7 @@ export async function sunucudaZamanDamgasiDogrula(
   let nodeSonuc = nodeSonucİlk;
 
   if (!phpSonuc && !nodeSonuc && log.sunucuImzasi && !log.tsaTokenBase64) {
-    nodeSonuc = await fetch(apiUrlOlustur('/api/zaman-damgasi/dogrula'), {
+    nodeSonuc = await yetkiliFetch('/api/zaman-damgasi/dogrula', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

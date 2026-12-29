@@ -1,11 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import {
   PatronGuvenlikKapisi,
   patronGirisOnayliMi,
 } from '@/src/VitrinOdasi/Bilesenler/GuvenlikZirhi/PatronGuvenlikKapisi';
-import { YonetimPaneli } from '@/src/VitrinOdasi/YonetimPaneli/YonetimPaneli';
 import { kullaniciHafizasiKullan } from '@/src/OrtakHavuz/KullaniciHafizasi';
 import { yonetimOturumuGeriYukle } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimKimlikServisi';
+
+const YonetimPaneli = React.lazy(() =>
+  import('@/src/VitrinOdasi/YonetimPaneli/YonetimPaneli').then((m) => ({
+    default: m.YonetimPaneli,
+  }))
+);
 
 /**
  * 👑 Patron & Süper Admin Giriş Kapısı
@@ -64,5 +69,16 @@ export const PatronKapisi: React.FC = () => {
     return <PatronGuvenlikKapisi onYetkilendirildi={() => setGirisAnahtari((s) => s + 1)} />;
   }
 
-  return <YonetimPaneli />;
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#0C020E] text-white flex flex-col items-center justify-center gap-3">
+          <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-purple-200/80 font-medium">Patron Masası hazırlanıyor...</p>
+        </div>
+      }
+    >
+      <YonetimPaneli />
+    </Suspense>
+  );
 };

@@ -9,7 +9,7 @@ import type {
 } from '@/src/VitrinOdasi/YonetimPaneli/TrafikIzleme/TrafikTipleri';
 
 const AKTIF_ESIK_MS = 95 * 1000;
-const YENILEME_ARALIGI_MS = 1_500;
+const YENILEME_ARALIGI_MS = 8_000;
 const MARIADB_TRAFIK_LIMITI = 150;
 
 function etkilesimleriBirlestir(ilk: string[] = [], ikinci: string[] = []): string[] {
