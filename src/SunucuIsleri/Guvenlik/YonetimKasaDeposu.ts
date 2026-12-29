@@ -31,7 +31,9 @@ let sonRemoteEsitlemeZamani = 0;
 const REMOTE_ESITLEME_ARALIGI_MS = 60_000;
 
 const PHP_API_GIZLI_ANAHTARI =
-  process.env.VITE_PHP_API_GIZLI_ANAHTARI || '5v2rJMA9-afyonevlezzetleri-5v2rJMA9';
+  process.env.PHP_API_GIZLI_ANAHTARI ||
+  process.env.VITE_PHP_API_GIZLI_ANAHTARI ||
+  '5v2rJMA9';
 
 export async function mariaDbKasasiniYukle(): Promise<KasaVerisi | null> {
   try {

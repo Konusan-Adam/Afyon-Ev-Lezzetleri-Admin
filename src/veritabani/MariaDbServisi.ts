@@ -42,6 +42,8 @@ export interface MariaDbKoleksiyonSonucu<T> {
 export interface MariaDbBelgeSonucu<T> {
   veri: T | null;
   baglantiHatasi: boolean;
+  httpDurumu?: number;
+  hataMesaji?: string;
 }
 
 export interface MariaDbSaglikSonucu {
@@ -159,7 +161,7 @@ function siraliFetchCalistir<T>(is: () => Promise<T>, yuksekOncelik = false): Pr
 
 const PHP_API_GIZLI_ANAHTARI =
   (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_PHP_API_GIZLI_ANAHTARI) ||
-  '5v2rJMA9-afyonevlezzetleri-5v2rJMA9';
+  '5v2rJMA9';
 
 /**
  * Mutfak, Kurye, Şube ve Admin panellerinde X-Api-Key başlığını ekler.
@@ -429,12 +431,22 @@ export async function mariaDbBelgeGetirDetayli<T>(
     if (yanit.ok && json?.durum === 'basarili') {
       return { veri: (json.veri as T | null) ?? null, baglantiHatasi: false };
     }
-    return { veri: null, baglantiHatasi: true };
+    const sunucuMesaji =
+      typeof json?.mesaj === 'string' && json.mesaj.trim()
+        ? json.mesaj.trim()
+        : '';
+    return {
+      veri: null,
+      baglantiHatasi: true,
+      httpDurumu: yanit.status,
+      hataMesaji: sunucuMesaji || `Sunucu yanıtı geçersiz (HTTP ${yanit.status})`,
+    };
   } catch (hata: any) {
+    const mesaj = String(hata?.message || 'Bağlantı / CORS hatası');
     if (!agHatasiSessizMi()) {
-      console.warn(`MySQL API ${koleksiyon}/${belgeId} belge okuma hatası:`, hata?.message || 'Bağlantı hatası');
+      console.warn(`MySQL API ${koleksiyon}/${belgeId} belge okuma hatası:`, mesaj);
     }
-    return { veri: null, baglantiHatasi: true };
+    return { veri: null, baglantiHatasi: true, hataMesaji: mesaj };
   }
 }
 

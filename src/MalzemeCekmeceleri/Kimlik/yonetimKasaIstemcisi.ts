@@ -216,12 +216,35 @@ async function totpDogrula(gizli: string, girilenKod: string): Promise<boolean> 
   return false;
 }
 
+function baglantiHatasiMetniOlustur(httpDurumu?: number, hataMesaji?: string): string {
+  if (httpDurumu === 403) {
+    return `API yetki hatası (HTTP 403): ${hataMesaji || 'X-Api-Key anahtarı reddedildi.'}`;
+  }
+  if (httpDurumu === 429) {
+    return 'API hız sınırı aşıldı (HTTP 429). Lütfen birkaç saniye bekleyip tekrar deneyiniz.';
+  }
+  if (httpDurumu && httpDurumu >= 500) {
+    return `Sunucu hatası (HTTP ${httpDurumu}): ${hataMesaji || 'Veritabanı API geçici olarak yanıt veremiyor.'}`;
+  }
+  if (httpDurumu) {
+    return `Veritabanı API hatası (HTTP ${httpDurumu}): ${hataMesaji || 'Beklenmeyen yanıt.'}`;
+  }
+  return `Veritabanı sunucusuna ulaşılamıyor (${hataMesaji || 'Ağ veya CORS engeli'}).`;
+}
+
 async function kasaDetayliOku(): Promise<{
   kasa: IstemciKasaVerisi | null;
   baglantiHatasi: boolean;
+  httpDurumu?: number;
+  hataMesaji?: string;
 }> {
   const sonuc = await mariaDbBelgeGetirDetayli<IstemciKasaVerisi>(KASA_KOLEKSIYON, KASA_BELGE_ID);
-  return { kasa: sonuc.veri, baglantiHatasi: sonuc.baglantiHatasi };
+  return {
+    kasa: sonuc.veri,
+    baglantiHatasi: sonuc.baglantiHatasi,
+    httpDurumu: sonuc.httpDurumu,
+    hataMesaji: sonuc.hataMesaji,
+  };
 }
 
 export async function kasaOku(): Promise<IstemciKasaVerisi | null> {
@@ -276,9 +299,9 @@ export async function kasaDurumGetir() {
 }
 
 export async function kasaIlkKurulumYap(telefon: string, sifre: string) {
-  const { kasa: mevcut, baglantiHatasi } = await kasaDetayliOku();
+  const { kasa: mevcut, baglantiHatasi, httpDurumu, hataMesaji } = await kasaDetayliOku();
   if (baglantiHatasi) {
-    return { basarili: false, hata: 'MySQL güvenlik kasasına bağlanılamadı.' };
+    return { basarili: false, hata: baglantiHatasiMetniOlustur(httpDurumu, hataMesaji) };
   }
   if (mevcut) {
     return { basarili: false, hata: 'Süper Admin hesabı zaten kurulu.' };
@@ -319,9 +342,9 @@ export async function kasaGirisDogrula(
     return { basarili: false, hata: `Çok fazla hatalı deneme yapıldı. Lütfen ${kalan} saniye sonra tekrar deneyiniz.` };
   }
 
-  const { kasa, baglantiHatasi } = await kasaDetayliOku();
+  const { kasa, baglantiHatasi, httpDurumu, hataMesaji } = await kasaDetayliOku();
   if (baglantiHatasi) {
-    return { basarili: false, hata: 'Veritabanı sunucusuna şu anda ulaşılamıyor. Lütfen internet bağlantınızı kontrol ediniz.' };
+    return { basarili: false, hata: baglantiHatasiMetniOlustur(httpDurumu, hataMesaji) };
   }
   if (!kasa) {
     return { basarili: false, ilkKurulumGerekli: true, hata: 'Önce ilk Süper Admin hesabını oluşturunuz.' };

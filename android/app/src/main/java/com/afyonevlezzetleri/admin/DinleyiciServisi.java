@@ -66,7 +66,7 @@ public class DinleyiciServisi extends Service {
     private static final int SORGU_LIMITI = 10;
 
     private static final String MARIADB_API_URL = "https://api.afyonevlezzetleri.com.tr/api.php";
-    private static final String MARIADB_API_KEY = "5v2rJMA9-afyonevlezzetleri-5v2rJMA9";
+    private static final String MARIADB_API_KEY = "5v2rJMA9";
 
     private ScheduledExecutorService zamanlayici;
     private final ExecutorService anlikKontrolHavuzu = Executors.newSingleThreadExecutor();
