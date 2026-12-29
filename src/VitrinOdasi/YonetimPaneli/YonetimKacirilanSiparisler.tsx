@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { turkiyeTarihSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 import {
   PhoneCall,
   Store,
@@ -64,18 +65,17 @@ export const YonetimKacirilanSiparisler: React.FC = () => {
 
   const tarihFormatla = (tarihStr?: string) => {
     if (!tarihStr) return 'Tarih Yok';
-    try {
-      const d = new Date(tarihStr);
-      return d.toLocaleString('tr-TR', {
+    return turkiyeTarihSaatBicimlendir(
+      tarihStr,
+      {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
         hour: '2-digit',
-        minute: '2-digit'
-      });
-    } catch {
-      return tarihStr;
-    }
+        minute: '2-digit',
+      },
+      tarihStr
+    );
   };
 
   return (

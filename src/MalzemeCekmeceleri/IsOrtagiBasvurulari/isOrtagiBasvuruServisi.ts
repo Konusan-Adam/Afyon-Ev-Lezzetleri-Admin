@@ -10,6 +10,7 @@ import {
   type BasvuruDurumu,
   type IsOrtagiBasvurusu,
 } from './isOrtagiBasvuruTipleri';
+import { turkiyeTarihiCoz } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 export const IS_ORTAGI_KOLEKSIYON = 'is_ortagi_basvurulari';
 
@@ -83,8 +84,8 @@ function basvuruNormalizeEt(ham: any, sira = 0): IsOrtagiBasvurusu {
 
 export function basvurulariTariheGoreSirala(liste: IsOrtagiBasvurusu[]): IsOrtagiBasvurusu[] {
   return [...liste].sort((a, b) => {
-    const zamanA = new Date(a.olusturma_tarihi || 0).getTime();
-    const zamanB = new Date(b.olusturma_tarihi || 0).getTime();
+    const zamanA = turkiyeTarihiCoz(a.olusturma_tarihi)?.getTime() || 0;
+    const zamanB = turkiyeTarihiCoz(b.olusturma_tarihi)?.getTime() || 0;
     if (zamanA !== zamanB) {
       return zamanB - zamanA; // En yeni en üstte
     }

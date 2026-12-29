@@ -130,31 +130,31 @@ export const ToptanYonetimPaneli: React.FC = () => {
       </div>
 
       {/* Alt Sekmeler */}
-      <div className="flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl bg-[#180A1F] border border-[#3E1646] w-fit">
+      <div className="grid grid-cols-1 sm:inline-flex items-stretch sm:items-center gap-1.5 p-1.5 rounded-2xl bg-[#180A1F] border border-[#3E1646] w-full sm:w-fit max-w-full">
         <button
           type="button"
           onClick={() => setAltSekme('urunler')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+          className={`px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all min-w-0 ${
             altSekme === 'urunler'
               ? 'bg-amber-500 text-purple-950 font-black shadow'
               : 'text-gray-400 hover:text-white hover:bg-purple-950/60'
           }`}
         >
-          <Boxes className="w-3.5 h-3.5" />
-          <span>Toptan Ürün Listesi ({istatistik.toplam})</span>
+          <Boxes className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Toptan Ürün Listesi ({istatistik.toplam})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setAltSekme('ayarlar')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+          className={`px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all min-w-0 ${
             altSekme === 'ayarlar'
               ? 'bg-amber-500 text-purple-950 font-black shadow'
               : 'text-gray-400 hover:text-white hover:bg-purple-950/60'
           }`}
         >
-          <Settings2 className="w-3.5 h-3.5" />
-          <span>Genel Ayarlar, Şerit & WhatsApp</span>
+          <Settings2 className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Genel Ayarlar, Şerit & WhatsApp</span>
         </button>
       </div>
 

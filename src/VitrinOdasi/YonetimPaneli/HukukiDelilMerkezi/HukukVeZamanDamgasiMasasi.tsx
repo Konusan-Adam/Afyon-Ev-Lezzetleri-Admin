@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ShieldCheck, Lock, FileSpreadsheet, History } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ShieldCheck, Lock, FileSpreadsheet, History, AlertTriangle } from 'lucide-react';
 import { HukukiOnayLogu } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/tipler';
 import { useCanliHukukiDeliller } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/useCanliHukukiDeliller';
 import {
@@ -32,12 +32,38 @@ export const HukukVeZamanDamgasiMasasi: React.FC = () => {
   });
   const [seciliLog, setSeciliLog] = useState<HukukiOnayLogu | null>(null);
   const [yazdirilacakLoglar, setYazdirilacakLoglar] = useState<HukukiOnayLogu[]>([]);
+  const [delilUyarisi, setDelilUyarisi] = useState<string | null>(null);
+
+  useEffect(() => {
+    const dinleyici = (e: Event) => {
+      const mesaj = (e as CustomEvent<{ mesaj?: string }>)?.detail?.mesaj;
+      if (mesaj) setDelilUyarisi(mesaj);
+    };
+    window.addEventListener('afyon-hukuki-delil-uyari', dinleyici);
+    return () => window.removeEventListener('afyon-hukuki-delil-uyari', dinleyici);
+  }, []);
 
   const filtrelenenLoglar = useMemo(() => hukukiDelilleriFiltrele(loglar, filtre), [loglar, filtre]);
   const ozet = useMemo(() => hukukiDelilOzetHesapla(loglar), [loglar]);
 
   return (
     <div className="space-y-5">
+      {delilUyarisi && (
+        <div className="p-3.5 rounded-2xl bg-amber-950/80 border border-amber-500/60 text-amber-200 text-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>{delilUyarisi}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDelilUyarisi(null)}
+            className="text-[11px] font-bold underline cursor-pointer shrink-0"
+          >
+            Kapat
+          </button>
+        </div>
+      )}
+
       {/* Başlık ve Salt-Okunur Bilgilendirme */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#180A1F] border border-[#3E1646] rounded-2xl p-5 shadow-xl">
         <div className="flex items-start gap-3">

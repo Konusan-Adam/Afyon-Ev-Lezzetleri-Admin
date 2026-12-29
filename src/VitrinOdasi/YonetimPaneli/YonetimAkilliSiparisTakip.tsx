@@ -5,6 +5,7 @@ import {
   siparisUrunTutariBul,
 } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/tumSiparisleriBirlestir';
 import { kuryeyiHaritadaOdakla } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
+import { turkiyeTarihSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 interface SiparisRaporKaydi {
   id: string;
@@ -55,7 +56,7 @@ export const YonetimAkilliSiparisTakip: React.FC = () => {
         urunTutari: siparisUrunTutariBul(s),
         durum: siparisDurumNormalize(s),
         odemeYontemi: s.odeme_yontemi || s.odemeYontemi || 'kapida_nakit',
-        tarih: s.olusturma_tarihi || s.teslim_tarihi || new Date().toLocaleDateString('tr-TR'),
+        tarih: turkiyeTarihSaatBicimlendir(s.olusturma_tarihi || s.teslim_tarihi || new Date()),
         iptalGerekcesi: s.iptal_gerekcesi || s.iptalGerekcesi,
         iptalKaynagi: s.iptal_kaynagi,
         kuryeId: s.kurye_id || s.atanan_kurye_id || '',

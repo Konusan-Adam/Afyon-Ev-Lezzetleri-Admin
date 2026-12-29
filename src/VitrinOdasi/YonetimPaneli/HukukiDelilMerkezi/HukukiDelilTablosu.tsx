@@ -6,6 +6,7 @@ import {
   islemTuruEtiketi,
 } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilFiltreYardimcisi';
 import { tsrJetonunuIndir } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilCiktiServisi';
+import { turkiyeTarihSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 interface HukukiDelilTablosuProps {
   loglar: HukukiOnayLogu[];
@@ -25,7 +26,7 @@ export const HukukiDelilTablosu: React.FC<HukukiDelilTablosuProps> = ({
       <table className="w-full text-left text-xs text-gray-300">
         <thead className="bg-[#110514] text-amber-300 uppercase font-mono text-[10px] border-b border-[#3E1646]">
           <tr>
-            <th className="p-3">Tarih & Sunucu UTC</th>
+            <th className="p-3">Tarih (TR) & Sunucu UTC</th>
             <th className="p-3">İşlem & İlgili Kayıt</th>
             <th className="p-3">Taraf Bilgisi</th>
             <th className="p-3">Sözleşme</th>
@@ -46,10 +47,15 @@ export const HukukiDelilTablosu: React.FC<HukukiDelilTablosuProps> = ({
           ) : (
             loglar.map((log) => {
               const damga = damgaDurumuEtiketi(log.damgaDurumu);
+              const gosterilecekTrSaat = turkiyeTarihSaatBicimlendir(
+                log.sunucuUtc || log.sunucuKayitZamani || log.tarihSaat,
+                undefined,
+                log.tarihSaat
+              );
               return (
                 <tr key={log.kimlik} className="hover:bg-white/[0.02] transition-colors">
                   <td className="p-3 font-mono text-[11px] whitespace-nowrap">
-                    <div className="text-white">{log.tarihSaat}</div>
+                    <div className="text-white">{gosterilecekTrSaat}</div>
                     {log.sunucuUtc && <div className="text-[10px] text-gray-400">UTC: {log.sunucuUtc}</div>}
                   </td>
                   <td className="p-3">

@@ -17,6 +17,7 @@ import {
 } from './Finans/hakedisDefteriServisi';
 import { hukukiDelilDamgalaVeKaydet } from './HukukVeSozlesmeler/hukukiDelilServisi';
 import { hakedisDekontEpostasiGonder } from './Eposta/epostaServisi';
+import { turkiyeTarihSaatBicimlendir } from './Yardimcilar/turkiyeTarihYardimcisi';
 
 let ornekTaleplerTemizlendi = false;
 let ilkHakedisYuklendi = false;
@@ -78,7 +79,7 @@ export function useCanliHakedisTalepleri() {
     const paket: HakedisCekimTalebi = {
       ...guncel,
       durum: yeniDurum,
-      odeme_tarihi: yeniDurum === 'odendi' ? new Date().toLocaleString('tr-TR') : guncel.odeme_tarihi,
+      odeme_tarihi: yeniDurum === 'odendi' ? turkiyeTarihSaatBicimlendir(new Date()) : guncel.odeme_tarihi,
       dekont_notu: yeniDurum === 'odendi' ? (not || guncel.dekont_notu) : guncel.dekont_notu,
       red_gerekcesi: yeniDurum === 'reddedildi' ? not : undefined
     };
@@ -144,7 +145,7 @@ export function useCanliHakedisTalepleri() {
     dekontNotu: string,
     otomatikPusulaKes = true
   ): Promise<number> => {
-    const tarihMetni = new Date().toLocaleString('tr-TR');
+    const tarihMetni = turkiyeTarihSaatBicimlendir(new Date());
     let islenenSayi = 0;
 
     for (const id of seciliIdler) {

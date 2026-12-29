@@ -21,8 +21,12 @@ export function hukukiDelilleriFiltrele(
   filtre: HukukiDelilFiltreDurumu
 ): HukukiOnayLogu[] {
   const aranan = filtre.arama.trim().toLocaleLowerCase('tr-TR');
-  const baslangicMs = filtre.baslangicTarihi ? new Date(`${filtre.baslangicTarihi}T00:00:00`).getTime() : null;
-  const bitisMs = filtre.bitisTarihi ? new Date(`${filtre.bitisTarihi}T23:59:59.999`).getTime() : null;
+  const baslangicMs = filtre.baslangicTarihi
+    ? new Date(`${filtre.baslangicTarihi}T00:00:00+03:00`).getTime()
+    : null;
+  const bitisMs = filtre.bitisTarihi
+    ? new Date(`${filtre.bitisTarihi}T23:59:59.999+03:00`).getTime()
+    : null;
 
   return loglar.filter((log) => {
     if (aranan) {

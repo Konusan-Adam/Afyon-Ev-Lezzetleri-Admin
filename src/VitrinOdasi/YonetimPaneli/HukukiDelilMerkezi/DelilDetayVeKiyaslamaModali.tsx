@@ -178,7 +178,9 @@ export const DelilDetayVeKiyaslamaModali: React.FC<DelilDetayVeKiyaslamaModaliPr
               <div className="text-[11px] font-bold uppercase text-amber-300">Zaman, IP ve Cihaz Kanıtı</div>
               <div className="grid grid-cols-3 gap-1.5 text-[11px]">
                 <span className="text-gray-400">Yerel Tarih (TR):</span>
-                <span className="col-span-2 font-mono text-white">{log.tarihSaat}</span>
+                <span className="col-span-2 font-mono text-white">
+                  {log.sunucuUtc ? `${new Date(log.sunucuUtc).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })}` : log.tarihSaat}
+                </span>
                 <span className="text-gray-400">Sunucu UTC:</span>
                 <span className="col-span-2 font-mono text-gray-200">{log.sunucuUtc || '-'}</span>
                 <span className="text-gray-400">Sunucu Zamanı:</span>

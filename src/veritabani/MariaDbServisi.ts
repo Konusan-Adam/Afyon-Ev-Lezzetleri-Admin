@@ -581,6 +581,93 @@ export async function mariaDbTopluAktar(
   }
 }
 
+export interface PhpZamanDamgasiOlusturYaniti {
+  basarili: boolean;
+  kaydedildi?: boolean;
+  ozetHash?: string;
+  sunucuUtc?: string;
+  sunucuYerelTr?: string;
+  tarihSaat?: string;
+  ipAdresi?: string;
+  damgaDurumu?: 'rfc3161_onayli' | 'sunucu_muhurlu' | string;
+  tsaSaglayici?: string;
+  tsaTokenBase64?: string;
+  sunucuImzasi?: string;
+  mesaj?: string;
+}
+
+export async function mariaDbZamanDamgasiOlustur(param: {
+  olayTuru: string;
+  cihazBilgisi: string;
+  veri: Record<string, unknown>;
+  kaydet?: boolean;
+}): Promise<PhpZamanDamgasiOlusturYaniti> {
+  const json = await mariaDbPost(
+    'zaman_damgasi_olustur',
+    {
+      olayTuru: param.olayTuru,
+      cihazBilgisi: param.cihazBilgisi,
+      veri: param.veri,
+      kaydet: param.kaydet !== false,
+    },
+    true
+  );
+
+  const ok = Boolean(json && (json.basarili === true || json.durum === 'basarili'));
+  if (!ok) {
+    return {
+      basarili: false,
+      mesaj: String(json?.mesaj || 'PHP API zaman damgası üretilemedi.'),
+    };
+  }
+
+  return {
+    basarili: true,
+    kaydedildi: Boolean(json?.kaydedildi ?? json?.kayitBasarili ?? json?.id ?? json?.kimlik),
+    ozetHash: json?.ozetHash ? String(json.ozetHash) : undefined,
+    sunucuUtc: json?.sunucuUtc ? String(json.sunucuUtc) : undefined,
+    sunucuYerelTr: json?.sunucuYerelTr ? String(json.sunucuYerelTr) : undefined,
+    tarihSaat: json?.tarihSaat ? String(json.tarihSaat) : undefined,
+    ipAdresi: json?.ipAdresi ? String(json.ipAdresi) : undefined,
+    damgaDurumu: json?.damgaDurumu ? String(json.damgaDurumu) : undefined,
+    tsaSaglayici: json?.tsaSaglayici ? String(json.tsaSaglayici) : undefined,
+    tsaTokenBase64: json?.tsaTokenBase64 ? String(json.tsaTokenBase64) : undefined,
+    sunucuImzasi: json?.sunucuImzasi ? String(json.sunucuImzasi) : undefined,
+  };
+}
+
+export async function mariaDbZamanDamgasiDogrula(param: {
+  ozetHash: string;
+  sunucuUtc?: string;
+  ipAdresi?: string;
+  sunucuImzasi?: string;
+}): Promise<{ basarili: boolean; gecerli: boolean; mesaj?: string }> {
+  const json = await mariaDbPost(
+    'zaman_damgasi_dogrula',
+    {
+      ozetHash: param.ozetHash,
+      sunucuUtc: param.sunucuUtc || '',
+      ipAdresi: param.ipAdresi || '',
+      sunucuImzasi: param.sunucuImzasi || '',
+    },
+    true
+  );
+
+  if (!json || (json.basarili === false && json.durum === 'hata')) {
+    return {
+      basarili: false,
+      gecerli: false,
+      mesaj: String(json?.mesaj || 'PHP API zaman damgası doğrulanamadı.'),
+    };
+  }
+
+  return {
+    basarili: Boolean(json.basarili ?? json.durum === 'basarili'),
+    gecerli: Boolean(json.gecerli),
+    mesaj: json.mesaj ? String(json.mesaj) : undefined,
+  };
+}
+
 // ======================== CANLI YOKLAMA (AKTİF SİPARİŞLER ARKA PLANDA KESİNTİSİZ) ========================
 
 interface MariaAbone {

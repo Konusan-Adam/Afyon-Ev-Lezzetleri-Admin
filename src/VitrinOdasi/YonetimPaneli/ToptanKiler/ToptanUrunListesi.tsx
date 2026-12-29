@@ -94,8 +94,8 @@ export const ToptanUrunListesi: React.FC<ToptanUrunListesiProps> = ({
     <div className="space-y-4">
       {/* Üst Arama, Filtre & Ekleme Barı */}
       <div className="bg-[#1C0722] border border-[#3E1646] rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex-1 min-w-[200px] max-w-xs">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-xs">
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -109,7 +109,7 @@ export const ToptanUrunListesi: React.FC<ToptanUrunListesiProps> = ({
           <select
             value={seciliKategori}
             onChange={(e) => setSeciliKategori(e.target.value)}
-            className="bg-[#120614] border border-purple-900/60 rounded-xl px-3 py-2 text-xs text-purple-200 outline-none focus:border-amber-400"
+            className="flex-1 sm:flex-initial min-w-0 bg-[#120614] border border-purple-900/60 rounded-xl px-3 py-2 text-xs text-purple-200 outline-none focus:border-amber-400"
           >
             {kategoriler.map((k) => (
               <option key={k} value={k}>

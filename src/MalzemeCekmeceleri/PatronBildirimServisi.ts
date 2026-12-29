@@ -9,6 +9,7 @@ import {
   alarmKimliginiKaydet,
   alarmKimlikleriniTopluKaydet,
 } from './Bildirim/kaliciBildirimHafizasi';
+import { turkiyeTarihSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 export type PatronBildirimTuru = 
   | 'yeni_musteri'
@@ -45,17 +46,13 @@ export interface PatronBildirimi {
 }
 
 function bildirimZamanMetniOlustur(ham: Record<string, any>): string {
-  const hazir = String(ham.tarihSaat || '').trim();
-  if (hazir) return hazir;
   const iso = String(ham.olusturma_tarihi || ham.tarih || '').trim();
   if (iso) {
-    const d = new Date(iso);
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleString('tr-TR');
-    }
-    return iso;
+    return turkiyeTarihSaatBicimlendir(iso, undefined, iso);
   }
-  return new Date().toLocaleString('tr-TR');
+  const hazir = String(ham.tarihSaat || '').trim();
+  if (hazir) return turkiyeTarihSaatBicimlendir(hazir, undefined, hazir);
+  return turkiyeTarihSaatBicimlendir(new Date());
 }
 
 export function patronBildirimiNormalizeEt(ham: any): PatronBildirimi | null {
@@ -229,7 +226,7 @@ export const patronBildirimiEkle = (
     tur,
     baslik,
     detay,
-    tarihSaat: new Date().toLocaleString('tr-TR'),
+    tarihSaat: turkiyeTarihSaatBicimlendir(new Date()),
     okundu_mu: false,
     ilgiliKimlik,
     ...(ekBilgi?.hedefSekme ? { hedefSekme: ekBilgi.hedefSekme } : {}),

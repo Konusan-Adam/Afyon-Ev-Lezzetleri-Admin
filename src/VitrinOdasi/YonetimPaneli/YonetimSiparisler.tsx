@@ -10,6 +10,7 @@ import { siparisTeslimHakedisKaydet, siparisIptalHakedisGeriAl } from '@/src/Mal
 import { iptalSonrasiPaytrIadesiUygula } from '@/src/MalzemeCekmeceleri/SiparisVeOdeme/siparisPaytrIadeYardimcisi';
 import { kuryeyiHaritadaOdakla } from '@/src/MalzemeCekmeceleri/Kurye/kuryeKonumYardimcisi';
 import { siparisOzetiEpostasiGonder } from '@/src/MalzemeCekmeceleri/Eposta/epostaServisi';
+import { turkiyeSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 interface YonetimSiparis {
   id: string;
@@ -127,7 +128,7 @@ export const YonetimSiparisler: React.FC = () => {
               : normalizeDurum === 'iptal'
               ? 'İptal Edildi'
               : 'Fırında Pişiyor'),
-          saat: s.olusturma_tarihi ? s.olusturma_tarihi.slice(11, 16) : '12:00',
+          saat: s.olusturma_tarihi ? turkiyeSaatBicimlendir(s.olusturma_tarihi, false, '12:00') : '12:00',
           adres: s.teslimat_adresi_metni || s.adres || 'Afyonkarahisar',
           atananKurye: s.kurye_adi || s.atananKurye || '',
           iptalKaynagi: s.iptal_kaynagi,

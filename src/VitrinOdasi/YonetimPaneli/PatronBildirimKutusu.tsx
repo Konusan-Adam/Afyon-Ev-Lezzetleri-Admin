@@ -1,4 +1,5 @@
 import React from 'react';
+import { turkiyeSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 import { 
   Bell, 
   CheckCheck, 
@@ -52,17 +53,13 @@ interface PatronBildirimKutusuProps {
 }
 
 function bildirimSaatiGetir(b: PatronBildirimi): string {
-  const hamTarih = String(b.tarihSaat || '').trim();
-  if (hamTarih) {
-    const parcalar = hamTarih.split(' ');
-    return parcalar[1] || hamTarih;
-  }
   const iso = String(b.olusturma_tarihi || '').trim();
   if (iso) {
-    const d = new Date(iso);
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    }
+    return turkiyeSaatBicimlendir(iso, true, '--:--');
+  }
+  const hamTarih = String(b.tarihSaat || '').trim();
+  if (hamTarih) {
+    return turkiyeSaatBicimlendir(hamTarih, true, hamTarih.split(' ')[1] || hamTarih);
   }
   return '--:--';
 }

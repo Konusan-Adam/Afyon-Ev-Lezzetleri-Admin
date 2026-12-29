@@ -1,8 +1,12 @@
-import { canliFirebaseAktifMi } from '@/src/veritabani/VeritabaniServisi';
-import { belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
+import { canliFirebaseAktifMi, belgeKaydet } from '@/src/veritabani/VeritabaniServisi';
+import {
+  mariaDbZamanDamgasiDogrula,
+  mariaDbZamanDamgasiOlustur,
+} from '@/src/veritabani/MariaDbServisi';
 import { sha256MetinOzetiHesapla } from './hukukiDelilCiktiServisi';
 import { DamgaDurumu, HukukiIslemTuru, HukukiOnayLogu } from './tipler';
 import { apiUrlOlustur } from '@/src/MalzemeCekmeceleri/Kimlik/yonetimOturumHafizasi';
+import { turkiyeTarihSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 const YEREL_LOGLAR_ANAHTARI = 'afyon_hukuki_onay_loglari_v2';
 
@@ -77,10 +81,17 @@ function yerelLogaEkle(log: HukukiOnayLogu): void {
   }
 }
 
+function delilUyarisiYayinla(mesaj: string): void {
+  console.warn(mesaj);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('afyon-hukuki-delil-uyari', { detail: { mesaj } }));
+  }
+}
+
 /**
- * Verilen işlem için SHA-256 özeti hesaplar, /api/zaman-damgasi/damgala üzerinden
- * gerçek IP + Sunucu UTC + FreeTSA RFC 3161 damgası alır ve hukuki_onay_loglari
- * koleksiyonuna yalnızca setDoc (create) ile yazar.
+ * Verilen işlem için SHA-256 özeti hesaplar, öncelikle Vitrin/PHP API
+ * (islem=zaman_damgasi_olustur) üzerinden gerçek IP + Sunucu UTC + Europe/Istanbul +
+ * RFC 3161 / HMAC mührü alır; gerekirse Node yedek sunucusunu kullanır.
  */
 export async function hukukiDelilDamgalaVeKaydet(
   girdi: HukukiDelilOlusturmaGirdisi
@@ -95,7 +106,8 @@ export async function hukukiDelilDamgalaVeKaydet(
   const sozlesmeVersiyonu = girdi.sozlesmeVersiyonu || '1.0.0';
   const cihazBilgisi =
     typeof navigator !== 'undefined' ? String(navigator.userAgent || '').slice(0, 160) : 'Sunucu/Bilinmiyor';
-  const yerelTarih = new Date().toLocaleString('tr-TR');
+  const simdiTarih = new Date();
+  const yerelTarih = turkiyeTarihSaatBicimlendir(simdiTarih);
 
   const sozlesmeMetinHash =
     girdi.sozlesmeMetinHash ||
@@ -104,7 +116,8 @@ export async function hukukiDelilDamgalaVeKaydet(
   const kanonikVeri = {
     kimlik,
     islemTuru: girdi.islemTuru,
-    sozlesmeTuru: girdi.sozlesmeTuru,
+    olayTuru: girdi.islemTuru,
+    sozlesmeTuru: girdi.sozlesmeTuru || girdi.islemTuru,
     sozlesmeVersiyonu,
     sozlesmeMetinHash: sozlesmeMetinHash || '',
     ilgiliKayitId: girdi.ilgiliKayitId || '',
@@ -113,7 +126,7 @@ export async function hukukiDelilDamgalaVeKaydet(
     kullaniciAdSoyad: kullaniciAdSoyad || '',
     onaylandiMi: Boolean(girdi.onaylandiMi),
     ekDetay: girdi.ekDetay ?? null,
-    olusturmaZamani: new Date().toISOString(),
+    olusturmaZamani: simdiTarih.toISOString(),
   };
 
   let ozetHash = await sha256MetinOzetiHesapla(JSON.stringify(kanonikVeri));
@@ -124,8 +137,39 @@ export async function hukukiDelilDamgalaVeKaydet(
   let tsaSaglayici: string | undefined = 'Yerel-SHA256';
   let tsaTokenBase64: string | undefined;
   let sunucuImzasi: string | undefined;
+  let phpKaydetti = false;
 
+  // 1. Öncelikli merkez: PHP API zaman_damgasi_olustur (Web + APK ortak sunucu mührü)
   if (typeof fetch !== 'undefined') {
+    try {
+      const phpSonuc = await mariaDbZamanDamgasiOlustur({
+        olayTuru: girdi.islemTuru,
+        cihazBilgisi,
+        veri: kanonikVeri,
+        kaydet: true,
+      });
+
+      if (phpSonuc.basarili) {
+        ozetHash = phpSonuc.ozetHash || ozetHash;
+        sunucuUtc = phpSonuc.sunucuUtc || undefined;
+        tarihSaat =
+          phpSonuc.sunucuYerelTr ||
+          phpSonuc.tarihSaat ||
+          (sunucuUtc ? turkiyeTarihSaatBicimlendir(sunucuUtc) : yerelTarih);
+        ipAdresi = phpSonuc.ipAdresi || 'Bilinmiyor';
+        damgaDurumu = phpSonuc.damgaDurumu || (phpSonuc.tsaTokenBase64 ? 'rfc3161_onayli' : 'sunucu_muhurlu');
+        tsaSaglayici = phpSonuc.tsaSaglayici || 'PHP-Sunucu-HMAC-SHA256';
+        tsaTokenBase64 = phpSonuc.tsaTokenBase64 || undefined;
+        sunucuImzasi = phpSonuc.sunucuImzasi || undefined;
+        phpKaydetti = Boolean(phpSonuc.kaydedildi && kanonikVeri.sozlesmeTuru);
+      }
+    } catch {
+      // Yedek Node zaman damgası servisine düş
+    }
+  }
+
+  // 2. Yedek: Yerel Node zaman damgası servisi (PHP ulaşılamadıysa)
+  if (!sunucuImzasi && typeof fetch !== 'undefined') {
     try {
       const yanit = await fetch(apiUrlOlustur('/api/zaman-damgasi/damgala'), {
         method: 'POST',
@@ -140,7 +184,8 @@ export async function hukukiDelilDamgalaVeKaydet(
         if (sonuc?.basarili) {
           ozetHash = sonuc.ozetHash || ozetHash;
           sunucuUtc = sonuc.sunucuUtc || undefined;
-          tarihSaat = sonuc.tarihSaat || yerelTarih;
+          tarihSaat =
+            sonuc.tarihSaat || (sunucuUtc ? turkiyeTarihSaatBicimlendir(sunucuUtc) : yerelTarih);
           ipAdresi = sonuc.ipAdresi || 'Bilinmiyor';
           damgaDurumu = sonuc.damgaDurumu || 'sunucu_muhurlu';
           tsaSaglayici = sonuc.tsaSaglayici || 'Sunucu-HMAC-SHA256';
@@ -155,7 +200,7 @@ export async function hukukiDelilDamgalaVeKaydet(
 
   const yerelLog: HukukiOnayLogu = tanimsizlariTemizle({
     kimlik,
-    sozlesmeTuru: girdi.sozlesmeTuru,
+    sozlesmeTuru: girdi.sozlesmeTuru || girdi.islemTuru,
     sozlesmeVersiyonu,
     islemTuru: girdi.islemTuru,
     tarihSaat,
@@ -178,15 +223,22 @@ export async function hukukiDelilDamgalaVeKaydet(
 
   yerelLogaEkle(yerelLog);
 
-  if (canliFirebaseAktifMi()) {
+  if (canliFirebaseAktifMi() && !phpKaydetti) {
     const kayitBelgesi = tanimsizlariTemizle({
       ...yerelLog,
       sunucuKayitZamani: yerelLog.sunucuUtc || new Date().toISOString(),
     });
     try {
-      await belgeKaydet('hukuki_onay_loglari', kimlik, kayitBelgesi);
-    } catch (hata) {
-      console.warn('MariaDB hukuki_onay_loglari yazma uyarısı:', hata);
+      const yazildi = await belgeKaydet('hukuki_onay_loglari', kimlik, kayitBelgesi);
+      if (!yazildi) {
+        delilUyarisiYayinla(
+          `Hukuki delil kaydı (${kimlik}) veritabanına yazılamadı; yalnızca yerel önbellekte tutuldu.`
+        );
+      }
+    } catch (hata: any) {
+      delilUyarisiYayinla(
+        `MariaDB hukuki_onay_loglari yazma hatası (${kimlik}): ${hata?.message || 'Bilinmeyen hata'}`
+      );
     }
   }
 
@@ -194,7 +246,8 @@ export async function hukukiDelilDamgalaVeKaydet(
 }
 
 /**
- * Bir log kaydındaki RFC 3161 (.tsr) jetonunu ve sunucu HMAC imzasını backend üzerinden doğrular.
+ * Bir log kaydındaki sunucu HMAC imzasını PHP API (islem=zaman_damgasi_dogrula) üzerinden,
+ * varsa RFC 3161 (.tsr) jetonunu da ASN.1 DER çözümleyici üzerinden doğrular.
  */
 export async function sunucudaZamanDamgasiDogrula(
   log: HukukiOnayLogu
@@ -216,34 +269,94 @@ export async function sunucudaZamanDamgasiDogrula(
     };
   }
 
-  try {
-    const yanit = await fetch(apiUrlOlustur('/api/zaman-damgasi/dogrula'), {
+  const ozetHashGecerli = /^[0-9a-f]{64}$/i.test(log.ozetHash.trim());
+
+  const phpIstegi: Promise<{ basarili: boolean; gecerli: boolean; mesaj?: string } | null> =
+    log.sunucuImzasi && log.sunucuUtc && log.ipAdresi
+      ? mariaDbZamanDamgasiDogrula({
+          ozetHash: log.ozetHash,
+          sunucuUtc: log.sunucuUtc,
+          ipAdresi: log.ipAdresi,
+          sunucuImzasi: log.sunucuImzasi,
+        }).catch(() => null)
+      : Promise.resolve(null);
+
+  const nodeIstegi: Promise<SunucuDogrulamaSonucu | null> =
+    log.tsaTokenBase64 || !log.sunucuImzasi
+      ? fetch(apiUrlOlustur('/api/zaman-damgasi/dogrula'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ozetHash: log.ozetHash,
+            tsaTokenBase64: log.tsaTokenBase64,
+            sunucuUtc: log.sunucuUtc,
+            ipAdresi: log.ipAdresi,
+            sunucuImzasi: log.sunucuImzasi,
+          }),
+        })
+          .then((r) => r.json() as Promise<SunucuDogrulamaSonucu>)
+          .catch(() => null)
+      : Promise.resolve(null);
+
+  const [phpSonuc, nodeSonucİlk] = await Promise.all([phpIstegi, nodeIstegi]);
+  let nodeSonuc = nodeSonucİlk;
+
+  if (!phpSonuc && !nodeSonuc && log.sunucuImzasi && !log.tsaTokenBase64) {
+    nodeSonuc = await fetch(apiUrlOlustur('/api/zaman-damgasi/dogrula'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ozetHash: log.ozetHash,
-        tsaTokenBase64: log.tsaTokenBase64,
         sunucuUtc: log.sunucuUtc,
         ipAdresi: log.ipAdresi,
         sunucuImzasi: log.sunucuImzasi,
       }),
-    });
-    const veri = await yanit.json();
-    return veri;
-  } catch (hata: any) {
+    })
+      .then((r) => r.json() as Promise<SunucuDogrulamaSonucu>)
+      .catch(() => null);
+  }
+
+  if (!phpSonuc && !nodeSonuc) {
     return {
       basarili: false,
       gecerli: false,
-      ozetHashGecerli: false,
+      ozetHashGecerli,
       rfc3161: {
-        mevcut: false,
+        mevcut: Boolean(log.tsaTokenBase64),
         gecerliDer: false,
         pkiDurumu: null,
         onayliMi: false,
         ozetEslesiyorMu: false,
       },
       sunucuImzasiGecerli: null,
-      mesaj: hata?.message || 'Doğrulama sunucusuna ulaşılamadı.',
+      mesaj: 'Doğrulama sunucularına ulaşılamadı.',
     };
   }
+
+  const rfc3161 = nodeSonuc?.rfc3161 || {
+    mevcut: Boolean(log.tsaTokenBase64),
+    gecerliDer: false,
+    pkiDurumu: null,
+    onayliMi: false,
+    ozetEslesiyorMu: false,
+  };
+
+  let sunucuImzasiGecerli: boolean | null = null;
+  if (log.sunucuImzasi) {
+    if (phpSonuc?.basarili && phpSonuc.gecerli) sunucuImzasiGecerli = true;
+    else if (nodeSonuc?.sunucuImzasiGecerli === true) sunucuImzasiGecerli = true;
+    else if (phpSonuc?.basarili || nodeSonuc?.sunucuImzasiGecerli === false) sunucuImzasiGecerli = false;
+  }
+
+  const rfcGecerli = rfc3161.mevcut && rfc3161.onayliMi && rfc3161.ozetEslesiyorMu;
+  const gecerli = ozetHashGecerli && (rfcGecerli || sunucuImzasiGecerli === true);
+
+  return {
+    basarili: true,
+    gecerli,
+    ozetHashGecerli,
+    rfc3161,
+    sunucuImzasiGecerli,
+    mesaj: gecerli ? undefined : phpSonuc?.mesaj || nodeSonuc?.mesaj,
+  };
 }

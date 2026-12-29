@@ -327,27 +327,3 @@ export const hukukiLoglariCanliGetir = async (): Promise<HukukiOnayLogu[]> => {
   return hukukiLoglariGetir();
 };
 
-export const hukukiLogKaydet = (logVerisi: Omit<HukukiOnayLogu, 'kimlik' | 'tarihSaat' | 'ipAdresi' | 'cihazBilgisi'>): HukukiOnayLogu => {
-  const yeniLog: HukukiOnayLogu = {
-    kimlik: 'log_' + Date.now().toString() + '_' + Math.random().toString(36).substring(2, 6),
-    tarihSaat: new Date().toLocaleString('tr-TR'),
-    ipAdresi: '195.175.' + Math.floor(Math.random() * 200 + 10) + '.' + Math.floor(Math.random() * 200 + 10) + ' (Afyon/Merkez)',
-    cihazBilgisi: navigator.userAgent.substring(0, 70),
-    ...logVerisi
-  };
-
-  try {
-    const mevcut = hukukiLoglariGetir();
-    mevcut.unshift(yeniLog); // En yeni log en başta
-    if (mevcut.length > 500) mevcut.pop();
-    localStorage.setItem(YEREL_LOGLAR_ANAHTARI, JSON.stringify(mevcut));
-
-    if (canliFirebaseAktifMi()) {
-      belgeKaydet('hukuki_onay_loglari', yeniLog.kimlik, yeniLog).catch(() => {});
-    }
-  } catch (e) {
-    console.error('Hukuki log yazılamadı:', e);
-  }
-
-  return yeniLog;
-};

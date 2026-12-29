@@ -21,6 +21,7 @@ import {
   aramaLinkiOlustur,
 } from '@/src/MalzemeCekmeceleri/IsOrtagiBasvurulari/isOrtagiBasvuruTipleri';
 import { BasvuruDurumRozeti } from './BasvuruDurumRozeti';
+import { turkiyeTarihSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 interface BasvuruDetayModaliProps {
   basvuru: IsOrtagiBasvurusu | null;
@@ -75,10 +76,11 @@ export const BasvuruDetayModali: React.FC<BasvuruDetayModaliProps> = ({
   };
 
   const tarihMetni = basvuru.olusturma_tarihi
-    ? new Date(basvuru.olusturma_tarihi).toLocaleString('tr-TR', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      })
+    ? turkiyeTarihSaatBicimlendir(
+        basvuru.olusturma_tarihi,
+        { dateStyle: 'medium', timeStyle: 'short' },
+        'Bilinmiyor'
+      )
     : 'Bilinmiyor';
 
   const waLink = whatsAppLinkiOlustur(basvuru);

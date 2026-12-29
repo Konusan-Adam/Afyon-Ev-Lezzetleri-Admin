@@ -3,6 +3,7 @@ import { Printer, X } from 'lucide-react';
 import { HukukiOnayLogu, HukukiSozlesme } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/tipler';
 import { sunucuZamaniBicimlendir } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/useCanliHukukiDeliller';
 import { islemTuruEtiketi } from '@/src/MalzemeCekmeceleri/HukukVeSozlesmeler/hukukiDelilFiltreYardimcisi';
+import { turkiyeTarihSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 interface ResmiDelilTutanagiYazdirProps {
   loglar: HukukiOnayLogu[];
@@ -19,7 +20,7 @@ export const ResmiDelilTutanagiYazdir: React.FC<ResmiDelilTutanagiYazdirProps> =
 }) => {
   if (!acikMi || loglar.length === 0) return null;
 
-  const olusturmaZamani = new Date().toLocaleString('tr-TR');
+  const olusturmaZamani = turkiyeTarihSaatBicimlendir(new Date());
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm overflow-y-auto p-4 sm:p-8 flex justify-center items-start">
@@ -95,7 +96,12 @@ export const ResmiDelilTutanagiYazdir: React.FC<ResmiDelilTutanagiYazdirProps> =
                   <div><strong>Taraf Ad Soyad:</strong> {log.kullaniciAdSoyad || 'Misafir'}</div>
                   <div><strong>Telefon / Kullanıcı ID:</strong> <span className="font-mono">{log.kullaniciTelefon || '-'} / {log.kullaniciKimlik || '-'}</span></div>
                   <div><strong>Gerçek IP Adresi:</strong> <span className="font-mono">{log.ipAdresi}</span></div>
-                  <div><strong>TR Yerel Saat:</strong> <span className="font-mono">{log.tarihSaat}</span></div>
+                  <div>
+                    <strong>TR Yerel Saat:</strong>{' '}
+                    <span className="font-mono">
+                      {turkiyeTarihSaatBicimlendir(log.sunucuUtc || log.sunucuKayitZamani || log.tarihSaat, undefined, log.tarihSaat)}
+                    </span>
+                  </div>
                   <div><strong>Sunucu UTC:</strong> <span className="font-mono">{log.sunucuUtc || '-'}</span></div>
                   <div className="sm:col-span-2">
                     <strong>Sunucu Kayıt Zamanı:</strong>{' '}

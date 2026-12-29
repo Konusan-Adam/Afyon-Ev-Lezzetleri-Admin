@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BookOpen, RefreshCw, ArrowDownLeft, ArrowUpRight, Store, Bike } from 'lucide-react';
 import { HakedisHareketi } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriTipleri';
 import { gecmisKayitlariDeftereSenkronizeEt } from '@/src/MalzemeCekmeceleri/Finans/hakedisDefteriServisi';
+import { turkiyeTarihSaatBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 interface HakedisHareketDefteriTablosuProps {
   hareketler: HakedisHareketi[];
@@ -121,7 +122,7 @@ export const HakedisHareketDefteriTablosu: React.FC<HakedisHareketDefteriTablosu
                     {Number(h.net_tutar || 0).toLocaleString('tr-TR')} ₺
                   </div>
                   <div className="text-[10px] text-gray-400 mt-0.5">
-                    {h.olusturma_tarihi ? new Date(h.olusturma_tarihi).toLocaleString('tr-TR') : ''}
+                    {h.olusturma_tarihi ? turkiyeTarihSaatBicimlendir(h.olusturma_tarihi) : ''}
                   </div>
                 </div>
               </div>

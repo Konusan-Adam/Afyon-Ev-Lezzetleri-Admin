@@ -14,6 +14,7 @@ import {
   aramaLinkiOlustur,
 } from '@/src/MalzemeCekmeceleri/IsOrtagiBasvurulari/isOrtagiBasvuruTipleri';
 import { BasvuruDurumRozeti } from './BasvuruDurumRozeti';
+import { turkiyeTarihBicimlendir } from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 interface BasvuruKartiProps {
   basvuru: IsOrtagiBasvurusu;
@@ -22,7 +23,7 @@ interface BasvuruKartiProps {
 
 export const BasvuruKarti: React.FC<BasvuruKartiProps> = ({ basvuru, onDetayAc }) => {
   const tarihMetni = basvuru.olusturma_tarihi
-    ? new Date(basvuru.olusturma_tarihi).toLocaleDateString('tr-TR', {
+    ? turkiyeTarihBicimlendir(basvuru.olusturma_tarihi, {
         day: '2-digit',
         month: 'short',
         year: 'numeric',

@@ -17,26 +17,32 @@ import {
   siparisTeslimEdildiMi,
 } from '@/src/MalzemeCekmeceleri/Finans/hakedisBakiyeYardimcisi';
 import { koleksiyonuCanliDinle } from '@/src/veritabani/VeritabaniServisi';
+import {
+  turkiyeTakvimParcalari,
+  turkiyeTarihiCoz,
+} from '@/src/MalzemeCekmeceleri/Yardimcilar/turkiyeTarihYardimcisi';
 
 type RaporAraligi = 'tumu' | 'bugun' | 'hafta' | 'ay';
 
 function tarihAraligindaMi(hamTarih: unknown, aralik: RaporAraligi): boolean {
   if (aralik === 'tumu') return true;
-  if (!hamTarih) return false;
-  const tarih = new Date(String(hamTarih));
-  if (Number.isNaN(tarih.getTime())) return false;
+  const tarih = turkiyeTarihiCoz(hamTarih);
+  if (!tarih) return false;
   const simdi = new Date();
-  if (aralik === 'bugun') {
-    return (
-      tarih.getFullYear() === simdi.getFullYear() &&
-      tarih.getMonth() === simdi.getMonth() &&
-      tarih.getDate() === simdi.getDate()
-    );
-  }
   if (aralik === 'hafta') {
     return simdi.getTime() - tarih.getTime() <= 7 * 24 * 60 * 60 * 1000;
   }
-  return tarih.getFullYear() === simdi.getFullYear() && tarih.getMonth() === simdi.getMonth();
+  const kayitParca = turkiyeTakvimParcalari(tarih);
+  const simdiParca = turkiyeTakvimParcalari(simdi);
+  if (!kayitParca || !simdiParca) return false;
+  if (aralik === 'bugun') {
+    return (
+      kayitParca.yil === simdiParca.yil &&
+      kayitParca.ay === simdiParca.ay &&
+      kayitParca.gun === simdiParca.gun
+    );
+  }
+  return kayitParca.yil === simdiParca.yil && kayitParca.ay === simdiParca.ay;
 }
 
 export const YonetimRaporlar: React.FC = () => {
